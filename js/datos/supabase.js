@@ -131,6 +131,8 @@ export const servidor = {
     return chequear(await sb().rpc("reserva_publica", { p_id: id }));
   },
   async notificarEncargados(reserva) { return funcion("notificar-encargados", { reserva_id: reserva.id }); },
+  /** Notificaciones push del admin: clave / suscribir / desuscribir / probar. */
+  async push(accion, extra = {}) { return funcion("push", { accion, ...extra }); },
   /** Sube una imagen al bucket público "publico" de Supabase Storage y devuelve su URL. */
   async subirImagen(blob, carpeta = "varios", extension = "jpg") {
     const ruta = `${carpeta}/${crypto.randomUUID()}.${extension}`;

@@ -271,6 +271,7 @@ export async function guardarEncargado(e) {
   return e.id ? repo.actualizar("encargados", e.id, datos) : repo.insertar("encargados", datos);
 }
 export const borrarEncargado = (id) => repo.borrar("encargados", id);
+export const borrarAviso = (id) => repo.borrar("avisos", id);
 export const listarAvisos = () => repo.listar("avisos", { orden: "creado_en", desc: true, limite: 30 });
 
 /* Tarifas */

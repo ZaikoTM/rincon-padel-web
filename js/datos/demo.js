@@ -381,6 +381,9 @@ export const servidor = {
     return r || null;
   },
 
+  async push() {
+    throw new Error("Las notificaciones funcionan en la web real, no en la demo.");
+  },
   async notificarEncargados(reserva) {
     const d = leer();
     const { mensajeNuevaReserva } = await import("../padel/mensajes.js");

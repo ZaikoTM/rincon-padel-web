@@ -5,6 +5,7 @@
  * Para pasar a WhatsApp Cloud API de Meta, solo hay que cambiar enviarWhatsApp().
  */
 import { admin } from "./supabase.ts";
+import { avisarPorPush, pushListo } from "./push.ts";
 
 async function enviarWhatsApp(telefono: string, apikey: string, texto: string) {
   const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent("+" + telefono)}&apikey=${encodeURIComponent(apikey)}&text=${encodeURIComponent(texto)}`;
@@ -14,17 +15,31 @@ async function enviarWhatsApp(telefono: string, apikey: string, texto: string) {
 }
 
 export async function avisarEncargados(texto: string, tipo = "nueva_reserva") {
-  const { data: encargados } = await admin.from("encargados").select("*").eq("activo", true);
-  for (const e of encargados ?? []) {
+  // 1) Notificación push al celular de los administradores (gratis, la web instalada).
+  if (pushListo()) {
+    const titulo = tipo === "nueva_reserva" ? "🎾 Nueva reserva pagada" : "🔔 Rincón Pádel";
     let estado = "enviado", err: string | null = null;
     try {
-      if (!e.callmebot_apikey) throw new Error("Falta la clave de CallMeBot");
+      const r = await avisarPorPush({ titulo, cuerpo: texto, url: "/admin.html#agenda", etiqueta: `rp-${tipo}-${Date.now()}` });
+      if (!r.ok) { estado = "error"; err = r.error ? "No se pudo enviar a ningún dispositivo" : "Ningún celular tiene las notificaciones activadas"; }
+    } catch (ex) {
+      estado = "error";
+      err = String((ex as Error).message ?? ex);
+    }
+    await admin.from("avisos").insert({ tipo, destinatario: "Notificación en el celular (admins)", mensaje: texto, estado, error: err });
+  }
+  // 2) WhatsApp por CallMeBot, para los encargados que tengan su clave.
+  const { data: encargados } = await admin.from("encargados").select("*").eq("activo", true);
+  for (const e of encargados ?? []) {
+    if (!e.callmebot_apikey) continue;
+    let estado = "enviado", err: string | null = null;
+    try {
       await enviarWhatsApp(e.whatsapp, e.callmebot_apikey, texto);
     } catch (ex) {
       estado = "error";
       err = String((ex as Error).message ?? ex);
     }
-    await admin.from("avisos").insert({ tipo, destinatario: `${e.nombre} (${e.whatsapp})`, mensaje: texto, estado, error: err });
+    await admin.from("avisos").insert({ tipo, destinatario: `${e.nombre} · WhatsApp`, mensaje: texto, estado, error: err });
   }
 }
 

@@ -17,6 +17,7 @@ import * as Club from "../servicios/club.js";
 import { listarTorneos } from "../servicios/torneos.js";
 import { ICONOS } from "../componentes/iconos.js";
 import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
+import { estadoPush, activarPush, desactivarPush, probarPush } from "../push.js";
 
 montarLayout();
 
@@ -55,8 +56,9 @@ function abrir(tab) {
 /* =================== AGENDA =================== */
 async function agenda() {
   panel.innerHTML = `
-    <div class="tarjeta" style="display:grid;gap:14px">
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    ${sessionStorage.getItem("rp-push-oculto") ? "" : `<div id="ag-push"></div>`}
+    <div class="tarjeta ag-panel">
+      <div class="ag-barra">
         <button class="btn btn--fantasma btn--chico" id="ag-ant" aria-label="Día anterior">←</button>
         <input type="date" id="ag-fecha" value="${fechaAgenda}" class="campo-fecha">
         <button class="btn btn--fantasma btn--chico" id="ag-sig" aria-label="Día siguiente">→</button>
@@ -64,8 +66,8 @@ async function agenda() {
         <span style="flex:1"></span>
         <button class="btn btn--primario btn--chico" id="ag-nueva">+ Reserva manual</button>
       </div>
-      <h2 style="margin:0" id="ag-titulo"></h2>
-      <div id="ag-lista" class="lista"></div>
+      <h2 class="ag-titulo" id="ag-titulo"></h2>
+      <div id="ag-lista" class="ag-lista"></div>
     </div>
     <section class="seccion"><h2>Avisos enviados</h2><div id="ag-avisos" class="lista"></div></section>`;
   const mover = (d) => { fechaAgenda = sumarDias(fechaAgenda, d); $("#ag-fecha").value = fechaAgenda; pintarAgenda(); };
@@ -76,6 +78,7 @@ async function agenda() {
   $("#ag-nueva").onclick = () => formReservaManual();
   pintarAgenda();
   pintarAvisos();
+  pintarPush(document.getElementById("ag-push"), { compacto: true });
 }
 
 const ETQ = { confirmada: "Confirmada", pendiente_pago: "Esperando pago", cancelada: "Cancelada", expirada: "Vencida", jugada: "Jugada", ausente: "No vino" };
@@ -92,14 +95,15 @@ async function pintarAgenda() {
       items.push({ desde: o.desde, hasta: o.hasta, tipo: o.tipo, ref: o.ref });
     }
     // Las eliminadas (canceladas) y vencidas no se muestran: quedan guardadas en la base como historial.
-    for (const r of reservas.filter((x) => !["cancelada", "expirada"].includes(x.estado))) items.push({ desde: minutosDesde(fechaAgenda, r.inicio), hasta: minutosDesde(fechaAgenda, r.fin), tipo: "reserva", ref: r });
+    for (const r of reservas.filter((x) => !["cancelada", "expirada"].includes(x.estado) && !(x.estado === "pendiente_pago" && x.vence_retencion && minutosHasta(x.vence_retencion) < -30))) items.push({ desde: minutosDesde(fechaAgenda, r.inicio), hasta: minutosDesde(fechaAgenda, r.fin), tipo: "reserva", ref: r });
     items.sort((a, b) => a.desde - b.desde);
 
     const activas = reservas.filter((r) => ["confirmada", "jugada"].includes(r.estado));
-    const resumen = `<div class="stats" style="margin-bottom:6px">
-      <div class="stat"><div class="stat__valor">${activas.length}</div><div class="stat__etiqueta">Reservas</div></div>
-      <div class="stat"><div class="stat__valor">${items.filter((i) => i.tipo === "fijo").length}</div><div class="stat__etiqueta">Turnos fijos</div></div>
-      <div class="stat"><div class="stat__valor">${calcularHorarios({ duracion: 90, ocupados }).filter((h) => h.libre).length}</div><div class="stat__etiqueta">Inicios libres (1:30 h)</div></div>
+    const resumen = `<div class="stats ag-stats">
+      <div class="stat"><span class="ag-stat-ico" aria-hidden="true">🎾</span><div class="stat__valor">${activas.length}</div><div class="stat__etiqueta">Reservas</div></div>
+      <div class="stat"><span class="ag-stat-ico" aria-hidden="true">📌</span><div class="stat__valor">${items.filter((i) => i.tipo === "fijo").length}</div><div class="stat__etiqueta">Turnos fijos</div></div>
+      <div class="stat"><span class="ag-stat-ico" aria-hidden="true">💵</span><div class="stat__valor">${formatoPesos(activas.filter((r) => !r.saldo_cobrado && r.tipo !== "clase").reduce((t, r) => t + (r.precio_total - (r.sena_pagada ? r.sena : 0)), 0))}</div><div class="stat__etiqueta">Falta cobrar</div></div>
+      <div class="stat"><span class="ag-stat-ico" aria-hidden="true">🟢</span><div class="stat__valor">${calcularHorarios({ duracion: 90, ocupados }).filter((h) => h.libre).length}</div><div class="stat__etiqueta">Inicios libres (1:30 h)</div></div>
     </div>`;
 
     if (!items.length) {
@@ -113,33 +117,57 @@ async function pintarAgenda() {
   }
 }
 
+const ICO = {
+  wsp: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3.2 17l-1.2 4.5 4.6-1.2A11 11 0 1 0 20.5 3.5Zm-8.5 17a9 9 0 0 1-4.6-1.3l-.3-.2-2.7.7.7-2.6-.2-.3a9 9 0 1 1 7.1 3.7Zm5-6.7c-.3-.1-1.6-.8-1.8-.9-.3-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1a7.4 7.4 0 0 1-3.7-3.2c-.3-.5.3-.4.8-1.4.1-.2 0-.3 0-.5l-.8-2c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.4.8 3.2.6.5-.1 1.6-.6 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3Z" fill="currentColor"/></svg>`,
+  ok: "✓",
+};
+
+function minutosHasta(iso) { return Math.round((new Date(iso).getTime() - Date.now()) / 60000); }
+
 function itemAgenda(i) {
-  const hora = `${minutosAHora(i.desde)} – ${minutosAHora(i.hasta)}`;
+  const desde = minutosAHora(i.desde), hasta = minutosAHora(i.hasta);
+  const dur = duracionTexto(i.hasta - i.desde);
+  const hora = `<div class="ag-hora"><strong>${desde}</strong><span>${hasta}</span><small>${dur}</small></div>`;
   if (i.tipo === "fijo") {
     const f = i.ref;
-    return `<div class="item"><div class="item__principal"><span class="item__titulo">${hora} · ${escapar(f.nombre)}</span>
-      <span class="item__sub">${f.tipo === "clase" ? "Clase fija" : "Turno fijo"} de los ${DIAS_SEMANA[f.dia_semana].toLowerCase()} · ${duracionTexto(f.duracion_min)}${f.celular ? " · " + celularLegible(f.celular) : ""}</span></div>
-      <div class="item__acciones"><span class="estado estado--fijo">Fijo</span><button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">No viene esta semana</button></div></div>`;
+    return `<article class="ag-item ag-item--fijo">${hora}
+      <div class="ag-cuerpo">
+        <div class="ag-cabeza"><h3>${escapar(f.nombre)}</h3><span class="estado estado--fijo">${f.tipo === "clase" ? "Clase fija" : "Fijo"}</span></div>
+        <div class="ag-datos"><span>Todos los ${DIAS_SEMANA[f.dia_semana].toLowerCase()}</span>${f.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(f.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(f.celular)}</a>` : ""}</div>
+        <div class="ag-acciones"><button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">No viene esta semana</button></div>
+      </div></article>`;
   }
   if (i.tipo === "bloqueo") {
-    return `<div class="item"><div class="item__principal"><span class="item__titulo">${hora} · ${escapar(i.ref.motivo || "Bloqueado")}</span></div>
-      <div class="item__acciones"><span class="estado estado--bloqueo">Bloqueo</span></div></div>`;
+    return `<article class="ag-item ag-item--bloqueo">${hora}
+      <div class="ag-cuerpo"><div class="ag-cabeza"><h3>${escapar(i.ref.motivo || "Cancha bloqueada")}</h3><span class="estado estado--bloqueo">Bloqueo</span></div></div></article>`;
   }
   const r = i.ref;
   const saldo = r.precio_total - (r.sena_pagada ? r.sena : 0);
-  const activa = ["confirmada", "jugada"].includes(r.estado);
-  return `<div class="item" ${activa ? "" : 'style="opacity:.55"'}>
-    <div class="item__principal">
-      <span class="item__titulo">${hora} · ${escapar(r.nombre)}</span>
-      ${r.tipo === "clase" ? `<span class="item__sub">${duracionTexto(r.duracion_min)} · Clase · se paga al profe</span>` : `<span class="item__sub">${duracionTexto(r.duracion_min)} · ${r.celular ? `<a href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener">${celularLegible(r.celular)}</a> · ` : ""}${r.canal === "admin" ? "Manual" : "Web"} · Seña ${r.sena_pagada ? formatoPesos(r.sena) + " ✔" : "no"} · ${r.saldo_cobrado ? "Saldo cobrado ✔" : "Cobrar " + formatoPesos(saldo)}</span>`}
-      ${r.notas && r.tipo !== "clase" ? `<span class="item__sub">📝 ${escapar(r.notas)}</span>` : ""}
+  const esClase = r.tipo === "clase";
+  let estadoTxt = ETQ[r.estado] || r.estado;
+  if (r.estado === "pendiente_pago" && r.vence_retencion) {
+    const m = minutosHasta(r.vence_retencion);
+    estadoTxt = m > 0 ? `Esperando pago · ${m} min` : "Pago no completado";
+  }
+  const datos = esClase
+    ? `<span>Clase · se paga al profe</span>`
+    : `${r.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${escapar(r.nombre)}">${ICO.wsp}${celularLegible(r.celular)}</a>` : ""}
+       <span>${r.canal === "admin" ? "Manual" : "Web"}</span>
+       <span class="ag-plata ${r.sena_pagada ? "ag-plata--ok" : ""}">Seña ${r.sena_pagada ? `${formatoPesos(r.sena)} ${ICO.ok}` : "sin pagar"}</span>
+       <span class="ag-plata ${r.saldo_cobrado ? "ag-plata--ok" : "ag-plata--cobrar"}">${r.saldo_cobrado ? `Saldo cobrado ${ICO.ok}` : `Cobrar ${formatoPesos(saldo)}`}</span>`;
+  return `<article class="ag-item ag-item--${esClase ? "clase" : r.estado}">${hora}
+    <div class="ag-cuerpo">
+      <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--${r.estado}">${escapar(estadoTxt)}</span></div>
+      <div class="ag-datos">${datos}</div>
+      ${r.notas && !esClase ? `<p class="ag-nota">📝 ${escapar(r.notas)}</p>` : ""}
+      ${r.estado === "confirmada" ? `<div class="ag-acciones">
+        ${!r.saldo_cobrado && !esClase ? `<button class="btn btn--primario btn--chico" data-saldo="${r.id}">Cobré el saldo</button>` : ""}
+        <button class="btn btn--secundario btn--chico" data-editar-res="${r.id}">Editar</button>
+        ${esClase ? "" : `<button class="btn btn--fantasma btn--chico" data-ausente="${r.id}">No vino</button>`}
+        <button class="btn btn--fantasma btn--chico btn--peligro-suave" data-cancelar="${r.id}">Eliminar</button>
+      </div>` : ""}
     </div>
-    <div class="item__acciones">
-      ${r.tipo === "clase" ? `<span class="estado estado--clase">Clase</span>` : ""}<span class="estado estado--${r.estado}">${ETQ[r.estado] || r.estado}</span>
-      ${r.estado === "confirmada" && !r.saldo_cobrado ? `<button class="btn btn--primario btn--chico" data-saldo="${r.id}">Cobré el saldo</button>` : ""}
-      ${r.estado === "confirmada" ? `<button class="btn btn--secundario btn--chico" data-editar-res="${r.id}">Editar</button>${r.tipo === "clase" ? "" : `<button class="btn btn--fantasma btn--chico" data-ausente="${r.id}">No vino</button>`}<button class="btn btn--fantasma btn--chico btn--peligro-suave" data-cancelar="${r.id}">Eliminar</button>` : ""}
-    </div>
-  </div>`;
+  </article>`;
 }
 
 async function accionAgenda(e, reservas) {
@@ -211,13 +239,40 @@ async function formReservaManual() {
   };
 }
 
-async function pintarAvisos() {
+function motivoAviso(a) {
+  const e = String(a.error || "");
+  if (/callmebot/i.test(e) || /WhatsApp/.test(a.destinatario || "")) return "WhatsApp no activado (CallMeBot sin clave o sin lugar)";
+  if (/Ningún celular/i.test(e)) return "Ningún celular tiene las notificaciones activadas";
+  return e || "No se pudo enviar";
+}
+
+async function pintarAvisos(verTodos = false) {
   const cont = $("#ag-avisos");
   try {
     const avisos = await T.listarAvisos();
-    cont.innerHTML = avisos.length
-      ? avisos.slice(0, 10).map((a) => `<div class="item"><div class="item__principal"><span class="item__sub">${escapar(new Date(a.creado_en).toLocaleString("es-AR"))} → ${escapar(a.destinatario)} <span class="estado estado--${a.estado === "enviado" ? "ok" : a.estado === "error" ? "cancelada" : "pendiente"}">${escapar(a.estado)}</span></span><span style="white-space:pre-line;font-size:.88rem">${escapar(a.mensaje)}</span></div></div>`).join("")
-      : `<div class="vacio">Todavía no se enviaron avisos.</div>`;
+    const fallidos = avisos.filter((a) => a.estado === "error");
+    const visibles = (verTodos ? avisos : avisos.filter((a) => a.estado !== "error")).slice(0, 10);
+    const lista = visibles.map((a) => {
+      const ok = a.estado === "enviado";
+      return `<div class="item aviso-item ${ok ? "" : "aviso-item--fallo"}"><div class="item__principal">
+        <span class="item__sub">${escapar(new Date(a.creado_en).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }))} · ${escapar(a.destinatario || "")}
+          <span class="estado estado--${ok ? "ok" : "pendiente"}">${ok ? "Enviado" : "No enviado"}</span></span>
+        <span style="white-space:pre-line;font-size:.88rem">${escapar(a.mensaje)}</span>
+        ${ok ? "" : `<span class="item__sub">Motivo: ${escapar(motivoAviso(a))}</span>`}</div></div>`;
+    }).join("");
+    const nota = fallidos.length
+      ? `<div class="aviso aviso--info aviso-fallidos"><span>${fallidos.length === 1 ? "1 aviso no se envió" : `${fallidos.length} avisos no se enviaron`} (WhatsApp por CallMeBot no está activo). Las reservas igual quedaron bien.</span>
+          <span class="acciones-fila"><button class="btn btn--fantasma btn--chico" data-av="ver">${verTodos ? "Ocultarlos" : "Ver"}</button><button class="btn btn--fantasma btn--chico" data-av="limpiar">Borrarlos</button></span></div>`
+      : "";
+    cont.innerHTML = nota + (lista || `<div class="vacio">Todavía no hay avisos enviados. Activá las notificaciones en el celular para recibir cada reserva.</div>`);
+    cont.onclick = async (ev) => {
+      const b = ev.target.closest("[data-av]");
+      if (!b) return;
+      if (b.dataset.av === "ver") return pintarAvisos(!verTodos);
+      if (!(await confirmar(`¿Borrar ${fallidos.length} avisos no enviados del historial?`, { si: "Borrar" }))) return;
+      await conBoton(b, async () => { for (const a of fallidos) await T.borrarAviso(a.id); });
+      pintarAvisos();
+    };
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
@@ -468,8 +523,11 @@ async function config() {
         <p class="texto-suave" style="margin:0;font-size:.85rem">Seña online: ${reglas.porcentajeSena}% · Horarios: inicios de ${reglas.primerInicio} a ${reglas.ultimoInicio}, cada ${reglas.pasoMinutos} min.</p>
         <button class="btn btn--primario" type="submit">Guardar precios</button>
       </form></section>
-    <section class="seccion"><div class="seccion__titulo"><h2>Encargados (avisos por WhatsApp)</h2><button class="btn btn--primario btn--chico" id="en-nuevo">+ Encargado</button></div>
-      <p class="texto-suave">Reciben un WhatsApp con cada reserva confirmada.</p>
+    <section class="seccion"><h2>Notificaciones en el celular</h2>
+      <p class="texto-suave">Cada reserva pagada te llega como notificación, igual que un mensaje. Activalas en cada celular o compu donde quieras recibirlas (Horacio también, desde su cuenta de administrador).</p>
+      <div id="push-caja" class="tarjeta push-caja"></div></section>
+    <section class="seccion"><div class="seccion__titulo"><h2>Encargados (WhatsApp por CallMeBot)</h2><button class="btn btn--primario btn--chico" id="en-nuevo">+ Encargado</button></div>
+      <p class="texto-suave">Opcional: si CallMeBot tiene lugar, cada encargado puede recibir además un WhatsApp con su clave.</p>
       <div id="en-lista" class="lista"></div></section>
     ${esDemo ? `<section class="seccion"><h2>Demo</h2><button class="btn btn--fantasma" id="reset-demo">Reiniciar datos de prueba</button></section>` : ""}`;
   $("#f-precios").onsubmit = (e) => {
@@ -483,13 +541,16 @@ async function config() {
   if (esDemo) $("#reset-demo").onclick = async () => { await servidor.reiniciarDemo(); location.href = "index.html"; };
   $("#en-nuevo").onclick = () => formEncargado();
   pintarEncargados();
+  pintarPush($("#push-caja"));
 }
 
 async function pintarEncargados() {
   const cont = $("#en-lista");
   const lista = await T.listarEncargados();
   cont.innerHTML = lista.length
-    ? lista.map((e) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(e.nombre)}</span><span class="item__sub">${celularLegible(e.whatsapp)} · ${e.activo ? "recibe avisos" : "pausado"}</span></div>
+    ? lista.map((e) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(e.nombre)}</span>
+        <span class="item__sub">${celularLegible(e.whatsapp)} · ${e.activo ? "recibe avisos" : "pausado"}</span>
+        <span class="canales"><span class="canal ${e.callmebot_apikey ? "canal--ok" : ""}">${e.callmebot_apikey ? "✓ WhatsApp activo" : "WhatsApp sin clave"}</span></span></div>
       <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-editar="${e.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-borrar="${e.id}">Quitar</button></div></div>`).join("")
     : `<div class="tarjeta vacio">No hay encargados cargados.</div>`;
   cont.onclick = async (ev) => {
@@ -501,13 +562,49 @@ async function pintarEncargados() {
   };
 }
 
+/** Caja "Notificaciones en el celular": estado de este dispositivo + activar / probar / desactivar. */
+async function pintarPush(cont, { compacto = false } = {}) {
+  if (!cont) return;
+  const estado = await estadoPush().catch(() => "no-soportado");
+  if (compacto && !["inactivo", "instalar-ios"].includes(estado)) { cont.remove(); return; }
+  const resumido = compacto && estado === "inactivo";
+  const TXT = {
+    activo: ["🔔", "Activadas en este dispositivo", "Te llega un aviso con cada reserva pagada."],
+    inactivo: ["🔕", "Todavía no están activadas acá", "Tocá Activar y aceptá el permiso del navegador."],
+    bloqueado: ["⛔", "Bloqueadas en este navegador", "Habilitalas en los ajustes del sitio (candadito al lado de la dirección) y volvé a intentar."],
+    "no-soportado": ["⚠️", "Este navegador no las permite", "Usá Chrome en Android o la compu."],
+    "instalar-ios": ["📲", "En iPhone, primero instalá la app", "Abrí la web en Safari → Compartir → Agregar a inicio. Después entrá desde el ícono y activalas acá."],
+  }[estado];
+  cont.className = `tarjeta push-caja push-caja--${estado}${compacto ? " push-caja--compacta" : ""}`;
+  cont.innerHTML = `<span class="push-caja__ico" aria-hidden="true">${TXT[0]}</span>
+    <div class="push-caja__texto"><strong>${resumido ? "Enterate de cada reserva al instante" : TXT[1]}</strong><span>${resumido ? "Activá las notificaciones en este celular." : TXT[2]}</span></div>
+    <div class="push-caja__acciones">
+      ${estado === "inactivo" ? `<button class="btn btn--primario btn--chico" data-push="activar">Activar</button>` : ""}
+      ${estado === "activo" ? `<button class="btn btn--secundario btn--chico" data-push="probar">Probar</button><button class="btn btn--fantasma btn--chico" data-push="desactivar">Desactivar</button>` : ""}
+      ${compacto ? `<button class="push-caja__cerrar" data-push="ocultar" aria-label="Ahora no">✕</button>` : ""}
+    </div>`;
+  cont.onclick = async (ev) => {
+    const b = ev.target.closest("[data-push]");
+    if (!b) return;
+    const a = b.dataset.push;
+    if (a === "ocultar") { sessionStorage.setItem("rp-push-oculto", "1"); cont.remove(); return; }
+    await conBoton(b, async () => {
+      if (a === "activar") { await activarPush(); toast("¡Listo! Te va a llegar una notificación de prueba."); }
+      if (a === "probar") { await probarPush(); toast("Mandamos una notificación de prueba."); }
+      if (a === "desactivar") { await desactivarPush(); toast("Notificaciones desactivadas en este dispositivo."); }
+    });
+    if (compacto && a === "activar") { cont.remove(); return; }
+    pintarPush(cont, { compacto });
+  };
+}
+
 function formEncargado(e = {}) {
   const m = modal({
     titulo: e.id ? "Editar encargado" : "Nuevo encargado",
     contenido: `<form class="form" id="f-en">
       <div class="campo"><label>Nombre</label><input name="nombre" required value="${escapar(e.nombre || "")}"></div>
       <div class="campo"><label>WhatsApp</label><input name="whatsapp" type="tel" required value="${escapar(celularLegible(e.whatsapp) || "")}"></div>
-      <div class="campo"><label>Clave de CallMeBot ${e.id ? "(dejar vacío para no cambiarla)" : ""}</label><input name="callmebot_apikey" autocomplete="off" placeholder="La recibe por WhatsApp al activar el bot"></div>
+      <div class="campo"><label>Clave de CallMeBot <span class="texto-suave">(opcional${e.id ? ", vacío = no cambiarla" : ""})</span></label><input name="callmebot_apikey" autocomplete="off" placeholder="La recibe por WhatsApp al activar el bot"></div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="activo" ${e.activo === false ? "" : "checked"}> Recibe avisos</label>
       <button class="btn btn--primario btn--bloque" type="submit">Guardar</button></form>`,
   });

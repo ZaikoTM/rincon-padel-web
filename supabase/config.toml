@@ -10,3 +10,4 @@ verify_jwt = false
 
 [functions.notificar-encargados]
 verify_jwt = true
+

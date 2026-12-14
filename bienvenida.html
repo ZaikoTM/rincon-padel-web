@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tu perfil de jugador · Rincón Pádel</title>
+  <meta name="description" content="Armá tu perfil de jugador en Rincón Pádel.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:title" content="Tu perfil de jugador · Rincón Pádel">
+  <meta property="og:description" content="Armá tu perfil de jugador en Rincón Pádel.">
+  <meta property="og:image" content="https://rinconpadel.com.ar/assets/og-rinconpadel.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Rincón Pádel">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/marca.css">
+</head>
+<body class="pagina-bienvenida">
+  <div id="header"></div>
+  <main class="contenedor" id="contenido">
+    <section class="bienvenida" aria-labelledby="bv-titulo">
+      <div class="bienvenida__cabeza">
+        <img src="assets/logo.webp" alt="" width="64" height="64" class="bienvenida__logo">
+        <p class="bienvenida__pre">Bienvenido a Rincón Pádel</p>
+        <h1 id="bv-titulo">Armá tu perfil de jugador</h1>
+        <p class="texto-suave">Son 3 pasos cortos. Con esto reservás más rápido, aparecés en el ranking y te encuentran para jugar.</p>
+      </div>
+      <ol class="bienvenida__pasos" aria-label="Pasos">
+        <li data-paso-ind="1" aria-current="step"><span>1</span>Vos</li>
+        <li data-paso-ind="2"><span>2</span>Contacto</li>
+        <li data-paso-ind="3"><span>3</span>Tu juego</li>
+      </ol>
+      <div class="bienvenida__barra" aria-hidden="true"><div id="bv-progreso"></div></div>
+      <form class="tarjeta bienvenida__form form" id="form-bienvenida" novalidate>
+        <div class="bv-paso" data-paso="1">
+          <div class="bv-foto">
+            <label class="bv-foto__circulo" for="bv-foto" id="bv-foto-vista" aria-label="Elegir foto de perfil"></label>
+            <input id="bv-foto" type="file" accept="image/*" class="sr-only">
+            <div>
+              <strong>Tu foto</strong>
+              <p class="texto-suave">Opcional. Así te reconocen en la cancha y en el ranking.</p>
+              <label for="bv-foto" class="btn btn--fantasma btn--chico" id="bv-foto-btn">Subir foto</label>
+            </div>
+          </div>
+          <div class="fila-2">
+            <div class="campo"><label for="bv-nombre">Nombre</label><input id="bv-nombre" name="nombre" required autocomplete="given-name" maxlength="40"></div>
+            <div class="campo"><label for="bv-apellido">Apellido</label><input id="bv-apellido" name="apellido" required autocomplete="family-name" maxlength="40"></div>
+          </div>
+          <div class="campo"><label for="bv-apodo">Apodo <span class="texto-suave">(opcional, es el nombre que se ve arriba)</span></label><input id="bv-apodo" name="apodo" maxlength="30" autocomplete="nickname" placeholder="Ej.: Aguswei7"></div>
+        </div>
+        <div class="bv-paso oculto" data-paso="2">
+          <div class="campo"><label for="bv-cel">Celular con WhatsApp</label><input id="bv-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel-national" placeholder="Ej. 3455454907"><small class="texto-suave">Característica + número, sin 0 ni 15. Lo usamos solo para tus reservas y avisos del club.</small></div>
+          <div class="fila-2">
+            <div class="campo"><label for="bv-ig">Instagram <span class="texto-suave">(opcional)</span></label><input id="bv-ig" name="instagram" placeholder="@tuusuario" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+            <div class="campo"><label for="bv-fb">Facebook <span class="texto-suave">(opcional)</span></label><input id="bv-fb" name="facebook" placeholder="Usuario o link" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+          </div>
+        </div>
+        <div class="bv-paso oculto" data-paso="3">
+          <fieldset class="bv-grupo"><legend>¿En qué categoría jugás?</legend><div class="bv-chips" id="bv-cats" role="radiogroup"></div></fieldset>
+          <fieldset class="bv-grupo"><legend>¿De qué lado jugás?</legend>
+            <div class="bv-lados" role="radiogroup">
+              <label class="bv-lado"><input type="radio" name="posicion" value="drive"><span><b>Drive</b><small>Lado derecho</small></span></label>
+              <label class="bv-lado"><input type="radio" name="posicion" value="reves"><span><b>Revés</b><small>Lado izquierdo</small></span></label>
+              <label class="bv-lado"><input type="radio" name="posicion" value="ambos"><span><b>Los dos</b><small>Me adapto</small></span></label>
+            </div>
+          </fieldset>
+          <div class="campo"><label for="bv-sobre">Contá algo de vos <span class="texto-suave">(opcional)</span></label><textarea id="bv-sobre" name="sobre_mi" rows="2" maxlength="300" placeholder="Ej.: Juego desde 2019, busco pareja para torneos de 7ma."></textarea></div>
+        </div>
+        <p class="rv-falta" id="bv-error" role="alert"></p>
+        <div class="bienvenida__acciones">
+          <button class="btn btn--fantasma" type="button" id="bv-atras" hidden>Atrás</button>
+          <button class="btn btn--primario" type="submit" id="bv-seguir">Seguir</button>
+        </div>
+      </form>
+      <p class="centrado"><button class="bienvenida__luego" type="button" id="bv-luego">Completar después</button></p>
+    </section>
+  </main>
+  <div id="footer"></div>
+  <script defer src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/paginas/bienvenida.js"></script>
+</body>
+</html>

@@ -65,7 +65,6 @@ $("#btn-admin-demo").onclick = async () => {
 };
 
 $("#btn-google").onclick = (e) => conBoton(e.currentTarget, () => ingresarConGoogle(destino));
-
 if (!esDemo) montarBotonGoogle();
 
 /**

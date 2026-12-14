@@ -164,7 +164,7 @@ async function abrirReserva(inicio) {
       </div>
       <form class="form" id="form-reserva" style="margin-top:14px">
         <div class="campo"><label for="rv-nombre">Nombre y apellido</label>
-          <input id="rv-nombre" name="nombre" required autocomplete="name" minlength="5" maxlength="80" aria-describedby="rv-falta" value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
+          <input id="rv-nombre" name="nombre" required minlength="5" maxlength="80" autocomplete="name" aria-describedby="rv-falta" value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
         <div class="campo"><label for="rv-cel">Celular (WhatsApp)</label>
           <input id="rv-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel" aria-describedby="rv-falta" placeholder="Ej. 3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
         <div class="aviso" id="rv-resumen"></div>
@@ -260,3 +260,4 @@ async function abrirAlerta() {
     });
   };
 }
+

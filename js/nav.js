@@ -9,6 +9,7 @@ import { escapar, toast, htmlAvatar } from "./ui.js";
 import { instalarAvisosGlobales } from "./errores.js";
 import { instalarAnimaciones } from "./animaciones.js";
 import { instalarPWA } from "./instalar.js";
+import { necesitaBienvenida } from "./bienvenida-estado.js";
 
 const PESTANAS = [
   { href: "turnos.html", texto: "Turnos" },
@@ -98,6 +99,11 @@ export async function montarLayout() {
 
   try {
     const perfil = await obtenerPerfil();
+    // Cuenta recién creada (Google o email) o sin celular: primero armar el perfil de jugador.
+    if (perfil && !/^(bienvenida|login|terminos|privacidad|404|offline)\.html$/.test(actual) && necesitaBienvenida(perfil)) {
+      location.replace(`bienvenida.html?volver=${encodeURIComponent(actual + location.search + location.hash)}`);
+      return;
+    }
     const btn = document.getElementById("btn-cuenta");
     if (perfil && btn) {
       btn.href = "mi-cuenta.html";
