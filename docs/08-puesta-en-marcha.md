@@ -10,7 +10,7 @@ Todo esto lo hace Estanislao (son cuentas suyas). Nada se publicó ni se conect�
 Se reutiliza el **proyecto viejo de Rincón Pádel** (decisión de Estanislao, 14/12/2026):
 1. Exportar lo que se quiera guardar: Table Editor → cada tabla → **Export → Export to CSV**.
 2. SQL Editor → pegar y correr `supabase/herramientas/vaciar-proyecto-viejo.sql` (borra las tablas viejas; no toca usuarios ni archivos). Al final tiene que mostrar `0`.
-3. **SQL Editor** → pegar y ejecutar, en este orden:
+3. **SQL Editor** → pegar y ejecutar `supabase/instalar-todo.sql` (junta todo lo de abajo en un solo archivo) — **HECHO 14/12/2026** en el proyecto `lrwadohtbpdjnfduiqlv`. Equivale a correr, en este orden:
    1. `supabase/migrations/20261214120000_esquema_inicial.sql`
    2. `supabase/migrations/20261214180000_club_clases_torneos.sql` (clases fijas, torneos configurables, en vivo, fotos y el bucket público `publico` de Storage para flyers y fotos)
    3. `supabase/migrations/20261214200000_publicaciones.sql` (publicaciones de Instagram y fotos del club que se cargan desde el panel)

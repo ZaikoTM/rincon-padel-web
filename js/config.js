@@ -7,8 +7,8 @@
 export const SUPABASE = {
   // Completar con los datos del proyecto Supabase nuevo (Settings → API).
   // La "anon key" es pública por diseño; la seguridad la dan las reglas RLS de la base.
-  url: "",
-  anonKey: "",
+  url: "https://lrwadohtbpdjnfduiqlv.supabase.co",
+  anonKey: "sb_publishable_k0WfBRm4nTdQ7ypvZ3fb7A_dwLPL1Q5", // clave "publishable" (pública)
 };
 
 export const CLUB = {
