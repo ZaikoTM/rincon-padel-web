@@ -17,6 +17,7 @@ Deno.serve(async (req) => {
   try {
     const { inicio, duracion_min, nombre, celular } = await req.json();
     if (!inicio || !duracion_min || !nombre?.trim() || !/^549\d{10}$/.test(celular ?? "")) return error("Faltan datos de la reserva.");
+    if (String(nombre).trim().split(/\s+/).filter((p: string) => /^[\p{L}'.-]{2,}$/u.test(p)).length < 2) return error("Poné tu nombre y apellido.");
     const usuario = await usuarioDe(req);
 
     const { data: r, error: e } = await admin.rpc("crear_reserva_pendiente", {

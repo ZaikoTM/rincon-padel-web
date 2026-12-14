@@ -2,7 +2,7 @@
 import { HTML_EXITO } from "../animaciones.js";
 import { montarLayout } from "../nav.js";
 import { listarProfes, listarHorariosClase, clasesDelDia, reservarClase } from "../servicios/clases.js";
-import { obtenerPerfil, normalizarCelular, celularLegible } from "../auth.js";
+import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, diaSemana } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
@@ -138,8 +138,9 @@ async function abrirReserva(profe, clase) {
   const f = m.nodo.querySelector("#f-clase");
   f.onsubmit = (e) => {
     e.preventDefault();
+    if (!nombreCompletoValido(f.nombre.value)) { f.nombre.focus(); return toast("Poné tu nombre y apellido.", "error"); }
     const cel = normalizarCelular(f.celular.value);
-    if (!cel) return toast("Revisá el celular (ej. 3455454907).", "error");
+    if (!cel) { f.celular.focus(); return toast("Revisá el celular (ej. 3455454907).", "error"); }
     conBoton(e.submitter, async () => {
       await reservarClase({ profe, fecha: clase.fecha, inicio: clase.inicio, fin: clase.fin, nombre: f.nombre.value.trim(), celular: cel, perfilId: perfil?.id });
       const msg = encodeURIComponent(`Hola ${profe.nombre}! Reservé una clase en Rincón Pádel el ${etiquetaDia(clase.fecha, true)} a las ${minutosAHora(clase.inicio)}. Soy ${f.nombre.value.trim()}.`);

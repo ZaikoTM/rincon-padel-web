@@ -3,7 +3,7 @@
  */
 import { montarLayout } from "../nav.js";
 import { obtenerReglas, opcionesDelDia, reservar, sena, horariosLiberados } from "../servicios/turnos.js";
-import { obtenerPerfil, normalizarCelular, celularLegible, esDemo } from "../auth.js";
+import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible, esDemo } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
@@ -164,11 +164,12 @@ async function abrirReserva(inicio) {
       </div>
       <form class="form" id="form-reserva" style="margin-top:14px">
         <div class="campo"><label for="rv-nombre">Nombre y apellido</label>
-          <input id="rv-nombre" name="nombre" required autocomplete="name" value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
+          <input id="rv-nombre" name="nombre" required autocomplete="name" minlength="5" maxlength="80" aria-describedby="rv-falta" value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
         <div class="campo"><label for="rv-cel">Celular (WhatsApp)</label>
-          <input id="rv-cel" name="celular" type="tel" inputmode="tel" required placeholder="Ej. 3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
+          <input id="rv-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel" aria-describedby="rv-falta" placeholder="Ej. 3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
         <div class="aviso" id="rv-resumen"></div>
         ${perfil ? "" : `<p class="texto-suave" style="font-size:.85rem;margin:0"><a href="login.html?volver=turnos.html">Ingresá</a> para ver y cancelar tus reservas desde "Mi cuenta".</p>`}
+        <p class="rv-falta" id="rv-falta" role="status"></p>
         <button class="btn btn--primario btn--bloque" type="submit" id="rv-pagar"></button>
         ${esDemo ? `<p class="texto-suave centrado" style="font-size:.8rem;margin:0">Modo demo: el pago se simula.</p>` : ""}
       </form>`,
@@ -188,16 +189,29 @@ async function abrirReserva(inicio) {
   };
   resumen();
   const form = m.nodo.querySelector("#form-reserva");
+  // Nombre y apellido + celular son obligatorios: sin eso no se puede pagar.
+  const validar = () => {
+    const faltan = [];
+    if (!nombreCompletoValido(form.nombre.value)) faltan.push("tu nombre y apellido");
+    if (!normalizarCelular(form.celular.value)) faltan.push("un celular válido (ej. 3455454907)");
+    const ok = faltan.length === 0;
+    const btn = form.querySelector("#rv-pagar");
+    btn.disabled = !ok;
+    btn.setAttribute("aria-disabled", String(!ok));
+    form.querySelector("#rv-falta").textContent = ok ? "" : `Para continuar completá ${faltan.join(" y ")}.`;
+    return ok;
+  };
+  form.nombre.addEventListener("input", validar);
+  form.celular.addEventListener("input", validar);
+  validar();
   form.onsubmit = (e) => {
     e.preventDefault();
-    const nombre = form.nombre.value.trim();
-    const celular = normalizarCelular(form.celular.value);
-    if (!celular) {
-      form.celular.setCustomValidity("Poné característica + número, sin 0 ni 15 (ej. 3455454907).");
-      form.celular.reportValidity();
-      form.celular.oninput = () => form.celular.setCustomValidity("");
+    if (!validar()) {
+      (!nombreCompletoValido(form.nombre.value) ? form.nombre : form.celular).focus();
       return;
     }
+    const nombre = form.nombre.value.trim().replace(/\s+/g, " ");
+    const celular = normalizarCelular(form.celular.value);
     conBoton(form.querySelector("button[type=submit]"), async () => {
       const { urlPago } = await reservar({ fecha: estado.fecha, inicio, duracion: elegida.minutos, nombre, celular, perfilId: perfil?.id });
       location.href = urlPago;

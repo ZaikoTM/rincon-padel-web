@@ -5,6 +5,12 @@
 import { authBackend, esDemo } from "./datos/index.js";
 
 /** Normaliza un celular argentino a 549 + característica + número (ej. 3455454907 → 5493455454907). */
+/** "Nombre y apellido": al menos dos palabras de 2 letras o más. */
+export function nombreCompletoValido(texto) {
+  const partes = String(texto || "").trim().split(/\s+/).filter((p) => /^[\p{L}'.-]{2,}$/u.test(p));
+  return partes.length >= 2;
+}
+
 export function normalizarCelular(texto) {
   let d = String(texto || "").replace(/\D/g, "");
   if (d.startsWith("00")) d = d.slice(2);
