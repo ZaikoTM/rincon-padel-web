@@ -1,0 +1,109 @@
+/**
+ * RINCÓN PÁDEL — nav.js
+ * Header (logo + pestañas + cuenta), footer, aviso de modo demo y botón flotante de WhatsApp.
+ * Cada página tiene <div id="header"></div> y <div id="footer"></div> y llama a montarLayout().
+ */
+import { CLUB } from "./config.js";
+import { obtenerPerfil, esDemo } from "./auth.js";
+import { escapar } from "./ui.js";
+
+const PESTANAS = [
+  { href: "turnos.html", texto: "Turnos" },
+  { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html"] },
+  { href: "ranking.html", texto: "Ranking" },
+  { href: "clases.html", texto: "Clases" },
+];
+
+const ICONO_WSP =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.8 14.1c-.24.68-1.42 1.3-1.95 1.34-.5.05-.97.23-3.27-.68-2.77-1.09-4.53-3.93-4.67-4.11-.13-.18-1.11-1.48-1.11-2.83 0-1.35.7-2.01.96-2.29.24-.27.53-.34.71-.34h.51c.16 0 .39-.06.6.46.24.55.79 1.9.86 2.04.07.13.11.3.02.48-.09.18-.13.29-.27.45-.13.16-.28.36-.4.48-.13.13-.27.28-.12.55.16.27.7 1.15 1.5 1.86 1.03.92 1.9 1.2 2.17 1.34.27.13.43.11.59-.07.16-.18.68-.79.86-1.06.18-.27.36-.23.6-.14.25.09 1.58.75 1.85.88.27.14.45.2.52.32.07.11.07.66-.17 1.33Z"/></svg>';
+
+import { ICONOS } from "./componentes/iconos.js";
+export { ICONOS };
+
+const BARRA = [
+  { href: "index.html", texto: "Inicio", icono: "inicio" },
+  { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html"] },
+  { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html"] },
+  { href: "clases.html", texto: "Clases", icono: "clases" },
+  { href: "ranking.html", texto: "Ranking", icono: "ranking" },
+];
+
+function paginaActual() {
+  const p = location.pathname.split("/").pop();
+  return p === "" ? "index.html" : p;
+}
+
+export async function montarLayout() {
+  const actual = paginaActual();
+  const header = document.getElementById("header");
+  if (header) {
+    header.outerHTML = `
+      ${esDemo ? `<div class="banda-demo">Modo demo: los datos se guardan solo en este navegador. <a href="login.html#demo">Probar como admin</a></div>` : ""}
+      <header class="header">
+        <div class="contenedor header__fila">
+          <a class="marca" href="index.html" aria-label="Rincón Pádel - inicio">
+            <img src="assets/logo.webp" alt="" width="42" height="42">
+            <span class="marca__nombre">RINCÓN <span>PÁDEL</span></span>
+          </a>
+          <div class="header__derecha">
+            <a class="header__ig" href="${CLUB.instagram}" target="_blank" rel="noopener" aria-label="Instagram de Rincón Pádel">${ICONOS.instagram}</a>
+            <a class="header__panel oculto" id="btn-panel" href="admin.html">Panel</a>
+            <a class="header__cuenta" id="btn-cuenta" href="login.html">Ingresar</a>
+          </div>
+        </div>
+        <nav class="contenedor pestanas" aria-label="Secciones">
+          ${PESTANAS.map((t) => {
+            const activa = t.href === actual || (t.tambien || []).includes(actual);
+            return `<a class="pestana" href="${t.href}" ${activa ? 'aria-current="page"' : ""}>${t.texto}</a>`;
+          }).join("")}
+        </nav>
+      </header>
+      <nav class="barra-app" aria-label="Secciones">
+        ${BARRA.map((t) => {
+          const activa = t.href === actual || (t.tambien || []).includes(actual);
+          return `<a href="${t.href}" ${activa ? 'aria-current="page"' : ""}>${ICONOS[t.icono]}<span>${t.texto}</span></a>`;
+        }).join("")}
+      </nav>`;
+  }
+
+  const footer = document.getElementById("footer");
+  if (footer) {
+    const anio = new Date().getFullYear();
+    footer.outerHTML = `
+      <footer class="footer">
+        <div class="contenedor">
+          <div class="footer__marca">
+            <img src="assets/logo.webp" alt="" width="46" height="46" loading="lazy">
+            <div><strong>RINCÓN PÁDEL</strong><span>${escapar([CLUB.direccion, CLUB.ciudad].filter(Boolean).join(", "))} · Turnos todos los días de 08:00 a 00:30 · © ${anio}</span></div>
+          </div>
+          <div class="footer__links">
+            <a href="turnos.html">${ICONOS.turnos}Reservar</a>
+            <a href="${CLUB.instagram}" target="_blank" rel="noopener">${ICONOS.instagram}@rinconpadel.vg</a>
+          </div>
+        </div>
+      </footer>
+      ${CLUB.whatsapp ? `<a class="wsp-flotante" href="https://wa.me/${CLUB.whatsapp}" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp">${ICONO_WSP}</a>` : ""}`;
+  }
+
+  try {
+    const perfil = await obtenerPerfil();
+    const btn = document.getElementById("btn-cuenta");
+    if (perfil && btn) {
+      const inicial = (perfil.nombre || "?").charAt(0).toUpperCase();
+      btn.href = "mi-cuenta.html";
+      btn.innerHTML = `<span class="avatar">${escapar(inicial)}</span><span class="header__nombre">${escapar(perfil.nombre || "Mi cuenta")}</span>`;
+      if (perfil.rol === "admin") document.getElementById("btn-panel")?.classList.remove("oculto");
+    }
+  } catch (e) {
+    console.warn("[RinconPadel] No se pudo leer el perfil", e);
+  }
+
+  registrarServiceWorker();
+}
+
+function registrarServiceWorker() {
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !local) {
+    navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("[RinconPadel] SW", e));
+  }
+}

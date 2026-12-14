@@ -1,0 +1,70 @@
+/**
+ * RINCÓN PÁDEL — config.js
+ * Configuración pública de la web (se ve en el navegador: no poner secretos acá).
+ * Los números de los encargados, claves de Mercado Pago, etc. van en el servidor (Supabase).
+ */
+
+export const SUPABASE = {
+  // Completar con los datos del proyecto Supabase nuevo (Settings → API).
+  // La "anon key" es pública por diseño; la seguridad la dan las reglas RLS de la base.
+  url: "",
+  anonKey: "",
+};
+
+export const CLUB = {
+  nombre: "Rincón Pádel",
+  // Dirección pública de la web (dominio comprado en NIC Argentina).
+  sitio: "https://rinconpadel.com.ar",
+  instagram: "https://www.instagram.com/rinconpadel.vg/",
+  whatsapp: "", // número público de contacto del club (formato 549XXXXXXXXXX). Vacío = no se muestra el botón.
+  canchas: 1,
+  // Datos del club que se muestran en el inicio (editables).
+  ciudad: "Villaguay, Entre Ríos",
+  direccion: "Buenos Aires y Cinto",
+  // Ubicación en Google Maps (link que pasó Estanislao) y coordenadas del lugar para el mapa del inicio.
+  mapa: {
+    link: "https://maps.app.goo.gl/DMEYubxTcY3QnzX3A",
+    lat: -31.8747216,
+    lng: -59.0238063,
+  },
+  descripcion:
+    "Rincón Pádel es una cancha panorámica de vidrio con césped sintético azul, iluminación para jugar de noche y un espacio al aire libre con mesas y sombra para quedarse después del partido. Turnos todos los días, torneos durante todo el año y clases para todos los niveles.",
+  caracteristicas: [
+    { icono: "vidrio", titulo: "Cancha panorámica", texto: "Paredes de vidrio y vista completa del juego." },
+    { icono: "cesped", titulo: "Césped sintético azul", texto: "Superficie pareja y rápida, en muy buen estado." },
+    { icono: "luz", titulo: "Iluminación nocturna", texto: "Se juega hasta las 2 de la mañana." },
+    { icono: "mesa", titulo: "Espacio al aire libre", texto: "Mesas y sombra para el tercer tiempo." },
+  ],
+  galeria: [
+    { src: "assets/fotos/hero.webp", chica: "assets/fotos/hero-chica.webp", alt: "Cancha panorámica de Rincón Pádel con el espacio de mesas" },
+    { src: "assets/fotos/cancha-1.webp", chica: "assets/fotos/cancha-1-chica.webp", alt: "Red y césped azul de la cancha" },
+    { src: "assets/fotos/cancha-3.webp", chica: "assets/fotos/cancha-3.webp", alt: "Vista de la cancha desde la red" },
+    { src: "assets/fotos/cancha-2.webp", chica: "assets/fotos/cancha-2-chica.webp", alt: "Lateral de vidrio y mesas" },
+  ],
+  // Feed de Instagram del inicio: publicaciones elegidas por Estanislao (14/12/2026), con su foto y texto.
+  // Para sumar más sin tocar código: Panel → Club e Instagram → pegar el link.
+  instagramPosts: [
+    { url: "https://www.instagram.com/p/Dg1IxzqNQZI/", imagen: "assets/instagram/post-01.webp", fecha: "12 de diciembre", texto: "¡Arrancamos con las clases de pádel en Rincón Pádel! Para todas las edades y niveles: niños, jóvenes y adultos. Consultas al WhatsApp 3455454907." },
+    { url: "https://www.instagram.com/p/DgjMtbGP-QZ/", imagen: "assets/instagram/post-02.webp", fecha: "4 de diciembre", texto: "¿Tenés ganas de empezar a tomar clases de pádel? Consultanos al WhatsApp 3455454907." },
+    { url: "https://www.instagram.com/p/DfkRZZGEVqg/", imagen: "assets/instagram/post-03.webp", fecha: "10 de noviembre", texto: "Jornada infantil de pádel: ¡qué día increíble vivimos! Gracias a los chicos, mamás y papás que la compartieron con nosotros." },
+    { url: "https://www.instagram.com/p/Det_MCoEWSe/", imagen: "assets/instagram/post-04.webp", fecha: "20 de octubre", texto: "Torneo Suma 12: campeones Checola y Romero, que vencieron en la final a Rodríguez y Maceyra por 6-3 y 6-4." },
+    { url: "https://www.instagram.com/p/DeIh6EyDdJR/", imagen: "assets/instagram/post-05.webp", fecha: "5 de octubre", texto: "Torneo de Principiantes: campeones Enríquez y Escalada, que vencieron en la final a Fler y Rodríguez por 6-3 y 7-6." },
+    { url: "https://www.instagram.com/p/Dc_xPJvmil2/", imagen: "assets/instagram/post-06.webp", fecha: "7 de septiembre", texto: "Torneo 7ma Mixto: campeones Benjamín Loskin y Micaela Sauan. ¡Gracias a todos los que vinieron a jugar y a mirar!" },
+    { url: "https://www.instagram.com/p/DcuLlu1mkYR/", imagen: "assets/instagram/post-07.webp", fecha: "31 de agosto", texto: "Primer Torneo Suma 13 Femenino: campeonas Camila Gauna y Eli Capellino. ¡Felicitaciones por el nivel demostrado!" },
+  ],
+  instagramFeedUrl: "",
+};
+
+/** Reglas de turnos confirmadas por Estanislao (14/12/2026). La fuente final será la base de datos. */
+export const TURNOS = {
+  primerInicio: "08:00",
+  ultimoInicio: "00:30", // del día siguiente: un turno de 2 h que empieza 00:30 termina 02:30
+  pasoMinutos: 30,
+  porcentajeSena: 50,
+  duraciones: [
+    { minutos: 90, etiqueta: "1:30 h", precio: 20000 },
+    { minutos: 120, etiqueta: "2 h", precio: 25000 },
+  ],
+};
+
+export const supabaseConfigurado = () => Boolean(SUPABASE.url && SUPABASE.anonKey);

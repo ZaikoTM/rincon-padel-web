@@ -1,0 +1,338 @@
+/**
+ * Página pública de un torneo: info, inscripción por pasos, inscriptos, zonas, partidos, grilla y llave.
+ * Referencia funcional: PadelCalendar (capturas en docs/referencias/torneos-*.png).
+ */
+import { montarLayout } from "../nav.js";
+import * as S from "../servicios/torneos.js";
+import { ESTADOS_TORNEO, rangoFechas } from "../componentes/tarjetaTorneo.js";
+import { obtenerPerfil, normalizarCelular, celularLegible } from "../auth.js";
+import { resultadoTexto, FORMATOS_PARTIDO } from "../padel/resultados.js";
+import { abrirGaleria } from "../componentes/galeria.js";
+import { formatoPesos } from "../padel/tiempo.js";
+import { fechaHoraTexto } from "../padel/mensajes.js";
+import { $, $$, escapar, conBoton, cargando, toast } from "../ui.js";
+import { dibujarLlave } from "../componentes/llave.js";
+
+montarLayout();
+
+const cont = $("#torneo");
+const slug = new URLSearchParams(location.search).get("t");
+const ctx = { torneo: null, inscriptos: [], zonas: [], partidos: [], categoria: null, busqueda: "" };
+
+const fmtDia = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "short", day: "2-digit", month: "2-digit" });
+const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
+
+(async function iniciar() {
+  cargando(cont);
+  try {
+    ctx.torneo = slug ? await S.obtenerTorneo(slug) : null;
+    if (!ctx.torneo) {
+      cont.innerHTML = `<div class="tarjeta vacio">No encontramos el torneo. <a href="torneos.html">Ver torneos</a></div>`;
+      return;
+    }
+    document.title = `${ctx.torneo.nombre} · Rincón Pádel`;
+    await recargar();
+    pintar();
+  } catch (e) {
+    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+  }
+})();
+
+async function recargar() {
+  const t = ctx.torneo;
+  [ctx.inscriptos, ctx.zonas, ctx.partidos] = await Promise.all([S.listarInscriptos(t.id), S.listarZonas(t.id), S.listarPartidos(t.id)]);
+  if (!ctx.categoria) ctx.categoria = t.categorias[0];
+}
+
+const pareja = (id) => ctx.inscriptos.find((i) => i.id === id);
+const nombre = (id) => (id ? S.nombrePareja(pareja(id)) || "Pareja" : "A definir");
+const nombreEn = (p, k) => (p["pareja" + k] ? nombre(p["pareja" + k]) : S.lugarVacio(p, k));
+const formato = () => FORMATOS_PARTIDO[ctx.torneo.formato_partido] || FORMATOS_PARTIDO.tradicional;
+
+// Resultados en vivo: se actualiza sola cada 20 segundos (menos mientras alguien se está inscribiendo).
+let tabActual = null;
+setInterval(async () => {
+  if (!ctx.torneo || document.hidden || tabActual === "inscribirse" || document.querySelector("dialog[open]")) return;
+  try {
+    const antes = JSON.stringify(ctx.partidos);
+    await recargar();
+    if (JSON.stringify(ctx.partidos) !== antes && tabActual) abrir(tabActual);
+  } catch {}
+}, 20000);
+
+function pintar() {
+  const t = ctx.torneo;
+  const hayZonas = ctx.zonas.length > 0;
+  const hayLlave = ctx.partidos.some((p) => p.fase === "llave");
+  const tabs = [
+    ...(S.estadoInscripcion(t, ctx.inscriptos).abierta ? [["inscribirse", "Inscribirse"]] : []),
+    ["inscriptos", `Inscriptos (${ctx.inscriptos.length})`],
+    ...(hayZonas ? [["partidos", "Partidos"], ["grilla", "Grilla"], ["zonas", "Zonas"]] : []),
+    ...(hayLlave ? [["llaves", "Llaves"]] : []),
+    ["info", "Info"],
+  ];
+  const pedida = location.hash.slice(1);
+  const activa = tabs.some(([k]) => k === pedida) ? pedida : hayZonas ? "partidos" : tabs[0][0];
+
+  const ins = S.estadoInscripcion(t, ctx.inscriptos);
+  cont.innerHTML = `
+    <section class="torneo-cab ${t.afiche_url ? "torneo-cab--flyer" : ""}">
+      ${t.afiche_url ? `<button class="torneo-cab__flyer" id="ver-flyer" aria-label="Ver flyer"><img src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}"></button>` : ""}
+      <div class="tarjeta tarjeta--destacada" style="display:grid;gap:8px">
+        <span class="estado estado--${t.estado}" style="justify-self:start">${ESTADOS_TORNEO[t.estado]}</span>
+        <h1 style="margin:0;font-size:clamp(1.5rem,5vw,2.2rem)">${escapar(t.nombre)}</h1>
+        <div class="texto-suave">${rangoFechas(t)} · Rincón Pádel</div>
+        <div class="chips">${t.categorias.map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
+        <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja · ` : ""}${escapar(formato().nombre)}</div>
+        ${t.estado === "inscripcion" ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
+        ${ctx.partidos.some((p) => p.en_vivo) ? `<div><span class="en-vivo-chip">● Hay partidos en vivo</span></div>` : ""}
+      </div>
+    </section>
+    <div class="subpestanas" role="tablist" id="tabs-torneo">
+      ${tabs.map(([k, txt]) => `<button role="tab" data-tab="${k}" aria-selected="${k === activa}">${txt}</button>`).join("")}
+    </div>
+    <div id="panel-torneo"></div>`;
+  $$("#tabs-torneo [data-tab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      $$("#tabs-torneo [data-tab]").forEach((x) => x.setAttribute("aria-selected", x === b));
+      history.replaceState(null, "", "#" + b.dataset.tab);
+      abrir(b.dataset.tab);
+    })
+  );
+  $("#ver-flyer")?.addEventListener("click", () => abrirGaleria([{ src: t.afiche_url, alt: t.nombre }]));
+  abrir(activa);
+}
+
+function abrir(tab) {
+  tabActual = tab;
+  ({ inscribirse, inscriptos, partidos, grilla, zonas, llaves, info })[tab]();
+}
+
+function selectorCategoria(onCambio, conTodas = false) {
+  const cats = conTodas ? ["Todas", ...ctx.torneo.categorias] : ctx.torneo.categorias;
+  return `<div class="subpestanas" id="sel-cat">${cats
+    .map((c) => `<button data-cat="${escapar(c)}" aria-selected="${c === (ctx.categoria || "Todas")}">${escapar(c)}</button>`)
+    .join("")}</div>`;
+}
+function enlazarCategoria(repintar) {
+  $("#sel-cat").onclick = (e) => {
+    const b = e.target.closest("[data-cat]");
+    if (!b) return;
+    ctx.categoria = b.dataset.cat === "Todas" ? null : b.dataset.cat;
+    repintar();
+  };
+}
+
+/* ---------------- Info ---------------- */
+function info() {
+  const t = ctx.torneo;
+  $("#panel-torneo").innerHTML = `<div class="tarjeta" style="display:grid;gap:10px">
+    <p style="white-space:pre-line;margin:0">${escapar(t.descripcion || "Sin descripción.")}</p>
+    ${t.precio_inscripcion ? `<div>Inscripción: <strong>${formatoPesos(t.precio_inscripcion)}</strong> por pareja</div>` : ""}
+    <div class="texto-suave">Partidos: ${escapar(formato().nombre)}. Duración estimada ${t.duracion_partido_min || 75} min.</div>
+    <div class="texto-suave">${t.formato_zonas === "todos" ? "Zonas: todos contra todos, pasan los 2 primeros." : `Zonas de 4: 1º vs 4º y 2º vs 3º, después ganadores vs ganadores y perdedores vs perdedores. Pasan 3${t.ventaja_primero === false ? "" : " (el 1º arranca la llave una ronda más adelante)"}. Zonas de 3: todos contra todos, pasan 2.`}</div>
+    ${t.limite_parejas ? `<div>Cupo: <strong>${t.limite_parejas}</strong> parejas por categoría</div>` : ""}
+    ${t.cierre_inscripcion ? `<div>Cierre de inscripción: <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong></div>` : ""}
+  </div>`;
+}
+
+/* ---------------- Inscripción por pasos ---------------- */
+async function inscribirse() {
+  const t = ctx.torneo;
+  const perfil = await obtenerPerfil().catch(() => null);
+  const datos = {
+    categoria: null,
+    jugador1: perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "",
+    celular1: perfil ? celularLegible(perfil.celular) : "",
+    jugador2: "", celular2: "", disponibilidad: "",
+  };
+  let paso = 1;
+  const panel = $("#panel-torneo");
+  const pasos = ["Categoría", "Jugador 1", "Jugador 2", "Disponibilidad"];
+
+  const pintarPaso = () => {
+    const barra = `<div class="pasos">${pasos.map((p, i) => `<span class="${i + 1 === paso ? "activo" : i + 1 < paso ? "hecho" : ""}">${i + 1}. ${p}</span>`).join("")}</div>`;
+    let cuerpo = "";
+    if (paso === 1) {
+      cuerpo = `<h3>Elegí la categoría</h3><div class="grilla-tarjetas" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${t.categorias
+        .map((c) => {
+          const n = ctx.inscriptos.filter((i) => i.categoria === c).length;
+          const lleno = t.limite_parejas && n >= t.limite_parejas;
+          return `<button class="tarjeta cat-opcion" data-cat="${escapar(c)}" type="button" ${lleno ? "disabled" : ""}><strong style="font:800 1.4rem var(--fuente-titulos)">${escapar(c)}</strong><span class="texto-suave" style="font-size:.8rem">${lleno ? "Cupo completo" : `${n}${t.limite_parejas ? `/${t.limite_parejas}` : ""} pareja${n === 1 ? "" : "s"}`}</span></button>`;
+        })
+        .join("")}</div>`;
+    } else if (paso === 2 || paso === 3) {
+      const k = paso === 2 ? 1 : 2;
+      cuerpo = `<h3>Jugador ${k}</h3>
+        <div class="campo"><label>Nombre y apellido</label><input name="jugador" required value="${escapar(datos["jugador" + k])}"></div>
+        <div class="campo"><label>Celular (WhatsApp)${k === 2 ? " — opcional" : ""}</label><input name="celular" type="tel" ${k === 1 ? "required" : ""} placeholder="3455454907" value="${escapar(datos["celular" + k])}"></div>`;
+    } else {
+      cuerpo = `<h3>¿Cuándo pueden jugar?</h3>
+        <div class="campo"><label>Disponibilidad / restricciones horarias</label><textarea name="disp" rows="3" placeholder="Ej. viernes después de las 20, sábado todo el día">${escapar(datos.disponibilidad)}</textarea></div>
+        <div class="aviso">Categoría <strong>${escapar(datos.categoria)}</strong> · ${escapar(datos.jugador1)} / ${escapar(datos.jugador2)}${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja (se abona al club)` : ""}</div>`;
+    }
+    panel.innerHTML = `<form class="tarjeta form" id="f-insc">${barra}${cuerpo}
+      <div class="acciones-fila" style="justify-content:space-between">
+        ${paso > 1 ? `<button type="button" class="btn btn--fantasma" id="atras">Atrás</button>` : "<span></span>"}
+        ${paso > 1 ? `<button type="submit" class="btn btn--primario">${paso === 4 ? "Confirmar inscripción" : "Siguiente"}</button>` : ""}
+      </div></form>`;
+    const f = $("#f-insc");
+    $("#atras")?.addEventListener("click", () => { paso--; pintarPaso(); });
+    f.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => { datos.categoria = b.dataset.cat; paso = 2; pintarPaso(); }));
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      if (paso === 2 || paso === 3) {
+        const k = paso === 2 ? 1 : 2;
+        const cel = f.celular.value.trim();
+        if (cel && !normalizarCelular(cel)) return toast("Revisá el celular (ej. 3455454907).", "error");
+        datos["jugador" + k] = f.jugador.value.trim();
+        datos["celular" + k] = cel;
+        paso++;
+        return pintarPaso();
+      }
+      datos.disponibilidad = f.disp.value.trim();
+      conBoton(e.submitter, async () => {
+        await S.inscribir({
+          torneo: t, categoria: datos.categoria, jugador1: datos.jugador1, celular1: normalizarCelular(datos.celular1),
+          jugador2: datos.jugador2, celular2: datos.celular2 ? normalizarCelular(datos.celular2) : null,
+          disponibilidad: datos.disponibilidad, perfilId: perfil?.id,
+        });
+        await recargar();
+        panel.innerHTML = `<div class="tarjeta centrado"><div style="font-size:3rem">🎉</div><h2>¡Inscripción enviada!</h2>
+          <p class="texto-suave">Tu inscripción quedó <strong>pendiente</strong>. El club la confirma cuando se abone y ahí aparece como confirmada en la lista.</p>
+          <button class="btn btn--primario" id="ver-insc">Ver inscriptos</button></div>`;
+        $("#ver-insc").onclick = () => { location.hash = "inscriptos"; pintar(); };
+      });
+    };
+  };
+  pintarPaso();
+}
+
+/* ---------------- Inscriptos ---------------- */
+function inscriptos() {
+  const panel = $("#panel-torneo");
+  const repintar = () => {
+    const lista = ctx.inscriptos.filter((i) => i.categoria === ctx.categoria);
+    const lim = ctx.torneo.limite_parejas;
+    const conf = lista.filter((i) => i.pago_confirmado).length;
+    panel.innerHTML = selectorCategoria() + `<p class="texto-suave" style="margin-top:0">${lista.length}${lim ? ` de ${lim}` : ""} parejas · ${conf} confirmadas</p>${lim ? `<div class="cupo" style="margin:-6px 0 12px"><span style="width:${Math.min(100, (lista.length / lim) * 100)}%"></span></div>` : ""}` + (lista.length
+      ? `<div class="lista">${lista.map((i, n) => `<div class="item"><div class="item__principal"><span class="item__titulo">${n + 1}. ${escapar(S.nombrePareja(i))}</span></div>${i.pago_confirmado ? `<span class="estado estado--ok">Confirmada</span>` : `<span class="estado estado--pendiente">Pendiente de confirmación</span>`}</div>`).join("")}</div>`
+      : `<div class="tarjeta vacio">Todavía no hay parejas en ${escapar(ctx.categoria)}.</div>`);
+    enlazarCategoria(repintar);
+  };
+  if (!ctx.categoria) ctx.categoria = ctx.torneo.categorias[0];
+  repintar();
+}
+
+/* ---------------- Partidos ---------------- */
+function tarjetaPartido(p) {
+  const fase = S.etapaPartido(p, ctx.zonas);
+  const g = p.ganador;
+  const vivo = p.en_vivo && !p.sets;
+  const parcial = vivo ? String(p.marcador_vivo || "").split(/\s+/).filter(Boolean).map((x) => x.split("-")) : [];
+  const fila = (id, k) => {
+    const sets = vivo ? parcial.map((x) => x[k - 1] ?? "") : (p.sets || []).map((s) => s[k - 1]);
+    return `<div class="llave__pareja ${g && g === id ? "llave__pareja--gano" : ""} ${id ? "" : "llave__pareja--vacia"}"><span>${escapar(nombreEn(p, k))}</span><span>${sets.join(" ")}</span></div>`;
+  };
+  const fotos = p.fotos || [];
+  return `<div class="llave__partido ${vivo ? "llave__partido--vivo" : ""}">
+    <div class="partido__cab ${vivo ? "partido__cab--vivo" : ""}"><span>${vivo ? "● EN VIVO · " : ""}${escapar(p.categoria)} · ${escapar(fase)}</span><span>${p.inicio ? `${fmtDia.format(new Date(p.inicio))} ${fmtHora.format(new Date(p.inicio))}` : "Sin horario"}</span></div>
+    ${fila(p.pareja1, 1)}${fila(p.pareja2, 2)}
+    ${p.sets || vivo ? "" : `<div class="partido__pie">Sin resultado</div>`}
+    ${fotos.length ? `<div class="partido__fotos">${fotos.map((u, i) => `<button data-fotos="${p.id}" data-i="${i}" aria-label="Ver foto"><img src="${escapar(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
+  </div>`;
+}
+
+function enlazarFotos(panel) {
+  panel.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fotos]");
+    if (!b) return;
+    const p = ctx.partidos.find((x) => x.id === b.dataset.fotos);
+    abrirGaleria((p.fotos || []).map((src) => ({ src, alt: `${nombreEn(p, 1)} vs ${nombreEn(p, 2)}` })), Number(b.dataset.i));
+  });
+}
+
+function partidos() {
+  const panel = $("#panel-torneo");
+  enlazarFotos(panel);
+  const repintar = () => {
+    const q = ctx.busqueda.toLowerCase();
+    let lista = ctx.partidos.filter((p) => !p.bye && (!ctx.categoria || p.categoria === ctx.categoria));
+    const enVivo = lista.filter((p) => p.en_vivo && !p.sets);
+    if (q) lista = lista.filter((p) => `${nombreEn(p, 1)} ${nombreEn(p, 2)}`.toLowerCase().includes(q));
+    lista.sort((a, b) => (a.inicio || "9") > (b.inicio || "9") ? 1 : -1);
+    panel.innerHTML = selectorCategoria(null, true) +
+      (enVivo.length ? `<section class="vivo-ahora"><h3>En vivo ahora</h3><div class="grilla-partidos">${enVivo.map(tarjetaPartido).join("")}</div></section>` : "") +
+      `<div class="campo" style="margin-bottom:12px"><input id="buscar" placeholder="Buscar jugador…" value="${escapar(ctx.busqueda)}"></div>` +
+      (lista.length ? `<div class="grilla-partidos">${lista.map(tarjetaPartido).join("")}</div>` : `<div class="tarjeta vacio">No hay partidos para mostrar.</div>`);
+    enlazarCategoria(repintar);
+    const b = $("#buscar");
+    b.oninput = () => { ctx.busqueda = b.value; clearTimeout(b._t); b._t = setTimeout(() => { repintar(); $("#buscar").focus(); $("#buscar").setSelectionRange(99, 99); }, 250); };
+  };
+  repintar();
+}
+
+/* ---------------- Grilla (cronograma por día, una cancha) ---------------- */
+function grilla() {
+  const lista = ctx.partidos.filter((p) => p.inicio && !p.bye).sort((a, b) => (a.inicio > b.inicio ? 1 : -1));
+  const porDia = {};
+  for (const p of lista) (porDia[fmtDia.format(new Date(p.inicio))] ||= []).push(p);
+  const colores = Object.fromEntries(ctx.torneo.categorias.map((c, i) => [c, `hsl(${(105 + i * 67) % 360} 70% 55%)`]));
+  $("#panel-torneo").innerHTML = Object.keys(porDia).length
+    ? `<div class="chips" style="margin-bottom:12px">${ctx.torneo.categorias.map((c) => `<span class="chip" style="color:${colores[c]};border-color:${colores[c]}">${escapar(c)}</span>`).join("")}</div>` +
+      Object.entries(porDia).map(([dia, ps]) => `<h3 style="margin-top:18px">${escapar(dia)}</h3><div class="lista">${ps.map((p) => {
+        const zona = ctx.zonas.find((z) => z.id === p.zona_id);
+        return `<div class="item" style="border-left:4px solid ${colores[p.categoria]}"><div class="item__principal">
+          <span class="item__titulo">${fmtHora.format(new Date(p.inicio))} · ${escapar(p.categoria)} ${escapar(S.etapaPartido(p, ctx.zonas))}</span>
+          <span class="item__sub">${escapar(nombreEn(p, 1))} vs ${escapar(nombreEn(p, 2))}${p.sets ? ` · <strong class="texto-verde">${resultadoTexto(p.sets)}</strong>` : p.en_vivo ? ` · <span class="en-vivo-chip">EN VIVO ${escapar(p.marcador_vivo || "")}</span>` : ""}</span></div></div>`;
+      }).join("")}</div>`).join("")
+    : `<div class="tarjeta vacio">Todavía no hay horarios publicados.</div>`;
+}
+
+/* ---------------- Zonas ---------------- */
+function zonas() {
+  const panel = $("#panel-torneo");
+  const t = ctx.torneo;
+  const linea = (p) => `<div class="item__sub">${escapar(nombreEn(p, 1))} vs ${escapar(nombreEn(p, 2))} · ${p.sets ? `<strong class="texto-verde">${resultadoTexto(p.sets)}</strong>` : p.en_vivo ? `<span class="en-vivo-chip">EN VIVO ${escapar(p.marcador_vivo || "")}</span>` : p.inicio ? fechaHoraTexto(p.inicio, p.fin) : "a programar"}</div>`;
+  const repintar = () => {
+    const zs = ctx.zonas.filter((z) => z.categoria === ctx.categoria);
+    const tablas = S.tablasDeZonas(zs, ctx.partidos);
+    panel.innerHTML = selectorCategoria() + (tablas.length ? tablas.map(({ zona, tabla, partidos, clasifican, terminada }) => {
+      const pasa = (f) => terminada && f.posicion <= clasifican;
+      const etiqueta = (f) => (!pasa(f) ? (terminada ? '<span class="texto-suave" style="font-size:.75rem">Eliminada</span>' : "") : `<span class="estado estado--ok">${f.posicion === 1 && zona.formato === "gp" && t.ventaja_primero !== false ? "Pasa con ventaja" : "Pasa"}</span>`);
+      if (zona.formato === "gp") {
+        const r1 = partidos.filter((p) => p.zona_ronda === 1);
+        const r2 = partidos.filter((p) => p.zona_ronda === 2).sort((a, b) => (a.zona_cruce === "ganadores" ? -1 : 1) - (b.zona_cruce === "ganadores" ? -1 : 1));
+        return `<section class="tarjeta" style="margin-bottom:14px">
+          <h3>${escapar(zona.nombre)} <span class="chip">Ganadores / perdedores</span></h3>
+          <div class="lista">${tabla.map((f) => `<div class="item ${pasa(f) ? "item--pasa" : ""}"><span class="item__titulo">${f.posicion}. ${escapar(nombre(f.pareja))}</span>${etiqueta(f)}</div>`).join("")}</div>
+          <div class="zona-gp"><div class="zona-gp__ronda">Primera ronda</div>${r1.map(linea).join("")}
+          <div class="zona-gp__ronda">Segunda ronda</div>${r2.map((p) => `<div class="item__sub"><strong>${p.zona_cruce === "ganadores" ? "Ganadores" : "Perdedores"}:</strong></div>${linea(p)}`).join("")}</div>
+        </section>`;
+      }
+      return `<section class="tarjeta" style="margin-bottom:14px">
+        <h3>${escapar(zona.nombre)}</h3>
+        <div class="tabla-contenedor"><table class="tabla">
+          <thead><tr><th>#</th><th>Pareja</th><th class="num">PJ</th><th class="num">PG</th><th class="num">DS</th><th class="num">DG</th><th class="num">Pts</th></tr></thead>
+          <tbody>${tabla.map((f) => `<tr class="${f.posicion <= clasifican ? "clasifica" : ""}"><td>${f.posicion}</td><td>${escapar(nombre(f.pareja))}</td><td class="num">${f.pj}</td><td class="num">${f.pg}</td><td class="num">${f.ds > 0 ? "+" : ""}${f.ds}</td><td class="num">${f.dg > 0 ? "+" : ""}${f.dg}</td><td class="num"><strong>${f.pts}</strong></td></tr>`).join("")}</tbody>
+        </table></div>
+        <div class="lista" style="margin-top:10px">${partidos.map(linea).join("")}</div>
+      </section>`;
+    }).join("") : `<div class="tarjeta vacio">Las zonas de ${escapar(ctx.categoria)} todavía no están armadas.</div>`)
+      + `<p class="texto-suave" style="font-size:.8rem">PG: ganados · DS: diferencia de sets · DG: diferencia de games · Pts: 2 por ganado, 1 por jugado.</p>`;
+    enlazarCategoria(repintar);
+  };
+  if (!ctx.categoria) ctx.categoria = ctx.torneo.categorias[0];
+  repintar();
+}
+
+/* ---------------- Llaves ---------------- */
+function llaves() {
+  const panel = $("#panel-torneo");
+  const repintar = () => {
+    panel.innerHTML = selectorCategoria() + dibujarLlave(S.rondasDeLlave(ctx.partidos, ctx.categoria), nombre);
+    enlazarCategoria(repintar);
+  };
+  if (!ctx.categoria) ctx.categoria = ctx.torneo.categorias[0];
+  repintar();
+}

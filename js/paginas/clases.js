@@ -1,0 +1,149 @@
+/** Clases: profe con foto y contacto, calendario de días y horarios para reservar (como Turnos). */
+import { montarLayout } from "../nav.js";
+import { listarProfes, listarHorariosClase, clasesDelDia, reservarClase } from "../servicios/clases.js";
+import { obtenerPerfil, normalizarCelular, celularLegible } from "../auth.js";
+import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, diaSemana } from "../padel/tiempo.js";
+import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
+
+montarLayout();
+const DIAS_VISIBLES = 14;
+const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR() };
+
+(async function iniciar() {
+  cargando($("#profes"));
+  try {
+    [estado.profes, estado.horarios] = await Promise.all([listarProfes(), listarHorariosClase()]);
+    if (!estado.profes.length) {
+      $("#profes").innerHTML = `<div class="tarjeta vacio">Pronto vas a ver acá a los profes del club.</div>`;
+      $("#calendario-clases").classList.add("oculto");
+      return;
+    }
+    estado.profe = estado.profes[0];
+    // Arrancar en el primer día que el profe da clases
+    const tieneClase = (f) => estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(f));
+    for (let i = 0; i < DIAS_VISIBLES; i++) {
+      const f = sumarDias(hoyAR(), i);
+      if (tieneClase(f) && (await clasesDelDia(estado.profe.id, f, estado.horarios)).some((c) => c.libre)) { estado.fecha = f; break; }
+    }
+    pintarProfes();
+    pintarDias();
+    pintarHorarios();
+  } catch (e) {
+    $("#profes").innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+  }
+})();
+
+function avatar(p) {
+  return p.foto_url
+    ? `<img class="profe__foto" src="${escapar(p.foto_url)}" alt="${escapar(p.nombre)}" loading="lazy">`
+    : `<div class="profe__foto profe__foto--inicial">${escapar(p.nombre.charAt(0))}</div>`;
+}
+
+function pintarProfes() {
+  const cont = $("#profes");
+  cont.innerHTML = estado.profes
+    .map((p) => {
+      const msg = encodeURIComponent(`Hola ${p.nombre}! Te escribo desde la web de Rincón Pádel por clases.`);
+      const sel = estado.profes.length > 1 && p.id === estado.profe.id;
+      return `<article class="tarjeta profe ${sel ? "profe--elegido" : ""}" ${estado.profes.length > 1 ? `data-profe="${p.id}" role="button" tabindex="0"` : ""}>
+        ${avatar(p)}
+        <div class="profe__cuerpo">
+          <h2 style="margin:0">${escapar(p.nombre)}</h2>
+          ${p.descripcion ? `<p class="texto-suave" style="margin:0">${escapar(p.descripcion)}</p>` : ""}
+          <div class="chips">
+            ${p.precio_clase ? `<span class="chip">${formatoPesos(p.precio_clase)} por clase</span>` : ""}
+            <span class="chip">Se paga al profe</span>
+          </div>
+          ${p.whatsapp ? `<div><a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(p.whatsapp)}?text=${msg}" target="_blank" rel="noopener">Consultas por WhatsApp · ${celularLegible(p.whatsapp)}</a></div>` : ""}
+        </div>
+      </article>`;
+    })
+    .join("");
+  cont.onclick = (e) => {
+    const a = e.target.closest("[data-profe]");
+    if (!a || e.target.closest("a")) return;
+    estado.profe = estado.profes.find((p) => p.id === a.dataset.profe);
+    pintarProfes();
+    pintarDias();
+    pintarHorarios();
+  };
+}
+
+function pintarDias() {
+  const hoy = hoyAR();
+  const cont = $("#dias-clase");
+  const tiene = (f) => estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(f));
+  cont.innerHTML = Array.from({ length: DIAS_VISIBLES }, (_, i) => {
+    const f = sumarDias(hoy, i);
+    const p = partesDia(f);
+    const nombre = i === 0 ? "Hoy" : i === 1 ? "Mañana" : p.corto;
+    return `<button class="dia ${tiene(f) ? "dia--con-clase" : "dia--sin-clase"}" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${nombre}<strong>${p.numero}</strong>${p.mes}</button>`;
+  }).join("");
+  cont.onclick = (e) => {
+    const b = e.target.closest("[data-fecha]");
+    if (!b) return;
+    estado.fecha = b.dataset.fecha;
+    cont.querySelectorAll(".dia").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    pintarHorarios();
+  };
+  cont.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+}
+
+async function pintarHorarios() {
+  const cont = $("#horarios-clase");
+  $("#titulo-dia-clase").textContent = etiquetaDia(estado.fecha, true);
+  cargando(cont, "Buscando horarios…");
+  try {
+    const clases = await clasesDelDia(estado.profe.id, estado.fecha, estado.horarios);
+    if (!clases.length) {
+      const tenia = estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(estado.fecha));
+      cont.innerHTML = tenia ? `<div class="vacio">Las clases de este día ya pasaron. Elegí otro día marcado con <span class="texto-verde">●</span>.</div>` : `<div class="vacio">${escapar(estado.profe.nombre)} no tiene clases este día. Elegí un día marcado con <span class="texto-verde">●</span> o escribile por WhatsApp para coordinar otro horario.</div>`;
+      return;
+    }
+    const libres = clases.filter((c) => c.libre).length;
+    cont.innerHTML = `<p class="texto-suave" style="margin-top:0">${libres ? `${libres} clase${libres > 1 ? "s" : ""} libre${libres > 1 ? "s" : ""}` : "Todas las clases de este día están ocupadas"}</p>
+      <div class="horarios">${clases
+        .map((c, i) =>
+          c.libre
+            ? `<button class="horario horario--libre" data-i="${i}">${minutosAHora(c.inicio)}<small>${c.fin - c.inicio} min</small></button>`
+            : `<div class="horario">${minutosAHora(c.inicio)}<small>ocupado</small></div>`
+        )
+        .join("")}</div>`;
+    cont.onclick = (e) => {
+      const b = e.target.closest("[data-i]");
+      if (b) abrirReserva(estado.profe, clases[Number(b.dataset.i)]);
+    };
+  } catch (e) {
+    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+  }
+}
+
+async function abrirReserva(profe, clase) {
+  const perfil = await obtenerPerfil().catch(() => null);
+  const m = modal({
+    titulo: `Clase con ${profe.nombre}`,
+    contenido: `<div class="tarjeta tarjeta--destacada" style="margin-bottom:14px">
+        <div style="font:800 1.2rem var(--fuente-titulos)">${escapar(etiquetaDia(clase.fecha, true))}</div>
+        <div class="texto-verde" style="font:800 1.5rem var(--fuente-titulos)">${minutosAHora(clase.inicio)} – ${minutosAHora(clase.fin)}</div>
+        <div class="texto-suave">${profe.precio_clase ? `${formatoPesos(profe.precio_clase)} · ` : ""}se paga directamente al profe</div>
+      </div>
+      <form class="form" id="f-clase">
+        <div class="campo"><label>Nombre y apellido</label><input name="nombre" required value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
+        <div class="campo"><label>Celular (WhatsApp)</label><input name="celular" type="tel" required placeholder="3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
+        <button class="btn btn--primario btn--bloque" type="submit">Reservar clase</button>
+      </form>`,
+  });
+  const f = m.nodo.querySelector("#f-clase");
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const cel = normalizarCelular(f.celular.value);
+    if (!cel) return toast("Revisá el celular (ej. 3455454907).", "error");
+    conBoton(e.submitter, async () => {
+      await reservarClase({ profe, fecha: clase.fecha, inicio: clase.inicio, fin: clase.fin, nombre: f.nombre.value.trim(), celular: cel, perfilId: perfil?.id });
+      const msg = encodeURIComponent(`Hola ${profe.nombre}! Reservé una clase en Rincón Pádel el ${etiquetaDia(clase.fecha, true)} a las ${minutosAHora(clase.inicio)}. Soy ${f.nombre.value.trim()}.`);
+      m.nodo.innerHTML = `<div class="centrado"><div style="font-size:3rem">✅</div><h3>¡Clase reservada!</h3><p class="texto-suave">La cancha queda reservada para tu clase. Avisale al profe para coordinar.</p>
+        ${profe.whatsapp ? `<a class="btn btn--wsp btn--bloque" href="https://wa.me/${escapar(profe.whatsapp)}?text=${msg}" target="_blank" rel="noopener">Avisar por WhatsApp</a>` : ""}</div>`;
+      pintarHorarios();
+    });
+  };
+}

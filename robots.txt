@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /admin-torneos.html
+Disallow: /mi-cuenta.html
+Disallow: /reserva.html
+Disallow: /login.html
+
+Sitemap: https://rinconpadel.com.ar/sitemap.xml

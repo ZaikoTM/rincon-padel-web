@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ingresar · Rincón Pádel</title>
+  <meta name="description" content="Ingresá o creá tu cuenta de Rincón Pádel.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:title" content="Ingresar · Rincón Pádel">
+  <meta property="og:description" content="Ingresá o creá tu cuenta de Rincón Pádel.">
+  <meta property="og:image" content="https://rinconpadel.com.ar/assets/og-rinconpadel.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Rincón Pádel">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/marca.css">
+</head>
+<body>
+  <div id="header"></div>
+  <main class="contenedor" id="contenido">
+
+    <div style="max-width:440px; margin:0 auto">
+      <h1 class="centrado">Tu cuenta</h1>
+      <div class="subpestanas" role="tablist" style="justify-content:center">
+        <button role="tab" aria-selected="true" data-tab="ingresar">Ingresar</button>
+        <button role="tab" aria-selected="false" data-tab="registro">Crear cuenta</button>
+      </div>
+      <div id="aviso-login"></div>
+
+      <form class="tarjeta form" id="form-ingresar" data-panel="ingresar">
+        <div class="campo"><label for="li-email">Email</label><input id="li-email" name="email" type="email" autocomplete="email" required></div>
+        <div class="campo" data-solo-real><label for="li-pass">Contraseña</label><input id="li-pass" name="password" type="password" autocomplete="current-password"></div>
+        <button class="btn btn--primario btn--bloque" type="submit">Ingresar</button>
+        <button class="enlace-boton" type="button" id="btn-olvide" data-solo-real>Me olvidé la contraseña</button>
+      </form>
+
+      <form class="tarjeta form oculto" id="form-registro" data-panel="registro">
+        <div class="fila-2">
+          <div class="campo"><label for="re-nombre">Nombre</label><input id="re-nombre" name="nombre" autocomplete="given-name" required></div>
+          <div class="campo"><label for="re-apellido">Apellido</label><input id="re-apellido" name="apellido" autocomplete="family-name" required></div>
+        </div>
+        <div class="campo"><label for="re-cel">Celular (WhatsApp)</label><input id="re-cel" name="celular" type="tel" inputmode="tel" placeholder="Ej. 3455454907" autocomplete="tel" required></div>
+        <div class="campo"><label for="re-email">Email</label><input id="re-email" name="email" type="email" autocomplete="email" required></div>
+        <div class="campo" data-solo-real><label for="re-pass">Contraseña (mínimo 8)</label><input id="re-pass" name="password" type="password" autocomplete="new-password" minlength="8"></div>
+        <button class="btn btn--primario btn--bloque" type="submit">Crear cuenta</button>
+      </form>
+
+      <div class="tarjeta oculto" id="caja-demo" style="margin-top:16px">
+        <h3>Modo demo</h3>
+        <p class="texto-suave">Todavía no está conectada la base de datos real. Podés probar todo como administrador:</p>
+        <button class="btn btn--secundario btn--bloque" id="btn-admin-demo" type="button">Entrar como admin (demo)</button>
+      </div>
+    </div>
+
+  </main>
+  <div id="footer"></div>
+  <script src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/paginas/login.js"></script>
+</body>
+</html>

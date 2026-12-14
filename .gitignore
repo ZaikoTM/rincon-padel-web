@@ -1,11 +1,9 @@
-# Entornos virtuales
-.venv/
-
-# Archivos temporales y compilados de Python
-__pycache__/
-
-# Seguridad y Secretos (IMPORTANTE)
-.streamlit/secrets.toml
-
-# Base de datos local (Opcional, recomendado para no subir datos de prueba)
-*.db
+node_modules/
+.env
+.env.*
+.vercel/
+.DS_Store
+Thumbs.db
+*.log
+supabase/.temp/
+supabase/.branches/

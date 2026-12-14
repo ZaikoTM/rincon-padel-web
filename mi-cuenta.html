@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mi cuenta · Rincón Pádel</title>
+  <meta name="description" content="Tus datos y tus reservas en Rincón Pádel.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:title" content="Mi cuenta · Rincón Pádel">
+  <meta property="og:description" content="Tus datos y tus reservas en Rincón Pádel.">
+  <meta property="og:image" content="https://rinconpadel.com.ar/assets/og-rinconpadel.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Rincón Pádel">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/marca.css">
+</head>
+<body>
+  <div id="header"></div>
+  <main class="contenedor" id="contenido">
+
+    <h1>Mi cuenta</h1>
+    <div id="cambiar-clave"></div>
+    <section class="seccion">
+      <div class="seccion__titulo"><h2>Mis reservas</h2><a class="btn btn--primario btn--chico" href="turnos.html">Nueva reserva</a></div>
+      <div id="mis-reservas" class="lista"></div>
+      <p class="texto-suave" style="font-size:.85rem; margin-top:10px">Podés cancelar hasta 24 h antes. Si no te presentás, la seña no se devuelve.</p>
+    </section>
+    <section class="seccion">
+      <h2>Mis datos</h2>
+      <form class="tarjeta form" id="form-perfil">
+        <div class="fila-2">
+          <div class="campo"><label for="pf-nombre">Nombre</label><input id="pf-nombre" name="nombre" required></div>
+          <div class="campo"><label for="pf-apellido">Apellido</label><input id="pf-apellido" name="apellido" required></div>
+        </div>
+        <div class="campo"><label for="pf-cel">Celular (WhatsApp)</label><input id="pf-cel" name="celular" type="tel" required></div>
+        <div class="campo"><label>Email</label><input id="pf-email" disabled></div>
+        <div class="acciones-fila" style="justify-content:space-between">
+          <button class="btn btn--fantasma" type="button" id="btn-salir">Cerrar sesión</button>
+          <button class="btn btn--primario" type="submit">Guardar</button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+  <div id="footer"></div>
+  <script src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/paginas/mi-cuenta.js"></script>
+</body>
+</html>

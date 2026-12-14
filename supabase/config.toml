@@ -1,0 +1,12 @@
+# Configuración de Supabase CLI para Rincón Pádel
+[functions.webhook-mercadopago]
+verify_jwt = false   # Mercado Pago llama sin token de Supabase
+
+[functions.crear-reserva]
+verify_jwt = false   # se puede reservar sin cuenta (la función valida todo)
+
+[functions.reservar-clase]
+verify_jwt = false
+
+[functions.notificar-encargados]
+verify_jwt = true

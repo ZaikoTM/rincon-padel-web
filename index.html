@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rincón Pádel · Turnos y torneos de pádel</title>
+  <meta name="description" content="Reservá tu turno de pádel en Rincón Pádel: horarios libres en tiempo real, seña online y torneos.">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="canonical" href="https://rinconpadel.com.ar/">
+  <meta property="og:url" content="https://rinconpadel.com.ar/">
+  <meta property="og:title" content="Rincón Pádel · Turnos y torneos de pádel">
+  <meta property="og:description" content="Reservá tu turno de pádel en Rincón Pádel: horarios libres en tiempo real, seña online y torneos.">
+  <meta property="og:image" content="https://rinconpadel.com.ar/assets/og-rinconpadel.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Rincón Pádel">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/marca.css">
+</head>
+<body>
+  <div id="header"></div>
+  <section class="portada" aria-label="Rincón Pádel">
+    <img class="portada__foto" src="assets/fotos/hero.webp" srcset="assets/fotos/hero-chica.webp 800w, assets/fotos/hero.webp 1600w" sizes="100vw" alt="Cancha panorámica de Rincón Pádel" fetchpriority="high">
+    <div class="portada__velo"></div>
+    <div class="contenedor portada__contenido">
+      <img class="portada__logo" src="assets/logo.webp" alt="" width="96" height="96">
+      <span class="en-vivo"><i></i><span id="estado-cancha">Abierto todos los días · 08:00 a 00:30</span></span>
+      <h1>Tu cancha de pádel <em class="texto-neon">en <span id="ciudad">Villaguay</span></em></h1>
+      <p>Cancha panorámica, turnos online con seña, torneos y clases. Reservá en un minuto y vení a jugar.</p>
+      <div class="hero__acciones">
+        <a class="btn btn--primario" href="turnos.html">Reservar turno</a>
+        <a class="btn btn--vidrio" href="torneos.html">Torneos</a>
+        <a class="btn btn--ig" id="ig-portada" href="#" target="_blank" rel="noopener" aria-label="Instagram"><span id="ig-icono"></span>@rinconpadel.vg</a>
+      </div>
+      <ul class="datos-portada">
+        <li><strong>08 a 02 h</strong><span>todos los días</span></li>
+        <li><strong>Panorámica</strong><span>vidrio y césped azul</span></li>
+        <li><strong>Seña online</strong><span>reservá en 1 minuto</span></li>
+        <li><a href="#ubicacion"><strong>Buenos Aires y Cinto</strong><span>Villaguay</span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <main class="contenedor" id="contenido">
+
+    <section class="seccion seccion--sube">
+      <div class="tarjeta libres-hoy">
+        <div class="seccion__titulo"><h2>Libres hoy</h2><a href="turnos.html">Ver todos los días →</a></div>
+        <div id="libres-hoy"></div>
+      </div>
+    </section>
+
+    <section class="seccion club revelar" id="club">
+      <div class="club__texto">
+        <span class="sobretitulo">El club</span>
+        <h2>Un rincón para jugar, entrenar y quedarse</h2>
+        <p id="club-descripcion" class="texto-suave"></p>
+        <div id="club-ubicacion"></div>
+      </div>
+      <div class="club__caracteristicas" id="caracteristicas"></div>
+    </section>
+
+    <section class="seccion">
+      <div class="seccion__titulo"><h2>La cancha</h2><a href="#" id="ver-ig">Más fotos en Instagram →</a></div>
+      <div class="galeria" id="galeria"></div>
+    </section>
+
+    <section class="seccion">
+      <div class="seccion__titulo"><h2>Precios</h2></div>
+      <div class="grilla-tarjetas" id="precios"></div>
+    </section>
+
+    <section class="seccion revelar">
+      <div class="pasos">
+        <div class="paso"><b>1</b><div><strong>Elegí el horario</strong><span>Mirá los turnos libres y tocá el que te sirve.</span></div></div>
+        <div class="paso"><b>2</b><div><strong>1:30 h o 2 h</strong><span>Elegís la duración y ves el precio al toque.</span></div></div>
+        <div class="paso"><b>3</b><div><strong>Pagá la seña</strong><span>50 % con Mercado Pago, el resto en la cancha.</span></div></div>
+      </div>
+    </section>
+
+    <section class="seccion">
+      <div class="seccion__titulo"><h2>Próximos torneos</h2><a href="torneos.html">Ver todos →</a></div>
+      <div id="proximos-torneos" class="lista"></div>
+    </section>
+
+    <section class="seccion">
+      <a class="banner-clases" href="clases.html">
+        <div><span class="sobretitulo">Clases</span><h2>Mejorá tu juego con el Profe Augusto</h2><p class="texto-suave">Individuales y grupales, para todos los niveles. Reservá tu horario online.</p></div>
+        <span class="btn btn--primario">Ver horarios</span>
+      </a>
+    </section>
+
+    <section class="seccion revelar" id="fotos-torneos-sec" hidden>
+      <div class="seccion__titulo"><h2>Fotos de los torneos</h2><a href="torneos.html">Ver torneos →</a></div>
+      <div class="fotos-torneos" id="fotos-torneos"></div>
+    </section>
+
+    <section class="seccion revelar">
+      <div class="instagram">
+        <div class="instagram__cab">
+          <div class="instagram__perfil"><img src="assets/logo.webp" alt="" width="56" height="56"><div><strong>@rinconpadel.vg</strong><span class="texto-suave">Fotos, torneos y novedades del club</span></div></div>
+          <a class="btn btn--ig" id="ig-seguir" href="#" target="_blank" rel="noopener"><span id="ig-icono-2"></span>Seguinos</a>
+        </div>
+        <div id="instagram-feed"></div>
+      </div>
+    </section>
+
+    <section class="seccion revelar" id="ubicacion">
+      <div class="seccion__titulo"><h2>Cómo llegar</h2></div>
+      <div class="ubicacion">
+        <div class="ubicacion__mapa" id="mapa"></div>
+        <div class="ubicacion__datos tarjeta">
+          <span class="sobretitulo">Dónde estamos</span>
+          <h3 id="ubi-direccion">Buenos Aires y Cinto</h3>
+          <p class="texto-suave" id="ubi-ciudad">Villaguay, Entre Ríos</p>
+          <ul class="ubicacion__lista">
+            <li id="ubi-horario"></li>
+            <li id="ubi-ig"></li>
+          </ul>
+          <div class="ubicacion__acciones">
+            <a class="btn btn--primario" id="ubi-como-llegar" href="#" target="_blank" rel="noopener">Cómo llegar</a>
+            <a class="btn btn--secundario" id="ubi-abrir" href="#" target="_blank" rel="noopener">Abrir en Google Maps</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  <div id="footer"></div>
+  <script src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/paginas/inicio.js"></script>
+</body>
+</html>

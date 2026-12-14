@@ -1,0 +1,370 @@
+/**
+ * RINCÓN PÁDEL — datos/demo.js
+ * Backend de DEMOSTRACIÓN: guarda todo en el navegador (localStorage).
+ * Se usa automáticamente mientras Supabase no esté configurado en js/config.js,
+ * para poder probar la web completa sin cuentas ni claves.
+ * Misma interfaz que datos/supabase.js.
+ */
+import { aISO, hoyAR, sumarDias, diaSemana } from "../padel/tiempo.js";
+
+const CLAVE = "rp-demo-v6";
+const CLAVE_SESION = "rp-demo-sesion";
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now());
+const ahora = () => new Date().toISOString();
+
+/** Torneo americano "en juego" para mostrar zonas ganadores/perdedores, resultados en vivo y fotos. */
+function torneoAmericanoDemo(hoy) {
+  const id = uid();
+  const nombres = [["Sosa", "Ríos"], ["Vera", "Paz"], ["Luna", "Ojeda"], ["Godoy", "Ferreyra"], ["Ibarra", "Cabrera"], ["Ledesma", "Quiroga"], ["Rojas", "Villalba"], ["Ponce", "Arce"]];
+  const inscripciones = nombres.map(([a, b], i) => ({ id: uid(), torneo_id: id, categoria: "6C", jugador1: `${a} Nico`, jugador2: `${b} Fede`, celular1: "", celular2: "", pago_confirmado: true, creada_en: ahora() }));
+  const P = inscripciones.map((x) => x.id);
+  const zonas = [
+    { id: uid(), torneo_id: id, categoria: "6C", nombre: "Zona A", parejas: P.slice(0, 4), formato: "gp", posiciones: null, clasifican: null },
+    { id: uid(), torneo_id: id, categoria: "6C", nombre: "Zona B", parejas: P.slice(4, 8), formato: "gp", posiciones: null, clasifican: null },
+  ];
+  const h = (min) => aISO(hoy, min);
+  const base = (z) => ({ torneo_id: id, categoria: "6C", fase: "zona", zona_id: z.id, fotos: [], en_vivo: false, marcador_vivo: null });
+  const [A, B] = zonas;
+  const partidos = [
+    { id: uid(), ...base(A), zona_ronda: 1, zona_cruce: "r1a", pareja1: A.parejas[0], pareja2: A.parejas[3], sets: [[4, 1], [4, 2]], ganador: A.parejas[0], estado: "finalizado", inicio: h(600), fin: h(645), fotos: ["assets/fotos/cancha-1-chica.webp", "assets/fotos/hero-chica.webp"] },
+    { id: uid(), ...base(A), zona_ronda: 1, zona_cruce: "r1b", pareja1: A.parejas[1], pareja2: A.parejas[2], sets: [[3, 4], [4, 2], [7, 5]], ganador: A.parejas[1], estado: "finalizado", inicio: h(645), fin: h(690) },
+    { id: uid(), ...base(A), zona_ronda: 2, zona_cruce: "ganadores", pareja1: A.parejas[0], pareja2: A.parejas[1], sets: null, ganador: null, estado: "en_juego", en_vivo: true, marcador_vivo: "4-3 1-2", inicio: h(780), fin: h(825) },
+    { id: uid(), ...base(A), zona_ronda: 2, zona_cruce: "perdedores", pareja1: A.parejas[3], pareja2: A.parejas[2], sets: null, ganador: null, estado: "programado", inicio: h(825), fin: h(870) },
+    { id: uid(), ...base(B), zona_ronda: 1, zona_cruce: "r1a", pareja1: B.parejas[0], pareja2: B.parejas[3], sets: [[4, 0], [4, 1]], ganador: B.parejas[0], estado: "finalizado", inicio: h(690), fin: h(735) },
+    { id: uid(), ...base(B), zona_ronda: 1, zona_cruce: "r1b", pareja1: B.parejas[1], pareja2: B.parejas[2], sets: null, ganador: null, estado: "programado", inicio: h(735), fin: h(780) },
+    { id: uid(), ...base(B), zona_ronda: 2, zona_cruce: "ganadores", pareja1: null, pareja2: null, sets: null, ganador: null, estado: "programado", inicio: h(870), fin: h(915) },
+    { id: uid(), ...base(B), zona_ronda: 2, zona_cruce: "perdedores", pareja1: null, pareja2: null, sets: null, ganador: null, estado: "programado", inicio: h(915), fin: h(960) },
+  ];
+  const torneo = {
+    id, slug: "americano-demo", nombre: "Americano de Verano (demo)", descripcion: "Torneo americano de ejemplo: partidos a 4 games, zonas de ganadores y perdedores, resultados en vivo y fotos.",
+    fecha_inicio: hoy, fecha_fin: sumarDias(hoy, 1), estado: "en_curso", precio_inscripcion: 20000, categorias: ["6C"], afiche_url: "",
+    duracion_partido_min: 45, es_puntuable: true, formato_partido: "americano4", formato_zonas: "gp", ventaja_primero: true, limite_parejas: 8, cierre_inscripcion: null, creado_en: ahora(),
+  };
+  return { torneo, inscripciones, zonas, partidos };
+}
+
+/** Turnos fijos reales del club (lista de Estanislao, 14/12/2026). 0 = domingo. */
+const FIJOS_CLUB = [
+  { nombre: "Joaquín", dia_semana: 2, hora: "17:30", duracion_min: 120 },
+  { nombre: "Horacio", dia_semana: 2, hora: "19:30", duracion_min: 120 },
+  { nombre: "Nacho", dia_semana: 2, hora: "21:30", duracion_min: 90 },
+  { nombre: "Valentín Nass", dia_semana: 3, hora: "22:00", duracion_min: 120 },
+  { nombre: "Joaquín", dia_semana: 4, hora: "17:00", duracion_min: 120 },
+  { nombre: "Horacio", dia_semana: 4, hora: "19:00", duracion_min: 120 },
+  { nombre: "Valentín Nass", dia_semana: 5, hora: "22:00", duracion_min: 120 },
+];
+
+/** Las reservas de ejemplo no pueden pisar un turno fijo (dependen del día de la semana de hoy). */
+function sinChoqueConFijos(reservas) {
+  const aMin = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+  return reservas.filter((r) => {
+    const ini = new Date(r.inicio), fin = new Date(r.fin);
+    return !FIJOS_CLUB.some((f) => {
+      // Se compara en hora de Argentina (UTC-3).
+      const local = new Date(ini.getTime() - 3 * 3600e3);
+      if (local.getUTCDay() !== f.dia_semana) return false;
+      const base = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + 3 * 3600e3;
+      const fi = base + aMin(f.hora) * 60e3, ff = fi + f.duracion_min * 60e3;
+      return ini.getTime() < ff && fi < fin.getTime();
+    });
+  });
+}
+
+function semilla() {
+  const hoy = hoyAR();
+  const r = (dias, min, dur, nombre, estado = "confirmada", extra = {}) => ({
+    id: uid(), inicio: aISO(sumarDias(hoy, dias), min), fin: aISO(sumarDias(hoy, dias), min + dur), duracion_min: dur,
+    nombre, celular: "5493450000000", canal: "web", estado, precio_total: dur === 90 ? 20000 : 25000,
+    sena: dur === 90 ? 10000 : 12500, sena_pagada: estado === "confirmada", saldo_cobrado: false, creada_en: ahora(), ...extra,
+  });
+  const inscriptos = [
+    ["Pérez", "Gómez"], ["Fernández", "López"], ["Martínez", "Díaz"], ["Romero", "Sosa"], ["Álvarez", "Torres"],
+    ["Ruiz", "Flores"], ["Acosta", "Benítez"], ["Medina", "Herrera"], ["Suárez", "Aguirre"], ["Molina", "Castro"],
+  ];
+  const torneoId = uid();
+  const americano = torneoAmericanoDemo(hoy);
+  return {
+    config_club: [{ id: 1, primer_inicio: "08:00", ultimo_inicio: "00:30", paso_min: 30, porcentaje_sena: 50, minutos_retencion: 10 }],
+    tarifas: [
+      { duracion_min: 90, precio: 20000, activo: true },
+      { duracion_min: 120, precio: 25000, activo: true },
+    ],
+    reservas: sinChoqueConFijos([
+      r(0, 19 * 60, 90, "Juan Demo"),
+      r(0, 21 * 60, 120, "Lucas Demo"),
+      r(1, 18 * 60 + 30, 90, "Martín Demo"),
+      r(1, 22 * 60, 120, "Nico Demo", "confirmada", { canal: "admin" }),
+      r(2, 20 * 60, 90, "Pablo Demo"),
+    ], hoy),
+    bloqueos: [{ id: uid(), inicio: aISO(sumarDias(hoy, 3), 9 * 60), fin: aISO(sumarDias(hoy, 3), 12 * 60), motivo: "Mantenimiento de la cancha" }],
+    turnos_fijos: FIJOS_CLUB.map((f) => ({ id: uid(), celular: null, desde: hoy, hasta: null, excepciones: [], activo: true, tipo: "turno", profesor_id: null, ...f })),
+    encargados: [
+      { id: uid(), nombre: "Encargado demo 1", whatsapp: "5493450000010", activo: true },
+      { id: uid(), nombre: "Encargado demo 2", whatsapp: "5493450000011", activo: true },
+    ],
+    avisos: [],
+    perfiles: [],
+    categorias: ["8C", "7C", "6C", "5C", "4C", "7D", "6D", "5D", "S12C", "S10C", "S9C", "S12D", "S10D", "Mixto"].map((c, i) => ({ codigo: c, orden: i })),
+    torneos: [
+      {
+        id: torneoId, slug: "open-demo", nombre: "Open Rincón Pádel (demo)", descripcion: "Torneo de ejemplo para probar la web. Premios para campeones y finalistas.",
+        fecha_inicio: sumarDias(hoy, 5), fecha_fin: sumarDias(hoy, 7), estado: "inscripcion", precio_inscripcion: 30000,
+        categorias: ["7C", "6C", "7D"], afiche_url: "", duracion_partido_min: 75, es_puntuable: true, creado_en: ahora(),
+        formato_partido: "tradicional", formato_zonas: "gp", ventaja_primero: true, limite_parejas: 16,
+        cierre_inscripcion: aISO(sumarDias(hoy, 4), 20 * 60),
+      },
+      americano.torneo,
+    ],
+    inscripciones: [
+      ...inscriptos.map(([a, b], i) => ({
+        id: uid(), torneo_id: torneoId, categoria: "7C", jugador1: `${a} Juan`, jugador2: `${b} Pedro`,
+        celular1: "54934500000" + String(i).padStart(2, "0"), celular2: "", pago_confirmado: i < 8, creada_en: ahora(),
+      })),
+      ...americano.inscripciones,
+    ],
+    zonas: americano.zonas,
+    partidos: americano.partidos,
+    profesores: [
+      { id: "profe-augusto", nombre: "Profe Augusto", foto_url: "", whatsapp: "5493455454907", descripcion: "Clases individuales y grupales para todos los niveles. La clase se paga directamente al profe. Consultas por WhatsApp.", precio_clase: 0, activo: true, orden: 1 },
+    ],
+    horarios_clase: [
+      ...[1, 3, 5].flatMap((d) => [{ id: uid(), profesor_id: "profe-augusto", dia_semana: d, hora: "09:00", duracion_min: 60, activo: true }, { id: uid(), profesor_id: "profe-augusto", dia_semana: d, hora: "10:00", duracion_min: 60, activo: true }]),
+    ],
+  };
+}
+
+function leer() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CLAVE));
+    if (d && d.reservas) return d;
+  } catch {}
+  const d = semilla();
+  localStorage.setItem(CLAVE, JSON.stringify(d));
+  return d;
+}
+function escribir(d) {
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(d));
+  } catch (e) {
+    throw new Error("El navegador se quedó sin espacio para la demo (muchas fotos). Borrá alguna foto o reiniciá la demo.");
+  }
+}
+
+/** Aplica el filtro genérico {eq, neq, gte, lt, lte, in, orden, desc, limite} */
+function filtrar(filas, f = {}) {
+  let r = [...filas];
+  for (const [k, v] of Object.entries(f.eq || {})) r = r.filter((x) => x[k] === v);
+  for (const [k, v] of Object.entries(f.neq || {})) r = r.filter((x) => x[k] !== v);
+  for (const [k, v] of Object.entries(f.gte || {})) r = r.filter((x) => x[k] >= v);
+  for (const [k, v] of Object.entries(f.lt || {})) r = r.filter((x) => x[k] < v);
+  for (const [k, v] of Object.entries(f.lte || {})) r = r.filter((x) => x[k] <= v);
+  for (const [k, v] of Object.entries(f.in || {})) r = r.filter((x) => v.includes(x[k]));
+  if (f.orden) r.sort((a, b) => (a[f.orden] > b[f.orden] ? 1 : a[f.orden] < b[f.orden] ? -1 : 0) * (f.desc ? -1 : 1));
+  if (f.limite) r = r.slice(0, f.limite);
+  return r;
+}
+
+export const repo = {
+  async listar(tabla, filtro) { return filtrar(leer()[tabla] || [], filtro); },
+  async obtener(tabla, campo, valor) { return (leer()[tabla] || []).find((x) => x[campo] === valor) || null; },
+  async insertar(tabla, fila) {
+    const d = leer();
+    const nueva = { id: uid(), creado_en: ahora(), ...fila };
+    (d[tabla] ||= []).push(nueva);
+    escribir(d);
+    return nueva;
+  },
+  async insertarVarios(tabla, filas) {
+    const d = leer();
+    const nuevas = filas.map((f) => ({ id: uid(), ...f }));
+    (d[tabla] ||= []).push(...nuevas);
+    escribir(d);
+    return nuevas;
+  },
+  async actualizar(tabla, id, cambios, campo = "id") {
+    const d = leer();
+    const fila = (d[tabla] || []).find((x) => x[campo] === id);
+    if (!fila) throw new Error("No se encontró el registro.");
+    Object.assign(fila, cambios);
+    escribir(d);
+    return fila;
+  },
+  async borrar(tabla, id, campo = "id") {
+    const d = leer();
+    d[tabla] = (d[tabla] || []).filter((x) => x[campo] !== id);
+    escribir(d);
+  },
+  async borrarDonde(tabla, eq) {
+    const d = leer();
+    d[tabla] = (d[tabla] || []).filter((x) => !Object.entries(eq).every(([k, v]) => x[k] === v));
+    escribir(d);
+  },
+};
+
+/* ---------------- Auth de demo ---------------- */
+function sesionDemo() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_SESION)); } catch { return null; }
+}
+
+export const auth = {
+  esDemo: true,
+  async sesion() { return sesionDemo(); },
+  async perfil() {
+    const s = sesionDemo();
+    if (!s) return null;
+    return (leer().perfiles || []).find((p) => p.id === s.id) || null;
+  },
+  async ingresar(email) {
+    const p = (leer().perfiles || []).find((x) => x.email === email.trim().toLowerCase());
+    if (!p) throw new Error("No hay una cuenta demo con ese email. Creala en \"Crear cuenta\" (o usá admin@demo.com).");
+    localStorage.setItem(CLAVE_SESION, JSON.stringify({ id: p.id }));
+  },
+  async registrarse({ nombre, apellido, celular, email }) {
+    const d = leer();
+    const mail = email.trim().toLowerCase();
+    if (d.perfiles.some((p) => p.email === mail)) throw new Error("Ya hay una cuenta con ese email. Probá ingresar.");
+    const p = { id: uid(), nombre, apellido, celular, email: mail, rol: mail.startsWith("admin") ? "admin" : "jugador" };
+    d.perfiles.push(p);
+    escribir(d);
+    localStorage.setItem(CLAVE_SESION, JSON.stringify({ id: p.id }));
+    return { necesitaConfirmar: false };
+  },
+  async entrarComoAdminDemo() {
+    const d = leer();
+    let p = d.perfiles.find((x) => x.email === "admin@demo.com");
+    if (!p) {
+      p = { id: uid(), nombre: "Admin", apellido: "Demo", celular: "5493450000099", email: "admin@demo.com", rol: "admin" };
+      d.perfiles.push(p);
+      escribir(d);
+    }
+    localStorage.setItem(CLAVE_SESION, JSON.stringify({ id: p.id }));
+  },
+  async recuperarClave() { throw new Error("En el modo demo no hay contraseñas: ingresá solo con el email."); },
+  async cambiarClave() {},
+  async actualizarPerfil(cambios) {
+    const s = sesionDemo();
+    await repo.actualizar("perfiles", s.id, cambios);
+  },
+  async salir() { localStorage.removeItem(CLAVE_SESION); },
+};
+
+/* ---------------- Operaciones de "servidor" simuladas ---------------- */
+export const servidor = {
+  /** Ocupación pública (sin datos personales). */
+  async ocupacion(desdeISO, hastaISO) {
+    const d = leer();
+    return {
+      reservas: d.reservas
+        .filter((r) => r.fin > desdeISO && r.inicio < hastaISO)
+        .map(({ id, inicio, fin, estado, vence_retencion }) => ({ id, inicio, fin, estado, vence_retencion })),
+      bloqueos: d.bloqueos.filter((b) => b.fin > desdeISO && b.inicio < hastaISO),
+      fijos: d.turnos_fijos.filter((f) => f.activo !== false),
+    };
+  },
+
+  /** Crea la reserva pendiente de pago y devuelve a dónde ir a pagar. */
+  async crearReserva({ inicio, fin, duracion_min, nombre, celular, perfil_id }) {
+    const d = leer();
+    const conf = d.config_club[0];
+    const tarifa = d.tarifas.find((t) => t.duracion_min === duracion_min && t.activo);
+    if (!tarifa) throw new Error("Duración no disponible.");
+    const ocupado = d.reservas.some((r) =>
+      ["confirmada", "jugada"].includes(r.estado) || (r.estado === "pendiente_pago" && r.vence_retencion > ahora())
+        ? r.inicio < fin && inicio < r.fin : false
+    );
+    const fecha = inicio.slice(0, 10);
+    const fijo = d.turnos_fijos.some((f) => {
+      if (f.activo === false) return false;
+      for (const fch of [sumarDias(fecha, -1), fecha]) {
+        if (diaSemana(fch) !== Number(f.dia_semana) || (f.excepciones || []).includes(fch)) continue;
+        const [h, m] = f.hora.split(":").map(Number);
+        const min = h * 60 + m + (h < 8 ? 1440 : 0);
+        const fi = aISO(fch, min), ff = aISO(fch, min + Number(f.duracion_min));
+        if (fi < fin && inicio < ff) return true;
+      }
+      return false;
+    });
+    const bloq = d.bloqueos.some((b) => b.inicio < fin && inicio < b.fin);
+    if (ocupado || fijo || bloq) throw new Error("Ese horario se acaba de ocupar. Elegí otro.");
+    const reserva = {
+      id: uid(), inicio, fin, duracion_min, nombre, celular, perfil_id: perfil_id || null, canal: "web",
+      estado: "pendiente_pago", precio_total: tarifa.precio, sena: Math.round((tarifa.precio * conf.porcentaje_sena) / 100),
+      sena_pagada: false, saldo_cobrado: false, vence_retencion: new Date(Date.now() + conf.minutos_retencion * 60000).toISOString(),
+      creada_en: ahora(),
+    };
+    d.reservas.push(reserva);
+    escribir(d);
+    return { reserva, urlPago: `reserva.html?id=${reserva.id}&demo=1` };
+  },
+
+  /** Simula el aviso de Mercado Pago (en producción lo hace el webhook). */
+  async confirmarPagoDemo(id) {
+    const d = leer();
+    const r = d.reservas.find((x) => x.id === id);
+    if (!r) throw new Error("Reserva no encontrada.");
+    if (r.estado !== "pendiente_pago") return r;
+    if (r.vence_retencion < ahora()) {
+      r.estado = "expirada";
+      escribir(d);
+      throw new Error("Pasaron más de 10 minutos y el horario se liberó. Volvé a reservar.");
+    }
+    r.estado = "confirmada";
+    r.sena_pagada = true;
+    r.mp_payment_id = "DEMO-" + Date.now();
+    escribir(d);
+    await this.notificarEncargados(r);
+    return r;
+  },
+
+  async cancelarMiReserva(id) { await repo.actualizar("reservas", id, { estado: "cancelada", cancelada_en: ahora() }); },
+  async inscribir(d) { return repo.insertar("inscripciones", { ...d, pago_confirmado: false, creada_en: ahora() }); },
+
+  /** Reserva de clase: ocupa la cancha, sin seña online (se paga al profe). */
+  async reservarClase({ profesor_id, inicio, fin, duracion_min, nombre, celular, perfil_id }) {
+    const d = leer();
+    const choca = d.reservas.some((r) => ["confirmada", "jugada"].includes(r.estado) && r.inicio < fin && inicio < r.fin)
+      || d.bloqueos.some((b) => b.inicio < fin && inicio < b.fin);
+    if (choca) throw new Error("Ese horario se acaba de ocupar. Elegí otro.");
+    const profe = d.profesores.find((p) => p.id === profesor_id);
+    const reserva = {
+      id: uid(), tipo: "clase", profesor_id, inicio, fin, duracion_min, nombre: `Clase ${profe?.nombre || ""} · ${nombre}`, celular,
+      perfil_id: perfil_id || null, canal: "web", estado: "confirmada", precio_total: profe?.precio_clase || 0, sena: 0,
+      sena_pagada: false, saldo_cobrado: false, creada_en: ahora(),
+    };
+    d.reservas.push(reserva);
+    escribir(d);
+    await this.notificarEncargados(reserva);
+    return reserva;
+  },
+
+  async obtenerReservaPublica(id) {
+    const r = leer().reservas.find((x) => x.id === id);
+    return r || null;
+  },
+
+  async notificarEncargados(reserva) {
+    const d = leer();
+    const { mensajeNuevaReserva } = await import("../padel/mensajes.js");
+    const texto = mensajeNuevaReserva(reserva);
+    for (const e of d.encargados.filter((x) => x.activo)) {
+      d.avisos.push({ id: uid(), tipo: "nueva_reserva", destinatario: `${e.nombre} (${e.whatsapp})`, mensaje: texto, estado: "simulado", creado_en: ahora() });
+    }
+    escribir(d);
+  },
+
+  /** En la demo la imagen (ya achicada) se guarda dentro del navegador como data URL. */
+  async subirImagen(blob) {
+    return await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(new Error("No se pudo leer la imagen."));
+      r.readAsDataURL(blob);
+    });
+  },
+
+  async reiniciarDemo() {
+    localStorage.removeItem(CLAVE);
+    localStorage.removeItem(CLAVE_SESION);
+  },
+};

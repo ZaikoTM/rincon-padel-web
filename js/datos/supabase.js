@@ -1,0 +1,126 @@
+/**
+ * RINCÓN PÁDEL — datos/supabase.js
+ * Backend real: Supabase (Postgres + Auth + Edge Functions).
+ * Misma interfaz que datos/demo.js. La seguridad la dan las políticas RLS (supabase/migrations).
+ */
+import { getSupabase } from "../supabaseClient.js";
+
+const sb = () => getSupabase();
+
+function aplicar(q, f = {}) {
+  for (const [k, v] of Object.entries(f.eq || {})) q = q.eq(k, v);
+  for (const [k, v] of Object.entries(f.neq || {})) q = q.neq(k, v);
+  for (const [k, v] of Object.entries(f.gte || {})) q = q.gte(k, v);
+  for (const [k, v] of Object.entries(f.lt || {})) q = q.lt(k, v);
+  for (const [k, v] of Object.entries(f.lte || {})) q = q.lte(k, v);
+  for (const [k, v] of Object.entries(f.in || {})) q = q.in(k, v);
+  if (f.orden) q = q.order(f.orden, { ascending: !f.desc });
+  if (f.limite) q = q.limit(f.limite);
+  return q;
+}
+
+function chequear({ data, error }) {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export const repo = {
+  async listar(tabla, filtro) { return chequear(await aplicar(sb().from(tabla).select("*"), filtro)); },
+  async obtener(tabla, campo, valor) { return chequear(await sb().from(tabla).select("*").eq(campo, valor).maybeSingle()); },
+  async insertar(tabla, fila) { return chequear(await sb().from(tabla).insert(fila).select().single()); },
+  async insertarVarios(tabla, filas) { return chequear(await sb().from(tabla).insert(filas).select()); },
+  async actualizar(tabla, id, cambios, campo = "id") { return chequear(await sb().from(tabla).update(cambios).eq(campo, id).select().single()); },
+  async borrar(tabla, id, campo = "id") { chequear(await sb().from(tabla).delete().eq(campo, id)); },
+  async borrarDonde(tabla, eq) {
+    let q = sb().from(tabla).delete();
+    for (const [k, v] of Object.entries(eq)) q = q.eq(k, v);
+    chequear(await q);
+  },
+};
+
+function traducir(error) {
+  const m = (error && error.message) || "";
+  if (/Invalid login credentials/i.test(m)) return new Error("Email o contraseña incorrectos.");
+  if (/already registered/i.test(m)) return new Error("Ya hay una cuenta con ese email. Probá ingresar.");
+  if (/Password should be at least/i.test(m)) return new Error("La contraseña tiene que tener al menos 8 caracteres.");
+  if (/Email not confirmed/i.test(m)) return new Error("Todavía no confirmaste tu email. Revisá tu correo.");
+  if (/perfiles_celular_key|duplicate key.*celular/i.test(m)) return new Error("Ese celular ya está registrado en otra cuenta.");
+  return new Error(m || "Ocurrió un error. Probá de nuevo.");
+}
+
+export const auth = {
+  esDemo: false,
+  async sesion() { return (await sb().auth.getSession()).data.session; },
+  async perfil() {
+    const s = await this.sesion();
+    if (!s) return null;
+    return chequear(await sb().from("perfiles").select("*").eq("id", s.user.id).maybeSingle());
+  },
+  async ingresar(email, password) {
+    const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw traducir(error);
+  },
+  async registrarse({ nombre, apellido, celular, email, password }) {
+    const { data, error } = await sb().auth.signUp({
+      email: email.trim(), password,
+      options: { data: { nombre, apellido, celular }, emailRedirectTo: `${location.origin}/mi-cuenta.html` },
+    });
+    if (error) throw traducir(error);
+    return { necesitaConfirmar: !data.session };
+  },
+  async recuperarClave(email) {
+    const { error } = await sb().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/mi-cuenta.html?cambiar-clave=1` });
+    if (error) throw traducir(error);
+  },
+  async cambiarClave(password) {
+    const { error } = await sb().auth.updateUser({ password });
+    if (error) throw traducir(error);
+  },
+  async actualizarPerfil(cambios) {
+    const s = await this.sesion();
+    const { error } = await sb().from("perfiles").update(cambios).eq("id", s.user.id);
+    if (error) throw traducir(error);
+  },
+  async salir() { await sb().auth.signOut(); },
+};
+
+async function funcion(nombre, body) {
+  const { data, error } = await sb().functions.invoke(nombre, { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  return data;
+}
+
+export const servidor = {
+  /** RPC pública: solo horarios ocupados, sin nombres ni teléfonos. */
+  async ocupacion(desdeISO, hastaISO) {
+    const data = chequear(await sb().rpc("ocupacion_publica", { p_desde: desdeISO, p_hasta: hastaISO }));
+    return data; // { reservas, bloqueos, fijos }
+  },
+  /** Edge Function: valida, retiene el horario y crea el pago de Mercado Pago. */
+  async crearReserva(datos) { return funcion("crear-reserva", datos); },
+  async cancelarMiReserva(id) { chequear(await sb().rpc("cancelar_mi_reserva", { p_id: id })); },
+  async inscribir(d) {
+    const id = chequear(await sb().rpc("inscribir_pareja", {
+      p_torneo: d.torneo_id, p_categoria: d.categoria, p_jugador1: d.jugador1, p_celular1: d.celular1,
+      p_jugador2: d.jugador2, p_celular2: d.celular2, p_disponibilidad: d.disponibilidad,
+    }));
+    return { id, ...d };
+  },
+  async reservarClase(datos) { return funcion("reservar-clase", datos); },
+  async confirmarPagoDemo() { throw new Error("Solo disponible en modo demo."); },
+  async obtenerReservaPublica(id) {
+    return chequear(await sb().rpc("reserva_publica", { p_id: id }));
+  },
+  async notificarEncargados(reserva) { return funcion("notificar-encargados", { reserva_id: reserva.id }); },
+  /** Sube una imagen al bucket público "publico" de Supabase Storage y devuelve su URL. */
+  async subirImagen(blob, carpeta = "varios") {
+    const ruta = `${carpeta}/${crypto.randomUUID()}.jpg`;
+    chequear(await sb().storage.from("publico").upload(ruta, blob, { contentType: blob.type || "image/jpeg", upsert: false }));
+    return sb().storage.from("publico").getPublicUrl(ruta).data.publicUrl;
+  },
+  async reiniciarDemo() {},
+};
