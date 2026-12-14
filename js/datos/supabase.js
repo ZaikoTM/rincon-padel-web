@@ -92,6 +92,11 @@ export const auth = {
     });
     if (error) throw traducir(error);
   },
+  /** Ingreso con el botón oficial de Google (popup): Google muestra "Rincón Pádel", no la dirección de Supabase. */
+  async ingresarConTokenGoogle(token) {
+    const { error } = await sb().auth.signInWithIdToken({ provider: "google", token });
+    if (error) throw traducir(error);
+  },
 };
 
 async function funcion(nombre, body) {

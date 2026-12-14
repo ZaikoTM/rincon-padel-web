@@ -1272,3 +1272,6 @@ main section[id] { scroll-margin-top: 90px; }
 .pasos-instalar { padding-left: 20px; display: grid; gap: 10px; margin-bottom: 14px; }
 /* Dentro de la app instalada: sin cartel de demo flotando sobre el contenido */
 .es-app .header__fila { padding-top: env(safe-area-inset-top); }
+.google-oficial { display: flex; justify-content: center; min-height: 44px; }
+.google-oficial.oculto { display: none; }
+.google-oficial[aria-busy="true"] { opacity: .5; pointer-events: none; }

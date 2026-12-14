@@ -99,6 +99,14 @@ export async function ingresarConGoogle(destino) {
   await authBackend.ingresarConGoogle(destino);
 }
 
+/** Client ID público del proyecto de Google "Rincon Padel" (no es secreto). */
+export const GOOGLE_CLIENT_ID = "1030988042161-cu52aahgh14jklckcjs5rofml0i72noo.apps.googleusercontent.com";
+
+export async function ingresarConTokenGoogle(token) {
+  await authBackend.ingresarConTokenGoogle(token);
+  cachePerfil = undefined;
+}
+
 export async function salir() {
   await authBackend.salir();
   cachePerfil = undefined;

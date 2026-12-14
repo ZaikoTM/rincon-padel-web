@@ -1,6 +1,6 @@
 /** Página de login / registro. */
 import { montarLayout } from "../nav.js";
-import { ingresar, ingresarConGoogle, registrarse, recuperarClave, entrarComoAdminDemo, esDemo, obtenerPerfil } from "../auth.js";
+import { ingresar, ingresarConGoogle, ingresarConTokenGoogle, GOOGLE_CLIENT_ID, registrarse, recuperarClave, entrarComoAdminDemo, esDemo, obtenerPerfil } from "../auth.js";
 import { $, $$, conBoton, toast, datosFormulario } from "../ui.js";
 
 montarLayout();
@@ -65,6 +65,48 @@ $("#btn-admin-demo").onclick = async () => {
 };
 
 $("#btn-google").onclick = (e) => conBoton(e.currentTarget, () => ingresarConGoogle(destino));
+
+if (!esDemo) montarBotonGoogle();
+
+/**
+ * Botón oficial de Google (Google Identity Services, como en NikaMed): abre un popup a nombre de
+ * "Rincón Pádel" y le pasa el token a Supabase. Si el script de Google no carga, queda el botón
+ * propio (redirección clásica) como respaldo.
+ */
+function montarBotonGoogle() {
+  const s = document.createElement("script");
+  s.src = "https://accounts.google.com/gsi/client";
+  s.async = true;
+  s.onload = () => {
+    const g = window.google?.accounts?.id;
+    const caja = $("#google-oficial");
+    if (!g || !caja) return;
+    g.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      ux_mode: "popup",
+      auto_select: false,
+      cancel_on_tap_outside: true,
+      context: "signin",
+      callback: async ({ credential }) => {
+        try {
+          caja.setAttribute("aria-busy", "true");
+          await ingresarConTokenGoogle(credential);
+          location.href = destino;
+        } catch (err) {
+          console.warn("[RinconPadel] Google", err);
+          caja.removeAttribute("aria-busy");
+          toast("No se pudo ingresar con Google. Probá de nuevo o usá tu email.", "error");
+        }
+      },
+    });
+    const ancho = Math.min(400, Math.max(220, Math.round($("#btn-google").getBoundingClientRect().width) || 320));
+    g.renderButton(caja, { type: "standard", theme: "outline", size: "large", shape: "pill", text: "continue_with", logo_alignment: "center", width: ancho, locale: "es-419" });
+    caja.classList.remove("oculto");
+    $("#btn-google").classList.add("oculto");
+  };
+  s.onerror = () => console.warn("[RinconPadel] No cargó el botón de Google; queda el ingreso clásico.");
+  document.head.appendChild(s);
+}
 
 // Mostrar / ocultar contraseña
 document.addEventListener("click", (e) => {
