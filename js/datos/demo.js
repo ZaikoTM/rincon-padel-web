@@ -165,6 +165,34 @@ function filtrar(filas, f = {}) {
   return r;
 }
 
+/** En la demo imita los avisos que en Supabase crea la base (campanita del admin). */
+function notificacionDemo(d, tabla, f) {
+  const hora = (iso) => new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+  const fecha = (x) => (x ? x.slice(8, 10) + "/" + x.slice(5, 7) : "");
+  let n = null;
+  if (tabla === "inscripciones") n = { tipo: "inscripcion", titulo: "Nueva inscripción", detalle: `${f.jugador1} y ${f.jugador2} · ${f.categoria}`, enlace: `admin-torneos.html?id=${f.torneo_id}` };
+  else if (tabla === "consultas") n = { tipo: "consulta", titulo: f.tipo === "evento" ? "Consulta por evento" : "Nueva consulta", detalle: [f.nombre, fecha(f.fecha), (f.mensaje || "").slice(0, 80)].filter(Boolean).join(" · "), enlace: "admin.html#consultas" };
+  else if (tabla === "alertas_turno") n = { tipo: "alerta", titulo: "Alerta de turno", detalle: `${f.nombre} quiere jugar el ${fecha(f.fecha)}`, enlace: "admin.html#consultas" };
+  else if (tabla === "pago") n = { tipo: "pago", titulo: "Seña pagada", detalle: `${f.nombre} · ${hora(f.inicio)}`, enlace: "admin.html#agenda" };
+  else if (tabla === "reservas" && f.estado === "confirmada") n = { tipo: "reserva", titulo: "Nueva reserva", detalle: `${f.nombre} · ${hora(f.inicio)}`, enlace: "admin.html#agenda" };
+  if (n) (d.notificaciones ||= []).push({ id: uid(), leida: false, creado_en: ahora(), ...n });
+}
+
+const TABLAS_REGISTRO = new Set(["reservas", "turnos_fijos", "bloqueos", "torneos", "inscripciones", "partidos", "zonas", "tarifas", "config_club", "profesores", "horarios_clase", "perfiles", "consultas"]);
+/** En la demo imita el registro de cambios que en Supabase hace un trigger (solo cambios de un admin). */
+function registroDemo(d, tabla, accion, antes, despues) {
+  if (!TABLAS_REGISTRO.has(tabla)) return;
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(CLAVE_SESION)); } catch {}
+  const yo = s && (d.perfiles || []).find((p) => p.id === s.id);
+  if (!yo || yo.rol !== "admin") return;
+  (d.registro_cambios ||= []).push({
+    id: uid(), tabla, accion, fila_id: (despues || antes || {}).id || "", usuario_id: yo.id,
+    usuario: yo.apodo || `${yo.nombre || ""} ${yo.apellido || ""}`.trim() || yo.email,
+    antes: antes ? JSON.parse(JSON.stringify(antes)) : null, despues: despues ? JSON.parse(JSON.stringify(despues)) : null, creado_en: ahora(),
+  });
+}
+
 export const repo = {
   async listar(tabla, filtro) { return filtrar(leer()[tabla] || [], filtro); },
   async obtener(tabla, campo, valor) { return (leer()[tabla] || []).find((x) => x[campo] === valor) || null; },
@@ -172,9 +200,12 @@ export const repo = {
     const d = leer();
     const nueva = { id: uid(), creado_en: ahora(), ...fila };
     (d[tabla] ||= []).push(nueva);
+    notificacionDemo(d, tabla, nueva);
+    registroDemo(d, tabla, "insert", null, nueva);
     escribir(d);
     return nueva;
   },
+  async insertarSinLeer(tabla, fila) { await this.insertar(tabla, fila); },
   async insertarVarios(tabla, filas) {
     const d = leer();
     const nuevas = filas.map((f) => ({ id: uid(), ...f }));
@@ -186,12 +217,15 @@ export const repo = {
     const d = leer();
     const fila = (d[tabla] || []).find((x) => x[campo] === id);
     if (!fila) throw new Error("No se encontró el registro.");
+    const antes = { ...fila };
     Object.assign(fila, cambios);
+    registroDemo(d, tabla, "update", antes, fila);
     escribir(d);
     return fila;
   },
   async borrar(tabla, id, campo = "id") {
     const d = leer();
+    for (const x of (d[tabla] || []).filter((x) => x[campo] === id)) registroDemo(d, tabla, "delete", x, null);
     d[tabla] = (d[tabla] || []).filter((x) => x[campo] !== id);
     escribir(d);
   },
@@ -242,6 +276,9 @@ export const auth = {
   },
   async recuperarClave() { throw new Error("En el modo demo no hay contraseñas: ingresá solo con el email."); },
   async cambiarClave() {},
+  async ingresarConGoogle() {
+    throw new Error("Ingresar con Google se activa cuando la web esté conectada a Supabase. En la demo usá el email.");
+  },
   async actualizarPerfil(cambios) {
     const s = sesionDemo();
     await repo.actualizar("perfiles", s.id, cambios);
@@ -312,6 +349,7 @@ export const servidor = {
     r.estado = "confirmada";
     r.sena_pagada = true;
     r.mp_payment_id = "DEMO-" + Date.now();
+    notificacionDemo(d, "pago", r);
     escribir(d);
     await this.notificarEncargados(r);
     return r;
@@ -355,6 +393,7 @@ export const servidor = {
 
   /** En la demo la imagen (ya achicada) se guarda dentro del navegador como data URL. */
   async subirImagen(blob) {
+    if (blob.size > 3 * 1024 * 1024) throw new Error("En la demo solo se pueden guardar archivos de hasta 3 MB (en la web real, hasta 50 MB).");
     return await new Promise((res, rej) => {
       const r = new FileReader();
       r.onload = () => res(r.result);

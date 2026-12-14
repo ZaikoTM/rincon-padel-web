@@ -2,10 +2,12 @@
  * Página Turnos: días, duración, grilla de horarios y reserva con seña.
  */
 import { montarLayout } from "../nav.js";
-import { obtenerReglas, opcionesDelDia, reservar, sena } from "../servicios/turnos.js";
+import { obtenerReglas, opcionesDelDia, reservar, sena, horariosLiberados } from "../servicios/turnos.js";
 import { obtenerPerfil, normalizarCelular, celularLegible, esDemo } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, cargando } from "../ui.js";
+import { cartelError } from "../errores.js";
+import { pronostico, nivelLluvia, franjaLluvia } from "../clima.js";
 
 montarLayout();
 
@@ -15,7 +17,58 @@ const estado = {
   fecha: params.get("fecha") || hoyAR(),
   duracion: Number(params.get("dur")) || 90,
   reglas: null,
+  liberados: [],
 };
+
+/** Cartel "Se liberaron horarios": turnos fijos que esta semana no vienen. */
+async function pintarLiberados() {
+  try {
+    estado.liberados = await horariosLiberados(hoyAR(), DIAS_VISIBLES);
+  } catch {
+    estado.liberados = [];
+  }
+  const cont = $("#liberados");
+  if (!cont) return;
+  if (!estado.liberados.length) { cont.hidden = true; return; }
+  cont.hidden = false;
+  cont.innerHTML = `<div class="liberados"><strong>🎾 ¡Se liberaron horarios!</strong>
+    <div class="liberados__lista">${estado.liberados.slice(0, 6).map((l) => `<button class="chip-btn" data-fecha="${l.fecha}" data-hora="${l.desde}">${escapar(etiquetaDia(l.fecha))} · ${minutosAHora(l.desde)} a ${minutosAHora(l.hasta)}</button>`).join("")}</div></div>`;
+  cont.onclick = (e) => {
+    const b = e.target.closest("[data-fecha]");
+    if (!b) return;
+    estado.fecha = b.dataset.fecha;
+    params.set("hora", b.dataset.hora);
+    pintarDias();
+    pintarHorarios();
+  };
+  pintarDias();
+  pintarHorarios();
+}
+
+/** Clima: se pide aparte y no frena la carga de horarios. */
+function cargarClima() {
+  pronostico().then((c) => {
+    if (!c) return;
+    estado.clima = c;
+    pintarDias();
+    pintarClimaDia();
+  });
+}
+
+function pintarClimaDia() {
+  const cont = $("#clima-dia");
+  const c = estado.clima?.dias.get(estado.fecha);
+  if (!cont) return;
+  if (!c) { cont.hidden = true; return; }
+  const n = nivelLluvia(c.lluvia);
+  const franja = franjaLluvia(estado.clima.horas.get(estado.fecha));
+  cont.hidden = false;
+  cont.className = `clima-dia clima-dia--${n}`;
+  cont.innerHTML = `<span class="clima-dia__icono" aria-hidden="true">${c.icono}</span>
+    <div><strong>${escapar(c.texto)} · ${c.min}° a ${c.max}°</strong>
+    <span>${c.lluvia}% de probabilidad de lluvia${franja ? ` (${franja})` : ""}.${n === 2 ? " Si llueve y no se puede jugar, te devolvemos la seña." : ""}</span></div>`;
+}
+const esLiberado = (inicio) => estado.liberados.some((l) => l.fecha === estado.fecha && inicio >= l.desde && inicio < l.hasta);
 
 function pintarDias() {
   const hoy = hoyAR();
@@ -24,7 +77,8 @@ function pintarDias() {
     const f = sumarDias(hoy, i);
     const p = partesDia(f);
     const nombre = i === 0 ? "Hoy" : i === 1 ? "Mañana" : p.corto;
-    return `<button class="dia" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${nombre}<strong>${p.numero}</strong>${p.mes}</button>`;
+    const c = estado.clima?.dias.get(f);
+    return `<button class="dia" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${nombre}<strong>${p.numero}</strong>${p.mes}${c ? `<span class="dia__clima dia__clima--${nivelLluvia(c.lluvia)}" title="${escapar(c.texto)} · ${c.lluvia}% de lluvia">${c.icono} ${c.lluvia}%</span>` : ""}</button>`;
   }).join("");
   cont.onclick = (e) => {
     const b = e.target.closest("[data-fecha]");
@@ -39,6 +93,7 @@ function pintarDias() {
 async function pintarHorarios() {
   const cont = $("#horarios");
   $("#titulo-dia").textContent = etiquetaDia(estado.fecha, true);
+  pintarClimaDia();
   const ds = estado.reglas.duraciones;
   $("#nota-precio").innerHTML = ds
     .map((d) => `<span><strong>${duracionTexto(d.minutos)}</strong> ${formatoPesos(d.precio)} <span class="texto-suave">· seña ${formatoPesos(sena(d.precio, estado.reglas.porcentajeSena))}</span></span>`)
@@ -62,11 +117,17 @@ async function pintarHorarios() {
       <div class="horarios">${horarios
         .map((h) =>
           h.libre
-            ? `<button class="horario horario--libre ${h.opciones.every((o) => o.libre) ? "" : "horario--parcial"}" data-inicio="${h.inicio}">${minutosAHora(h.inicio)}<small>${etiqueta(h)}</small></button>`
+            ? `<button class="horario horario--libre ${h.opciones.every((o) => o.libre) ? "" : "horario--parcial"} ${esLiberado(h.inicio) ? "horario--liberado" : ""}" data-inicio="${h.inicio}">${minutosAHora(h.inicio)}<small>${esLiberado(h.inicio) ? "¡Se liberó!" : etiqueta(h)}</small></button>`
             : `<div class="horario" aria-label="${minutosAHora(h.inicio)} ocupado">${minutosAHora(h.inicio)}<small>ocupado</small></div>`
         )
-        .join("")}</div>`;
+        .join("")}</div>
+      <div class="alerta-turno ${libres ? "" : "alerta-turno--destacada"}">
+        <span aria-hidden="true">🔔</span>
+        <p>${libres ? "¿No está el horario que querés?" : "¿Querías jugar este día?"} Te avisamos por WhatsApp si se libera.</p>
+        <button class="btn btn--secundario btn--chico" type="button" id="btn-alerta">Avisame si se libera</button>
+      </div>`;
     cont.onclick = (e) => {
+      if (e.target.closest("#btn-alerta")) return abrirAlerta();
       const b = e.target.closest("[data-inicio]");
       if (b) abrirReserva(Number(b.dataset.inicio));
     };
@@ -76,7 +137,7 @@ async function pintarHorarios() {
       if (cont.querySelector(`[data-inicio="${pedida}"]`)) abrirReserva(Number(pedida));
     }
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">No se pudieron cargar los horarios: ${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No se pudieron cargar los horarios", reintentar: () => location.reload() });
   }
 }
 
@@ -114,7 +175,7 @@ async function abrirReserva(inicio) {
   });
   const resumen = () => {
     const monto = sena(elegida.precio, pct);
-    m.nodo.querySelector("#rv-resumen").innerHTML = `<strong>${duracionTexto(elegida.minutos)}</strong> de ${minutosAHora(inicio)} a ${minutosAHora(elegida.fin)}. Pagás ahora la <strong>seña de ${formatoPesos(monto)}</strong> y los <strong>${formatoPesos(elegida.precio - monto)}</strong> restantes en la cancha. Si no te presentás, la seña no se devuelve. El horario queda guardado ${estado.reglas.minutosRetencion} minutos mientras pagás.`;
+    m.nodo.querySelector("#rv-resumen").innerHTML = `<strong>${duracionTexto(elegida.minutos)}</strong> de ${minutosAHora(inicio)} a ${minutosAHora(elegida.fin)}. Pagás ahora la <strong>seña de ${formatoPesos(monto)}</strong> y los <strong>${formatoPesos(elegida.precio - monto)}</strong> restantes en la cancha. La seña solo se devuelve si no se puede jugar por lluvia o mal clima (<a href="terminos.html#cancelaciones" target="_blank">ver condiciones</a>). El horario queda guardado ${estado.reglas.minutosRetencion} minutos mientras pagás.`;
     m.nodo.querySelector("#rv-pagar").textContent = `Pagar seña ${formatoPesos(monto)} con Mercado Pago`;
     m.nodo.querySelectorAll(".opcion-duracion").forEach((b) => b.setAttribute("aria-checked", Number(b.dataset.min) === elegida.minutos));
   };
@@ -149,4 +210,39 @@ async function abrirReserva(inicio) {
   if (!estado.reglas.duraciones.some((d) => d.minutos === estado.duracion)) estado.duracion = estado.reglas.duraciones[0].minutos;
   pintarDias();
   pintarHorarios();
+  pintarLiberados();
+  cargarClima();
 })();
+
+/** "Avisame si se libera": el jugador deja nombre, celular y una franja horaria. */
+async function abrirAlerta() {
+  const perfil = await obtenerPerfil().catch(() => null);
+  const pasos = [];
+  for (let m = 8 * 60; m <= 26 * 60; m += 30) pasos.push(m);
+  const opcion = (m, sel) => `<option value="${m}" ${m === sel ? "selected" : ""}>${minutosAHora(m)}</option>`;
+  const m = modal({
+    titulo: "Avisame si se libera",
+    contenido: `
+      <form class="form" id="form-alerta">
+        <p class="texto-suave" style="margin:0">Para el <strong>${escapar(etiquetaDia(estado.fecha, true))}</strong>. Si alguien cancela en esa franja, el club te avisa por WhatsApp.</p>
+        <div class="campo"><label for="al-nombre">Nombre</label><input id="al-nombre" name="nombre" required autocomplete="name" value="${escapar(perfil ? `${perfil.nombre || ""} ${perfil.apellido || ""}`.trim() : "")}"></div>
+        <div class="campo"><label for="al-cel">Celular (WhatsApp)</label><input id="al-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel" value="${escapar(perfil?.celular ? celularLegible(perfil.celular) : "")}" placeholder="Ej. 3455454907"></div>
+        <div class="fila-2">
+          <div class="campo"><label for="al-desde">Desde</label><select id="al-desde" name="desde">${pasos.slice(0, -1).map((x) => opcion(x, 18 * 60)).join("")}</select></div>
+          <div class="campo"><label for="al-hasta">Hasta</label><select id="al-hasta" name="hasta">${pasos.slice(1).map((x) => opcion(x, 23 * 60)).join("")}</select></div>
+        </div>
+        <div class="campo"><label for="al-dur">Quiero jugar</label><select id="al-dur" name="duracion"><option value="90" ${estado.duracion === 90 ? "selected" : ""}>1:30 h</option><option value="120" ${estado.duracion === 120 ? "selected" : ""}>2 h</option></select></div>
+        <button class="btn btn--primario btn--bloque" type="submit">Activar aviso</button>
+      </form>`,
+  });
+  m.nodo.querySelector("#form-alerta").onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    conBoton(e.submitter, async () => {
+      const { crearAlertaTurno } = await import("../servicios/consultas.js");
+      const { HTML_EXITO } = await import("../animaciones.js");
+      await crearAlertaTurno({ nombre: f.nombre.value, celular: f.celular.value, fecha: estado.fecha, desde: Number(f.desde.value), hasta: Number(f.hasta.value), duracion: Number(f.duracion.value) }, perfil);
+      m.nodo.innerHTML = `<div class="centrado">${HTML_EXITO}<h3>¡Listo, te avisamos!</h3><p class="texto-suave">Si se libera un horario el ${escapar(etiquetaDia(estado.fecha, true))} entre las ${minutosAHora(Number(f.desde.value))} y las ${minutosAHora(Number(f.hasta.value))}, te escribimos por WhatsApp.</p></div>`;
+    });
+  };
+}

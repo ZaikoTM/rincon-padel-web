@@ -5,8 +5,8 @@
  * Variables: MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET (opcional, para validar la firma).
  */
 import { admin } from "../_shared/supabase.ts";
-import { mensajeNuevaReserva } from "../_shared/mensajes.ts";
-import { avisarEncargados } from "../_shared/whatsapp.ts";
+import { mensajeNuevaReserva, fechaHora } from "../_shared/mensajes.ts";
+import { avisarEncargados, avisarJugador } from "../_shared/whatsapp.ts";
 
 const MP_TOKEN = Deno.env.get("MP_ACCESS_TOKEN")!;
 const SECRETO = Deno.env.get("MP_WEBHOOK_SECRET");
@@ -58,7 +58,12 @@ Deno.serve(async (req) => {
       await avisarEncargados(`⚠️ *Rincón Pádel*: llegó un pago de seña (${pago.id}) de ${r.nombre} pero el horario ya estaba ocupado. Hay que devolverlo o reubicarlo.`, "pago_sin_turno");
       return new Response("pago sin turno", { status: 200 });
     }
-    if (nuevoEstado === "confirmada") await avisarEncargados(mensajeNuevaReserva(act));
+    if (nuevoEstado === "confirmada") {
+      await avisarEncargados(mensajeNuevaReserva(act));
+      // Recién ahora (seña aprobada) le llega el WhatsApp al jugador.
+      const saldo = Number(act.precio_total) - Number(act.sena || 0);
+      await avisarJugador(act, fechaHora(act.inicio, act.fin), "$" + Math.round(saldo).toLocaleString("es-AR"));
+    }
     else await avisarEncargados(`⚠️ *Rincón Pádel*: pago de seña de ${r.nombre} llegó tarde y el horario ya estaba ocupado. Revisar en el panel.`, "pago_sin_turno");
     return new Response("ok", { status: 200 });
   } catch (ex) {

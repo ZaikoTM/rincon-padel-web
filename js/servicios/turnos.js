@@ -4,8 +4,8 @@
  */
 import { repo, servidor } from "../datos/index.js";
 import { TURNOS } from "../config.js";
-import { aISO, hoyAR, minutosDesde, horaAMinutos } from "../padel/tiempo.js";
-import { calcularHorarios, ocupadosDelDia, seSuperponen } from "../padel/disponibilidad.js";
+import { aISO, hoyAR, minutosDesde, horaAMinutos, diaSemana, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
+import { calcularHorarios, ocupadosDelDia, seSuperponen, ocurrenciaFijo } from "../padel/disponibilidad.js";
 
 const FIN_DIA = 1440 + 180; // el día de turnos se extiende hasta las 03:00 del día siguiente
 
@@ -41,6 +41,36 @@ export function sena(precio, porcentaje) {
 function minimoParaFecha(fecha) {
   if (fecha !== hoyAR()) return null;
   return minutosDesde(fecha, new Date().toISOString()) + 1;
+}
+
+/**
+ * Horarios que un turno fijo dejó libres ("esta semana no viene") en los próximos días y que nadie reservó todavía.
+ * @returns {{fecha:string, desde:number, hasta:number}[]}
+ */
+export async function horariosLiberados(desdeFecha = hoyAR(), dias = 14) {
+  const hasta = sumarDiasLocal(desdeFecha, dias);
+  const datos = await servidor.ocupacion(aISO(desdeFecha, 0), aISO(hasta, FIN_DIA));
+  const salida = [];
+  for (let i = 0; i < dias; i++) {
+    const fecha = sumarDiasLocal(desdeFecha, i);
+    for (const f of datos.fijos || []) {
+      if (!(f.excepciones || []).includes(fecha)) continue;
+      const o = ocurrenciaFijo({ ...f, excepciones: [] }, fecha);
+      if (!o) continue;
+      // ¿Sigue libre? (alguien pudo haberlo reservado)
+      const ocupados = ocupadosDelDia(fecha, datos);
+      const minimo = minimoParaFecha(fecha);
+      if (minimo !== null && o.hasta <= minimo) continue;
+      const tomado = ocupados.some((x) => seSuperponen(o.desde, o.hasta, x.desde, x.hasta));
+      if (!tomado) salida.push({ fecha, desde: o.desde, hasta: o.hasta });
+    }
+  }
+  return salida.sort((a, b) => (a.fecha + String(a.desde).padStart(5, "0") > b.fecha + String(b.desde).padStart(5, "0") ? 1 : -1));
+}
+function sumarDiasLocal(fecha, n) {
+  const d = new Date(`${fecha}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 /** Ocupación de un día (pública, sin datos personales). */
@@ -156,6 +186,35 @@ export async function crearReservaManual({ fecha, inicio, duracion, nombre, celu
 
 export const actualizarReserva = (id, cambios) => repo.actualizar("reservas", id, cambios);
 
+/** Día de turnos al que pertenece un horario (lo que empieza antes de las 03:00 es del día anterior). */
+export function diaDeTurno(iso) {
+  const local = new Date(new Date(iso).getTime() - 3 * 3600 * 1000);
+  if (local.getUTCHours() < 3) local.setUTCDate(local.getUTCDate() - 1);
+  return local.toISOString().slice(0, 10);
+}
+
+/** Horarios de un día para mover una reserva (sin contar la propia reserva como ocupada). */
+export async function horariosParaMover(fecha, duracion, ignorarId = null) {
+  const reglas = await obtenerReglas();
+  const { ocupados } = await agendaDia(fecha);
+  const otros = ocupados.filter((o) => !ignorarId || o.ref?.id !== ignorarId);
+  return calcularHorarios({ duracion, ocupados: otros, reglas, minimoInicio: minimoParaFecha(fecha) });
+}
+
+/**
+ * El admin cambia día, horario, duración o datos de una reserva (turno casual o clase).
+ * Revisa que el nuevo horario no pise nada (la base además lo garantiza).
+ */
+export async function modificarReserva(reserva, { fecha, inicio, duracion, nombre, celular, notas }) {
+  await verificarLibre(fecha, inicio, inicio + duracion, reserva.id);
+  const cambios = { inicio: aISO(fecha, inicio), fin: aISO(fecha, inicio + duracion), duracion_min: duracion, nombre, celular: celular || null, notas: notas || null };
+  if (reserva.tipo !== "clase" && duracion !== reserva.duracion_min) {
+    const tarifa = (await obtenerReglas()).duraciones.find((d) => d.minutos === duracion);
+    if (tarifa) cambios.precio_total = tarifa.precio;
+  }
+  return repo.actualizar("reservas", reserva.id, cambios);
+}
+
 /* Bloqueos */
 export async function crearBloqueo({ fecha, desde, hasta, motivo }) {
   return repo.insertar("bloqueos", { inicio: aISO(fecha, desde), fin: aISO(fecha, hasta), motivo });
@@ -166,6 +225,29 @@ export const listarBloqueosFuturos = () => repo.listar("bloqueos", { gte: { fin:
 /* Turnos fijos */
 export const listarFijos = () => repo.listar("turnos_fijos", { orden: "dia_semana" });
 export async function guardarFijo(fijo) {
+  // No puede pisar otro turno fijo activo del mismo día.
+  if (fijo.activo !== false) {
+    const ini = horaAMinutos(String(fijo.hora).slice(0, 5));
+    const fin = ini + Number(fijo.duracion_min);
+    const otros = (await listarFijos()).filter((f) => f.activo && f.id !== fijo.id && Number(f.dia_semana) === Number(fijo.dia_semana));
+    const choca = otros.find((f) => { const a = horaAMinutos(f.hora.slice(0, 5)); return seSuperponen(ini, fin, a, a + Number(f.duracion_min)); });
+    if (choca) throw new Error(`Se pisa con el turno fijo de ${choca.nombre} (${choca.hora.slice(0, 5)}).`);
+    // Tampoco puede pisar reservas ya tomadas en ese día de la semana (de hoy en adelante).
+    const desdeFecha = [fijo.desde || hoyAR(), hoyAR()].sort()[1];
+    const ini2 = ini < 480 ? ini + 1440 : ini, fin2 = ini2 + Number(fijo.duracion_min);
+    const reservas = await repo.listar("reservas", { gte: { inicio: aISO(desdeFecha, 0) }, orden: "inicio" });
+    const pisada = reservas.find((r) => {
+      if (!["pendiente_pago", "confirmada"].includes(r.estado)) return false;
+      const dia = diaDeTurno(r.inicio);
+      if (diaSemana(dia) !== Number(fijo.dia_semana) || (fijo.excepciones || []).includes(dia)) return false;
+      const a = minutosDesde(dia, r.inicio);
+      return seSuperponen(ini2, fin2, a, a + Number(r.duracion_min));
+    });
+    if (pisada) {
+      const dia = diaDeTurno(pisada.inicio);
+      throw new Error(`Se pisa con ${pisada.tipo === "clase" ? "la clase" : "la reserva"} de ${pisada.nombre} del ${etiquetaDia(dia)} a las ${minutosAHora(minutosDesde(dia, pisada.inicio))}. Movela o eliminala primero.`);
+    }
+  }
   const datos = {
     nombre: fijo.nombre, celular: fijo.celular || null, dia_semana: Number(fijo.dia_semana), hora: fijo.hora,
     duracion_min: Number(fijo.duracion_min), desde: fijo.desde || hoyAR(), hasta: fijo.hasta || null,

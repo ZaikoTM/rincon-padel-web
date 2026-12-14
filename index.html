@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/componentes.css">
   <link rel="stylesheet" href="css/marca.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SportsActivityLocation", "@id": "https://rinconpadel.com.ar/#club", "name": "Rincón Pádel", "description": "Cancha de pádel panorámica en Villaguay, Entre Ríos. Turnos online con seña, torneos y clases.", "url": "https://rinconpadel.com.ar/", "image": "https://rinconpadel.com.ar/assets/icons/icon-512-any.png", "logo": "https://rinconpadel.com.ar/assets/icons/icon-512-any.png", "telephone": "+543455402187", "priceRange": "$$", "sport": "Padel", "address": {"@type": "PostalAddress", "streetAddress": "Buenos Aires y Cinto", "addressLocality": "Villaguay", "addressRegion": "Entre Ríos", "addressCountry": "AR"}, "geo": {"@type": "GeoCoordinates", "latitude": -31.8747216, "longitude": -59.0238063}, "hasMap": "https://maps.app.goo.gl/DMEYubxTcY3QnzX3A", "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "08:00", "closes": "23:59"}], "amenityFeature": [{"@type": "LocationFeatureSpecification", "name": "Cantina", "value": true}, {"@type": "LocationFeatureSpecification", "name": "Cocina", "value": true}, {"@type": "LocationFeatureSpecification", "name": "Parrilla", "value": true}, {"@type": "LocationFeatureSpecification", "name": "Duchas", "value": true}, {"@type": "LocationFeatureSpecification", "name": "Baños privados para hombres y mujeres", "value": true}], "sameAs": ["https://www.instagram.com/rinconpadel.vg/"]}</script>
 </head>
 <body>
   <div id="header"></div>
@@ -33,9 +34,12 @@
     <img class="portada__foto" src="assets/fotos/hero.webp" srcset="assets/fotos/hero-chica.webp 800w, assets/fotos/hero.webp 1600w" sizes="100vw" alt="Cancha panorámica de Rincón Pádel" fetchpriority="high">
     <div class="portada__velo"></div>
     <div class="contenedor portada__contenido">
-      <img class="portada__logo" src="assets/logo.webp" alt="" width="96" height="96">
+      <div class="portada__marca">
+        <img class="portada__logo" src="assets/logo.webp" alt="" width="96" height="96">
+        <h1 class="portada__nombre">Rincón <span class="texto-neon">Pádel</span></h1>
+      </div>
       <span class="en-vivo"><i></i><span id="estado-cancha">Abierto todos los días · 08:00 a 00:30</span></span>
-      <h1>Tu cancha de pádel <em class="texto-neon">en <span id="ciudad">Villaguay</span></em></h1>
+      <p class="portada__lema">Tu cancha de pádel <em class="texto-neon">en <span id="ciudad">Villaguay</span></em></p>
       <p>Cancha panorámica, turnos online con seña, torneos y clases. Reservá en un minuto y vení a jugar.</p>
       <div class="hero__acciones">
         <a class="btn btn--primario" href="turnos.html">Reservar turno</a>
@@ -94,14 +98,15 @@
     </section>
 
     <section class="seccion">
-      <a class="banner-clases" href="clases.html">
-        <div><span class="sobretitulo">Clases</span><h2>Mejorá tu juego con el Profe Augusto</h2><p class="texto-suave">Individuales y grupales, para todos los niveles. Reservá tu horario online.</p></div>
-        <span class="btn btn--primario">Ver horarios</span>
+      <a class="banner-clases banner-clases--foto" href="clases.html">
+        <img class="banner-clases__foto" src="assets/fotos/clases-profe-chica.webp" srcset="assets/fotos/clases-profe-chica.webp 640w, assets/fotos/clases-profe.webp 1200w" sizes="(min-width: 760px) 420px, 100vw" width="1200" height="900" alt="El Profe Augusto con alumnos en la cancha de Rincón Pádel" loading="lazy">
+        <div class="banner-clases__texto"><span class="sobretitulo">Clases</span><h2>Mejorá tu juego con el Profe Augusto</h2><p class="texto-suave">Individuales y grupales, para chicos, jóvenes y adultos de todos los niveles. Reservá tu horario online.</p>
+        <span class="btn btn--primario">Ver horarios</span></div>
       </a>
     </section>
 
     <section class="seccion revelar" id="fotos-torneos-sec" hidden>
-      <div class="seccion__titulo"><h2>Fotos de los torneos</h2><a href="torneos.html">Ver torneos →</a></div>
+      <div class="seccion__titulo"><h2>Fotos de los torneos</h2><a href="galeria.html">Ver galería →</a></div>
       <div class="fotos-torneos" id="fotos-torneos"></div>
     </section>
 
@@ -137,7 +142,7 @@
 
   </main>
   <div id="footer"></div>
-  <script src="js/vendor/supabase.js"></script>
+  <script defer src="js/vendor/supabase.js"></script>
   <script type="module" src="js/paginas/inicio.js"></script>
 </body>
 </html>

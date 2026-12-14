@@ -389,14 +389,41 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ---------- Llave ---------- */
-.llave { display: flex; gap: 18px; overflow-x: auto; padding-bottom: 10px; }
-.llave__ronda { display: flex; flex-direction: column; justify-content: space-around; gap: 12px; min-width: 210px; }
-.llave__ronda h4 { margin: 0 0 4px; color: var(--verde); font: 700 0.8rem var(--fuente-titulos); text-transform: uppercase; text-align: center; }
+/* Llave: columnas por ronda, partidos alineados y unidos con líneas */
+.llave-envoltura { position: relative; }
+.llave__ayuda { display: none; margin: 0 0 8px; font-size: .78rem; color: var(--texto-tenue); }
+.llave { --gap-llave: 34px; --linea: rgba(91, 227, 58, .45); display: flex; gap: var(--gap-llave); overflow-x: auto; padding: 4px 4px 14px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.llave__ronda { display: flex; flex-direction: column; flex: 0 0 236px; scroll-snap-align: start; }
+.llave__ronda h4 { margin: 0 0 8px; padding: 6px 0; color: var(--verde); font: 700 0.78rem var(--fuente-titulos); letter-spacing: .06em; text-transform: uppercase; text-align: center; border-bottom: 1px solid var(--borde); }
+.llave__col { flex: 1; display: flex; flex-direction: column; }
+.llave__slot { flex: 1; display: flex; flex-direction: column; justify-content: center; position: relative; padding: 7px 0; }
+/* Línea que sale hacia la ronda siguiente y la vertical que une cada par */
+.llave__slot--sale::after { content: ""; position: absolute; right: calc(var(--gap-llave) / -2); top: 50%; width: calc(var(--gap-llave) / 2); border-top: 2px solid var(--linea); }
+.llave__slot--sale:nth-child(odd)::before { content: ""; position: absolute; right: calc(var(--gap-llave) / -2); top: 50%; height: 50%; border-right: 2px solid var(--linea); }
+.llave__slot--sale:nth-child(even)::before { content: ""; position: absolute; right: calc(var(--gap-llave) / -2); top: 0; height: 50%; border-right: 2px solid var(--linea); }
+.llave__slot--sale:only-child::before { display: none; }
+.llave__entrada { position: absolute; left: calc(var(--gap-llave) / -2); top: 50%; width: calc(var(--gap-llave) / 2); border-top: 2px solid var(--linea); }
 .llave__partido { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-chico); overflow: hidden; }
-.llave__pareja { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; font-size: 0.85rem; }
+.llave__partido--bye { opacity: .5; }
+.llave__pareja { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 10px; height: 40px; font-size: 0.82rem; }
 .llave__pareja + .llave__pareja { border-top: 1px solid var(--borde); }
+.llave__nombre { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; }
+.llave__sets { display: flex; gap: 3px; flex: none; }
+.llave__sets b { min-width: 20px; height: 22px; display: grid; place-items: center; border-radius: 5px; background: var(--superficie-2); color: var(--texto-tenue); font-size: .78rem; font-weight: 700; }
+.llave__sets b.gana { color: var(--texto); }
 .llave__pareja--gano { color: var(--verde); font-weight: 700; }
+.llave__pareja--gano .llave__sets b.gana { background: rgba(91, 227, 58, .16); color: var(--verde); }
 .llave__pareja--vacia { color: var(--texto-tenue); font-style: italic; }
+.partido__cab--tenue { color: var(--texto-tenue) !important; font-weight: 600 !important; }
+.llave__ronda--campeon { flex-basis: 190px; }
+.llave__campeon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 12px; text-align: center; border: 1px solid rgba(91, 227, 58, .6); border-radius: var(--radio-chico); background: radial-gradient(circle at 50% 0, rgba(91, 227, 58, .18), var(--superficie) 70%); font-weight: 800; color: var(--verde); box-shadow: 0 0 18px rgba(91, 227, 58, .15); }
+.llave__campeon--vacio { color: var(--texto-tenue); font-weight: 600; border-color: var(--borde); box-shadow: none; background: var(--superficie); }
+.llave__copa { font-size: 1.8rem; line-height: 1; }
+@media (max-width: 760px) {
+  .llave { --gap-llave: 26px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scroll-padding-left: 16px; }
+  .llave__ronda { flex-basis: 78vw; max-width: 270px; }
+  .llave__ayuda { display: block; }
+}
 
 /* ---------- Torneo: pasos, categorías, partidos ---------- */
 .pasos { display: flex; gap: 6px; flex-wrap: wrap; font-size: 0.78rem; font-weight: 700; }
@@ -425,3 +452,9 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .btn--wsp { background: var(--whatsapp); color: #06270f; }
 .chip--boton { cursor: pointer; font-family: var(--fuente-texto); }
 .chip--boton:hover { background: var(--verde); color: var(--negro); }
+@media (min-width: 761px) {
+  /* En compu la llave usa todo el ancho de la pantalla para que entren todas las rondas */
+  .llave-envoltura { width: min(1340px, calc(100vw - 48px)); left: 50%; transform: translateX(-50%); }
+  .llave { justify-content: safe center; }
+}
+.modal .llave-envoltura { width: auto; left: auto; transform: none; }

@@ -24,8 +24,8 @@ export async function agregarPostInstagram(link, titulo = "") {
   return repo.insertar("publicaciones", { tipo: "instagram", url, titulo: titulo || null });
 }
 
-export const agregarFoto = (url, titulo = "", torneo_id = null) =>
-  repo.insertar("publicaciones", { tipo: "foto", url, titulo: titulo || null, torneo_id: torneo_id || null });
+export const agregarFoto = (url, titulo = "", torneo_id = null, tipo = "foto") =>
+  repo.insertar("publicaciones", { tipo, url, titulo: titulo || null, torneo_id: torneo_id || null });
 
 export const borrarPublicacion = (id) => repo.borrar("publicaciones", id);
 
@@ -69,12 +69,13 @@ export async function fotosDeTorneos(limite = 12) {
     repo.listar("partidos").catch(() => []),
   ]);
   const nombre = new Map(torneos.map((t) => [t.id, t.nombre]));
+  const slug = new Map(torneos.map((t) => [t.id, t.slug]));
   const subidas = pubs
-    .filter((p) => p.tipo === "foto")
-    .map((p) => ({ src: p.url, alt: p.titulo || nombre.get(p.torneo_id) || "Rincón Pádel", torneo: nombre.get(p.torneo_id) || "", fecha: p.creado_en || "" }));
+    .filter((p) => p.tipo === "foto" || p.tipo === "video")
+    .map((p) => ({ src: p.url, tipo: p.tipo, alt: p.titulo || nombre.get(p.torneo_id) || "Rincón Pádel", torneo: nombre.get(p.torneo_id) || "", torneo_id: p.torneo_id || null, slug: slug.get(p.torneo_id) || null, fecha: p.creado_en || "" }));
   const dePartidos = partidos
     .filter((p) => (p.fotos || []).length && nombre.has(p.torneo_id))
-    .flatMap((p) => p.fotos.map((src) => ({ src, alt: `Partido · ${nombre.get(p.torneo_id)}`, torneo: nombre.get(p.torneo_id), fecha: p.inicio || "" })));
+    .flatMap((p) => p.fotos.map((src) => ({ src, tipo: "foto", alt: `Partido · ${nombre.get(p.torneo_id)}`, torneo: nombre.get(p.torneo_id), torneo_id: p.torneo_id, slug: slug.get(p.torneo_id), fecha: p.inicio || "" })));
   const vistas = new Set();
   return [...subidas, ...dePartidos]
     .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))

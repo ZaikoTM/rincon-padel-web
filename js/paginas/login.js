@@ -1,6 +1,6 @@
 /** Página de login / registro. */
 import { montarLayout } from "../nav.js";
-import { ingresar, registrarse, recuperarClave, entrarComoAdminDemo, esDemo, obtenerPerfil } from "../auth.js";
+import { ingresar, ingresarConGoogle, registrarse, recuperarClave, entrarComoAdminDemo, esDemo, obtenerPerfil } from "../auth.js";
 import { $, $$, conBoton, toast, datosFormulario } from "../ui.js";
 
 montarLayout();
@@ -16,6 +16,9 @@ if (esDemo) {
   $("#li-pass").required = true;
   $("#re-pass").required = true;
 }
+
+const errUrl = new URLSearchParams(location.hash.slice(1)).get("error_description") || new URLSearchParams(location.search).get("error_description");
+if (errUrl) $("#aviso-login").innerHTML = `<div class="aviso aviso--error" style="margin-bottom:14px">No se pudo ingresar con Google. Probá de nuevo o usá tu email.</div>`;
 
 $$(".subpestanas [data-tab]").forEach((b) =>
   b.addEventListener("click", () => {
@@ -60,5 +63,36 @@ $("#btn-admin-demo").onclick = async () => {
   await entrarComoAdminDemo();
   location.href = "admin.html";
 };
+
+$("#btn-google").onclick = (e) => conBoton(e.currentTarget, () => ingresarConGoogle(destino));
+
+// Mostrar / ocultar contraseña
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ver]");
+  if (!b) return;
+  const i = document.getElementById(b.dataset.ver);
+  const ver = i.type === "password";
+  i.type = ver ? "text" : "password";
+  b.setAttribute("aria-label", ver ? "Ocultar contraseña" : "Mostrar contraseña");
+  b.classList.toggle("activo", ver);
+});
+
+// Medidor de contraseña
+const NIVELES_CLAVE = [["", 0], ["Muy débil", 20], ["Débil", 40], ["Aceptable", 65], ["Fuerte", 85], ["Muy fuerte", 100]];
+$("#re-pass").addEventListener("input", (e) => {
+  const v = e.target.value;
+  let p = 0;
+  if (v.length >= 8) p++;
+  if (v.length >= 12) p++;
+  if (/[a-z]/.test(v) && /[A-Z]/.test(v)) p++;
+  if (/\d/.test(v)) p++;
+  if (/[^\w]/.test(v)) p++;
+  p = v ? Math.max(1, p) : 0;
+  const [txt, ancho] = NIVELES_CLAVE[p];
+  const barra = $("#fuerza-barra");
+  barra.style.width = ancho + "%";
+  barra.dataset.n = p;
+  $("#fuerza-texto").textContent = v ? `Contraseña: ${txt}${v.length < 8 ? " (mínimo 8 caracteres)" : ""}` : "";
+});
 
 if (location.hash === "#demo" && esDemo) $("#caja-demo").scrollIntoView({ behavior: "smooth" });

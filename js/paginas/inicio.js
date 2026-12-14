@@ -9,6 +9,7 @@ import { abrirGaleria } from "../componentes/galeria.js";
 import { postsInstagram, postsConFoto, feedAutomatico, fotosDeTorneos } from "../servicios/club.js";
 import { hoyAR, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { $, escapar } from "../ui.js";
+import { cartelError } from "../errores.js";
 
 montarLayout();
 
@@ -128,7 +129,7 @@ async function fotosTorneos() {
   $("#fotos-torneos-sec").hidden = false;
   $("#fotos-torneos").classList.toggle("fotos-torneos--pocas", fotos.length < 7);
   $("#fotos-torneos").innerHTML = fotos
-    .map((f, i) => `<button class="fotos-torneos__item" data-i="${i}" aria-label="Ver foto: ${escapar(f.alt)}"><img src="${escapar(f.src)}" alt="${escapar(f.alt)}" loading="lazy">${f.torneo ? `<span>${escapar(f.torneo)}</span>` : ""}</button>`)
+    .map((f, i) => `<button class="fotos-torneos__item" data-i="${i}" aria-label="${f.tipo === "video" ? "Ver video" : "Ver foto"}: ${escapar(f.alt)}">${f.tipo === "video" ? `<video src="${escapar(f.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="galeria-grid__play"><span>▶</span></span>` : `<img src="${escapar(f.src)}" alt="${escapar(f.alt)}" loading="lazy">`}${f.torneo ? `<span>${escapar(f.torneo)}</span>` : ""}</button>`)
     .join("");
   $("#fotos-torneos").onclick = (e) => {
     const b = e.target.closest("[data-i]");
@@ -177,7 +178,7 @@ async function libresHoy() {
       .map((h) => `<a class="horario horario--libre" href="turnos.html?fecha=${hoy}&hora=${h.inicio}">${minutosAHora(h.inicio)}<small>libre</small></a>`)
       .join("")}</div>`;
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">No se pudieron cargar los horarios. ${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No se pudieron cargar los horarios", reintentar: () => location.reload() });
   }
 }
 
@@ -187,7 +188,7 @@ async function torneos() {
     const lista = (await listarTorneos()).filter((t) => t.estado !== "finalizado").slice(0, 3);
     cont.innerHTML = lista.length ? lista.map(tarjetaTorneo).join("") : `<div class="tarjeta vacio">No hay torneos publicados por ahora.</div>`;
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 }
 

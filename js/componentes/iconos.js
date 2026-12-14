@@ -14,6 +14,7 @@ export const ICONOS = {
   vidrio: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 4v16M15 4v16M3 12h18"/><path d="m5 7 2-1.5M11 7l2-1.5" stroke-opacity=".6"/>'),
   cesped: svg('<path d="M3 20h18"/><path d="M5 20c0-4 1-7 2-9M9 20c0-5 1-9 3-12M13 20c0-4 1.5-7 3-9M17 20c0-3 1-5 2-6"/>'),
   luz: svg('<path d="M8 21h8M12 17v4"/><path d="M6 3h12l-2 6H8L6 3Z"/><path d="M9 12.5 8 15M15 12.5l1 2.5M12 12.5V15"/>'),
+  club: svg('<path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/><path d="M12 5V2.5l3 1.2-3 1.3"/>'),
   mesa: svg('<path d="M4 3h16l-8 4-8-4Z"/><path d="M12 7v13M6 14h12M8 14l-2 6M16 14l2 6"/>'),
   ubicacion: svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>'),
   reloj: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),

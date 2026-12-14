@@ -2,6 +2,8 @@
  * RINCÓN PÁDEL — ui.js
  * Utilidades de interfaz: selección, escape de HTML, avisos (toast) y ventana modal.
  */
+import { rebotar } from "./animaciones.js";
+import { mensajeAmigable } from "./errores.js";
 
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
@@ -86,10 +88,12 @@ export async function conBoton(boton, accion) {
   boton.disabled = true;
   boton.innerHTML = `<span class="spinner" aria-hidden="true"></span> ${texto}`;
   try {
-    return await accion();
+    const r = await accion();
+    rebotar(boton);
+    return r;
   } catch (e) {
-    console.error(e);
-    toast(e.message || "Ocurrió un error.", "error", 5000);
+    console.warn("[RinconPadel]", e);
+    toast(mensajeAmigable(e), "error", 5000);
     return undefined;
   } finally {
     boton.disabled = false;
@@ -97,10 +101,26 @@ export async function conBoton(boton, accion) {
   }
 }
 
-export function cargando(contenedor, texto = "Cargando…") {
-  contenedor.innerHTML = `<div class="cargando"><span class="spinner"></span> ${escapar(texto)}</div>`;
+export function cargando(contenedor, texto = "Cargando…", { filas = 3 } = {}) {
+  contenedor.innerHTML = `<div class="esqueleto" role="status" aria-live="polite"><span class="sr-only">${escapar(texto)}</span>${"<i></i>".repeat(filas)}</div>`;
 }
 
 export function datosFormulario(form) {
   return Object.fromEntries(new FormData(form).entries());
+}
+
+/** Devuelve la URL solo si es una imagen segura (https o data:image), si no null. */
+export function urlImagenSegura(url) {
+  const u = String(url || "").trim();
+  if (/^https:\/\/[^\s"'<>]+$/i.test(u) || /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(u)) return u;
+  return null;
+}
+
+/** Avatar del jugador: su foto o la inicial del nombre. */
+export function htmlAvatar(perfil, clase = "avatar") {
+  const foto = urlImagenSegura(perfil && perfil.foto_url);
+  const inicial = escapar(((perfil && perfil.nombre) || "?").trim().charAt(0).toUpperCase() || "?");
+  return foto
+    ? `<span class="${clase} ${clase}--foto"><img src="${escapar(foto)}" alt="" loading="lazy" decoding="async"></span>`
+    : `<span class="${clase}" aria-hidden="true">${inicial}</span>`;
 }

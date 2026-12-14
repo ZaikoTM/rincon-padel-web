@@ -2,14 +2,20 @@
  * Página de una reserva: en modo real es la vuelta de Mercado Pago (back_url) y espera la confirmación del webhook.
  * En modo demo simula el checkout.
  */
+import { HTML_EXITO } from "../animaciones.js";
+import { sonarConfirmacion, htmlBotonSonido, conectarBotonSonido } from "../sonidos.js";
+import { linkGoogleCalendar } from "../calendario.js";
+import { CLUB } from "../config.js";
 import { montarLayout } from "../nav.js";
 import { obtenerReserva, confirmarPagoDemo } from "../servicios/turnos.js";
 import { esDemo } from "../auth.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { $, escapar, conBoton, cargando } from "../ui.js";
+import { cartelError } from "../errores.js";
 
 montarLayout();
+conectarBotonSonido();
 
 const params = new URLSearchParams(location.search);
 const id = params.get("id") || params.get("external_reference")?.replace(/^RP-/, "");
@@ -17,7 +23,7 @@ const cont = $("#reserva");
 let intentos = 0;
 
 function cabecera(icono, titulo, sub) {
-  return `<div class="centrado" style="margin-bottom:16px"><div style="font-size:3rem">${icono}</div><h1>${titulo}</h1>${sub ? `<p class="texto-suave">${sub}</p>` : ""}</div>`;
+  return `<div class="centrado" style="margin-bottom:16px">${icono.startsWith("<") ? icono : `<div style="font-size:3rem">${icono}</div>`}<h1>${titulo}</h1>${sub ? `<p class="texto-suave">${sub}</p>` : ""}</div>`;
 }
 
 function detalle(r) {
@@ -44,10 +50,34 @@ async function pintar() {
   }
 
   if (r.estado === "confirmada" || r.estado === "jugada") {
+    const texto = `🎾 ¡Reservé cancha en Rincón Pádel!\n📅 ${fechaHoraTexto(r.inicio, r.fin)}\n📍 ${CLUB.direccion}, ${CLUB.ciudad}\n¡Nos vemos en la cancha! 💚`;
+    const agenda = linkGoogleCalendar({
+      titulo: "Pádel en Rincón Pádel",
+      inicio: r.inicio, fin: r.fin,
+      detalle: `Turno de ${duracionTexto(r.duracion_min)}. Saldo a pagar en la cancha: ${formatoPesos(r.precio_total - (r.sena_pagada ? r.sena : 0))}.`,
+      lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}`,
+    });
     cont.innerHTML =
-      cabecera("✅", "¡Turno reservado!", "Te esperamos en Rincón Pádel. Guardá esta pantalla como comprobante.") +
+      `<div class="sonido-esquina">${htmlBotonSonido()}</div>` +
+      cabecera(HTML_EXITO, "¡Turno reservado!", "Te esperamos en Rincón Pádel. Guardá esta pantalla como comprobante.") +
       detalle(r) +
-      `<div class="acciones-fila" style="justify-content:center"><a class="btn btn--fantasma" href="mi-cuenta.html">Mis reservas</a><a class="btn btn--primario" href="turnos.html">Reservar otro</a></div>`;
+      `<div class="compartir-turno tarjeta">
+        <strong>¿Jugás con amigos? Avisales 👇</strong>
+        <div class="acciones-fila">
+          <button class="btn btn--wsp" type="button" id="comp-turno">Compartir "Nos vemos en la cancha"</button>
+          <a class="btn btn--fantasma" href="${escapar(agenda)}" target="_blank" rel="noopener">📅 Agregar a Google Calendar</a>
+        </div>
+      </div>
+      <div class="acciones-fila" style="justify-content:center"><a class="btn btn--fantasma" href="mi-cuenta.html">Mis reservas</a><a class="btn btn--primario" href="turnos.html">Reservar otro</a></div>`;
+    $("#comp-turno").onclick = async () => {
+      if (navigator.share) {
+        try { await navigator.share({ title: "Rincón Pádel", text: texto, url: `${CLUB.sitio}/turnos.html` }); return; } catch (e) { if (e.name === "AbortError") return; }
+      }
+      window.open(`https://wa.me/?text=${encodeURIComponent(texto + "\n" + CLUB.sitio)}`, "_blank", "noopener");
+    };
+    // Sonido solo la primera vez que se ve la confirmación de esta reserva.
+    const clave = "rp-sono-" + r.id;
+    if (!sessionStorage.getItem(clave)) { sessionStorage.setItem(clave, "1"); sonarConfirmacion(); }
     return;
   }
 
@@ -85,4 +115,4 @@ async function pintar() {
   cont.innerHTML = cabecera("❌", "Reserva cancelada") + detalle(r) + `<a class="btn btn--primario btn--bloque" style="margin-top:14px" href="turnos.html">Ver turnos</a>`;
 }
 
-pintar().catch((e) => (cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`));
+pintar().catch((e) => (cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() })));

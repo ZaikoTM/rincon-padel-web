@@ -34,6 +34,10 @@
     <h1>Clases</h1>
     <p class="texto-suave">Elegí profe y horario. La clase se reserva al instante y <strong>se paga directamente al profesor</strong>, no por la web.</p>
     <div class="aviso" style="margin-bottom:14px">¿Consultas sobre clases? Escribile al <strong>Profe Augusto</strong>: <a class="btn btn--wsp btn--chico" href="https://wa.me/5493455454907?text=Hola%20Profe%20Augusto!%20Quiero%20consultar%20por%20clases%20en%20Rinc%C3%B3n%20P%C3%A1del." target="_blank" rel="noopener">WhatsApp · 345 545-4907</a></div>
+    <figure class="foto-clases">
+      <img src="assets/fotos/clases-profe.webp" srcset="assets/fotos/clases-profe-chica.webp 640w, assets/fotos/clases-profe.webp 1200w" sizes="(min-width: 960px) 900px, 100vw" width="1200" height="900" alt="El Profe Augusto con alumnos en la cancha de Rincón Pádel">
+      <figcaption>El Profe Augusto con sus alumnos en Rincón Pádel</figcaption>
+    </figure>
     <div id="profes" class="lista"></div>
 
     <div class="tarjeta" id="calendario-clases" style="display:grid;gap:16px;margin-top:16px">
@@ -48,7 +52,7 @@
 
   </main>
   <div id="footer"></div>
-  <script src="js/vendor/supabase.js"></script>
+  <script defer src="js/vendor/supabase.js"></script>
   <script type="module" src="js/paginas/clases.js"></script>
 </body>
 </html>

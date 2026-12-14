@@ -2,6 +2,11 @@
  * Página pública de un torneo: info, inscripción por pasos, inscriptos, zonas, partidos, grilla y llave.
  * Referencia funcional: PadelCalendar (capturas en docs/referencias/torneos-*.png).
  */
+import { HTML_EXITO } from "../animaciones.js";
+import { linkGoogleCalendarDias } from "../calendario.js";
+import { fotosDeTorneos } from "../servicios/club.js";
+import { htmlMiniaturas } from "../componentes/miniaturas.js";
+import { CLUB } from "../config.js";
 import { montarLayout } from "../nav.js";
 import * as S from "../servicios/torneos.js";
 import { ESTADOS_TORNEO, rangoFechas } from "../componentes/tarjetaTorneo.js";
@@ -11,13 +16,14 @@ import { abrirGaleria } from "../componentes/galeria.js";
 import { formatoPesos } from "../padel/tiempo.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { $, $$, escapar, conBoton, cargando, toast } from "../ui.js";
+import { cartelError } from "../errores.js";
 import { dibujarLlave } from "../componentes/llave.js";
 
 montarLayout();
 
 const cont = $("#torneo");
 const slug = new URLSearchParams(location.search).get("t");
-const ctx = { torneo: null, inscriptos: [], zonas: [], partidos: [], categoria: null, busqueda: "" };
+const ctx = { torneo: null, inscriptos: [], zonas: [], partidos: [], categoria: null, busqueda: "", fotos: [] };
 
 const fmtDia = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "short", day: "2-digit", month: "2-digit" });
 const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -34,13 +40,16 @@ const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/
     await recargar();
     pintar();
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 })();
 
 async function recargar() {
   const t = ctx.torneo;
-  [ctx.inscriptos, ctx.zonas, ctx.partidos] = await Promise.all([S.listarInscriptos(t.id), S.listarZonas(t.id), S.listarPartidos(t.id)]);
+  [ctx.inscriptos, ctx.zonas, ctx.partidos, ctx.fotos] = await Promise.all([
+    S.listarInscriptos(t.id), S.listarZonas(t.id), S.listarPartidos(t.id),
+    fotosDeTorneos(1000).then((l) => l.filter((f) => f.torneo_id === t.id)).catch(() => []),
+  ]);
   if (!ctx.categoria) ctx.categoria = t.categorias[0];
 }
 
@@ -69,6 +78,7 @@ function pintar() {
     ["inscriptos", `Inscriptos (${ctx.inscriptos.length})`],
     ...(hayZonas ? [["partidos", "Partidos"], ["grilla", "Grilla"], ["zonas", "Zonas"]] : []),
     ...(hayLlave ? [["llaves", "Llaves"]] : []),
+    ...(ctx.fotos.length ? [["fotos", `Fotos (${ctx.fotos.length})`]] : []),
     ["info", "Info"],
   ];
   const pedida = location.hash.slice(1);
@@ -86,6 +96,8 @@ function pintar() {
         <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja · ` : ""}${escapar(formato().nombre)}</div>
         ${t.estado === "inscripcion" ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
         ${ctx.partidos.some((p) => p.en_vivo) ? `<div><span class="en-vivo-chip">● Hay partidos en vivo</span></div>` : ""}
+        <div class="acciones-fila"><a class="btn btn--secundario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}">📤 Compartir cruces y horarios</a>
+          <a class="btn btn--fantasma btn--chico" target="_blank" rel="noopener" href="${escapar(linkGoogleCalendarDias({ titulo: `${t.nombre} · Rincón Pádel`, desde: t.fecha_inicio, hasta: t.fecha_fin || t.fecha_inicio, detalle: `Torneo de pádel en Rincón Pádel. Categorías: ${t.categorias.join(", ")}. Info y horarios: ${CLUB.sitio}/torneo.html?t=${t.slug}`, lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}` }))}">📅 Agregar a Google Calendar</a></div>
       </div>
     </section>
     <div class="subpestanas" role="tablist" id="tabs-torneo">
@@ -105,7 +117,17 @@ function pintar() {
 
 function abrir(tab) {
   tabActual = tab;
-  ({ inscribirse, inscriptos, partidos, grilla, zonas, llaves, info })[tab]();
+  ({ inscribirse, inscriptos, partidos, grilla, zonas, llaves, fotos, info })[tab]();
+}
+
+/** Álbum del torneo: fotos y videos subidos desde el panel y de los partidos. */
+function fotos() {
+  const panel = $("#panel-torneo");
+  panel.innerHTML = `<p class="texto-suave" style="margin-top:0">Tocá una foto para verla grande, descargarla o compartirla. <a href="galeria.html?album=${encodeURIComponent(ctx.torneo.slug)}">Ver en la galería →</a></p>${htmlMiniaturas(ctx.fotos)}`;
+  panel.onclick = (e) => {
+    const b = e.target.closest(".galeria-grid [data-i]");
+    if (b) abrirGaleria(ctx.fotos, Number(b.dataset.i));
+  };
 }
 
 function selectorCategoria(onCambio, conTodas = false) {
@@ -136,6 +158,16 @@ function info() {
   </div>`;
 }
 
+
+function htmlCrucesPosibles(torneo, zonas, partidos, nombreDe) {
+  const { cruces, ronda, siguiente } = S.crucesPosibles(torneo, zonas, partidos);
+  if (!cruces.length) return "";
+  const lado = (x) => (x ? `<span class="cruce__lado"><b>${escapar(x.etiqueta)}</b>${x.pareja ? `<small>${escapar(nombreDe(x.pareja))}</small>` : ""}</span>` : `<span class="cruce__lado cruce__lado--libre">Pasa directo${siguiente ? " a " + escapar(siguiente.toLowerCase()) : ""}</span>`);
+  return `<section class="tarjeta cruces-posibles"><h3>Posibles cruces de ${escapar(ronda.toLowerCase())}</h3>
+    <p class="texto-suave" style="margin:0 0 10px;font-size:.85rem">Así se arma la llave según cómo terminen las zonas. Los nombres aparecen cuando cada zona se completa.</p>
+    <div class="cruces">${cruces.map((c) => `<div class="cruce">${lado(c.a)}<span class="cruce__vs">vs</span>${lado(c.b)}</div>`).join("")}</div></section>`;
+}
+
 /* ---------------- Inscripción por pasos ---------------- */
 async function inscribirse() {
   const t = ctx.torneo;
@@ -163,13 +195,17 @@ async function inscribirse() {
         .join("")}</div>`;
     } else if (paso === 2 || paso === 3) {
       const k = paso === 2 ? 1 : 2;
+      const [nom, ...ape] = String(datos["jugador" + k] || "").split(" ");
       cuerpo = `<h3>Jugador ${k}</h3>
-        <div class="campo"><label>Nombre y apellido</label><input name="jugador" required value="${escapar(datos["jugador" + k])}"></div>
+        <div class="fila-2">
+          <div class="campo"><label>Nombre</label><input name="nombre" required autocomplete="${k === 1 ? "given-name" : "off"}" autocapitalize="words" value="${escapar(nom || "")}"></div>
+          <div class="campo"><label>Apellido</label><input name="apellido" required autocomplete="${k === 1 ? "family-name" : "off"}" autocapitalize="words" value="${escapar(ape.join(" "))}"></div>
+        </div>
         <div class="campo"><label>Celular (WhatsApp)${k === 2 ? " — opcional" : ""}</label><input name="celular" type="tel" ${k === 1 ? "required" : ""} placeholder="3455454907" value="${escapar(datos["celular" + k])}"></div>`;
     } else {
       cuerpo = `<h3>¿Cuándo pueden jugar?</h3>
         <div class="campo"><label>Disponibilidad / restricciones horarias</label><textarea name="disp" rows="3" placeholder="Ej. viernes después de las 20, sábado todo el día">${escapar(datos.disponibilidad)}</textarea></div>
-        <div class="aviso">Categoría <strong>${escapar(datos.categoria)}</strong> · ${escapar(datos.jugador1)} / ${escapar(datos.jugador2)}${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja (se abona al club)` : ""}</div>`;
+        <div class="aviso">Revisá que esté todo bien: <strong>${escapar(datos.jugador1)}</strong> y <strong>${escapar(datos.jugador2)}</strong> en categoría <strong>${escapar(datos.categoria)}</strong>${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja (se abona al club)` : ""}</div>`;
     }
     panel.innerHTML = `<form class="tarjeta form" id="f-insc">${barra}${cuerpo}
       <div class="acciones-fila" style="justify-content:space-between">
@@ -185,7 +221,9 @@ async function inscribirse() {
         const k = paso === 2 ? 1 : 2;
         const cel = f.celular.value.trim();
         if (cel && !normalizarCelular(cel)) return toast("Revisá el celular (ej. 3455454907).", "error");
-        datos["jugador" + k] = f.jugador.value.trim();
+        const n = S.nombrePropio(f.nombre.value), a = S.nombrePropio(f.apellido.value);
+        if (!n || !a) return toast("Completá nombre y apellido.", "error");
+        datos["jugador" + k] = S.nombrePropio(`${n} ${a}`);
         datos["celular" + k] = cel;
         paso++;
         return pintarPaso();
@@ -198,7 +236,7 @@ async function inscribirse() {
           disponibilidad: datos.disponibilidad, perfilId: perfil?.id,
         });
         await recargar();
-        panel.innerHTML = `<div class="tarjeta centrado"><div style="font-size:3rem">🎉</div><h2>¡Inscripción enviada!</h2>
+        panel.innerHTML = `<div class="tarjeta centrado">${HTML_EXITO}<h2>¡Inscripción enviada!</h2>
           <p class="texto-suave">Tu inscripción quedó <strong>pendiente</strong>. El club la confirma cuando se abone y ahí aparece como confirmada en la lista.</p>
           <button class="btn btn--primario" id="ver-insc">Ver inscriptos</button></div>`;
         $("#ver-insc").onclick = () => { location.hash = "inscriptos"; pintar(); };
@@ -216,7 +254,7 @@ function inscriptos() {
     const lim = ctx.torneo.limite_parejas;
     const conf = lista.filter((i) => i.pago_confirmado).length;
     panel.innerHTML = selectorCategoria() + `<p class="texto-suave" style="margin-top:0">${lista.length}${lim ? ` de ${lim}` : ""} parejas · ${conf} confirmadas</p>${lim ? `<div class="cupo" style="margin:-6px 0 12px"><span style="width:${Math.min(100, (lista.length / lim) * 100)}%"></span></div>` : ""}` + (lista.length
-      ? `<div class="lista">${lista.map((i, n) => `<div class="item"><div class="item__principal"><span class="item__titulo">${n + 1}. ${escapar(S.nombrePareja(i))}</span></div>${i.pago_confirmado ? `<span class="estado estado--ok">Confirmada</span>` : `<span class="estado estado--pendiente">Pendiente de confirmación</span>`}</div>`).join("")}</div>`
+      ? `<div class="lista">${lista.map((i, n) => `<div class="item"><div class="item__principal"><span class="item__titulo">${n + 1}. ${escapar(i.jugador1)} <span class="texto-suave">y</span> ${escapar(i.jugador2)}</span><span class="item__sub">Categoría ${escapar(i.categoria)}</span></div>${i.pago_confirmado ? `<span class="estado estado--ok">Confirmada</span>` : `<span class="estado estado--pendiente">Pendiente de confirmación</span>`}</div>`).join("")}</div>`
       : `<div class="tarjeta vacio">Todavía no hay parejas en ${escapar(ctx.categoria)}.</div>`);
     enlazarCategoria(repintar);
   };
@@ -318,7 +356,7 @@ function zonas() {
         </table></div>
         <div class="lista" style="margin-top:10px">${partidos.map(linea).join("")}</div>
       </section>`;
-    }).join("") : `<div class="tarjeta vacio">Las zonas de ${escapar(ctx.categoria)} todavía no están armadas.</div>`)
+    }).join("") + htmlCrucesPosibles(t, zs, ctx.partidos, nombre) : `<div class="tarjeta vacio">Las zonas de ${escapar(ctx.categoria)} todavía no están armadas.</div>`)
       + `<p class="texto-suave" style="font-size:.8rem">PG: ganados · DS: diferencia de sets · DG: diferencia de games · Pts: 2 por ganado, 1 por jugado.</p>`;
     enlazarCategoria(repintar);
   };

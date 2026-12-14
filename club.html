@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>El club · Rincón Pádel en Villaguay</title>
+  <meta name="description" content="Conocé Rincón Pádel en Villaguay: cancha panorámica, cantina, cocina, parrilla, duchas y baños privados. Cómo llegar, reglas del club, preguntas frecuentes y eventos.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:title" content="El club · Rincón Pádel en Villaguay">
+  <meta property="og:description" content="Conocé Rincón Pádel en Villaguay: cancha panorámica, cantina, cocina, parrilla, duchas y baños privados. Cómo llegar, reglas del club, preguntas frecuentes y eventos.">
+  <meta property="og:image" content="https://rinconpadel.com.ar/assets/og-rinconpadel.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Rincón Pádel">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="canonical" href="https://rinconpadel.com.ar/club.html">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/marca.css">
+</head>
+<body>
+  <div id="header"></div>
+  <main class="contenedor" id="contenido">
+
+    <section class="club-hero">
+      <img src="assets/fotos/cancha-2.webp" srcset="assets/fotos/cancha-2-chica.webp 800w, assets/fotos/cancha-2.webp 1600w" sizes="(max-width: 900px) 100vw, 1100px" alt="Cancha de vidrio de Rincón Pádel con las mesas al aire libre" fetchpriority="high">
+      <div class="club-hero__texto">
+        <span class="sobretitulo">El club</span>
+        <h1>Mucho más que <span class="texto-neon">una cancha</span></h1>
+        <p>Jugá, quedate al tercer tiempo y festejá con amigos en Rincón Pádel, Villaguay.</p>
+        <nav class="club-atajos" aria-label="En esta página">
+          <a href="#servicios">Servicios</a><a href="#llegar">Cómo llegar</a><a href="#resenas">Reseñas</a><a href="#eventos">Eventos</a><a href="#reglas">Reglas</a><a href="#preguntas">Preguntas</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="seccion" id="servicios">
+      <div class="seccion__titulo"><h2>Servicios</h2></div>
+      <div class="servicios" id="lista-servicios"></div>
+    </section>
+
+    <section class="seccion" id="llegar">
+      <div class="seccion__titulo"><h2>Cómo llegar</h2></div>
+      <div class="ubicacion">
+        <div class="ubicacion__mapa" id="mapa"></div>
+        <div class="ubicacion__datos tarjeta">
+          <span class="sobretitulo">Dónde estamos</span>
+          <h3 id="ubi-direccion"></h3>
+          <p class="texto-suave" id="ubi-ciudad"></p>
+          <p class="texto-suave" style="font-size:.9rem">Abierto todos los días. Turnos de 08:00 a 00:30.</p>
+          <div class="ubicacion__acciones">
+            <a class="btn btn--primario" id="ubi-como-llegar" href="#" target="_blank" rel="noopener">Cómo llegar</a>
+            <a class="btn btn--secundario" id="ubi-abrir" href="#" target="_blank" rel="noopener">Abrir en Google Maps</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="seccion" id="resenas">
+      <div class="tarjeta resenas">
+        <div class="resenas__estrellas" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+        <div>
+          <h2>¿Jugaste en Rincón Pádel?</h2>
+          <p class="texto-suave">Contanos qué te pareció. Tu reseña en Google ayuda a que más gente de Villaguay conozca el club.</p>
+        </div>
+        <div class="resenas__acciones">
+          <a class="btn btn--primario" id="btn-resena" href="#" target="_blank" rel="noopener">Dejar mi reseña en Google</a>
+          <a class="btn btn--fantasma" id="btn-ver-resenas" href="#" target="_blank" rel="noopener">Ver reseñas</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="seccion" id="eventos">
+      <div class="eventos">
+        <div class="eventos__texto">
+          <span class="sobretitulo">Eventos</span>
+          <h2>Alquilá el club para tu evento</h2>
+          <p class="texto-suave">Cumpleaños, empresas, despedidas o torneos privados. Cancha, cantina, cocina y parrilla para tu grupo.</p>
+          <ul class="eventos__lista">
+            <li>Te armamos el fixture si querés hacer un torneo entre amigos.</li>
+            <li>Parrilla y cocina para el tercer tiempo.</li>
+            <li>Te respondemos por WhatsApp con disponibilidad y precio.</li>
+          </ul>
+        </div>
+        <form class="tarjeta form" id="form-evento" novalidate>
+          <div class="campo"><label for="ev-nombre">Nombre y apellido</label><input id="ev-nombre" name="nombre" required autocomplete="name" maxlength="80"></div>
+          <div class="campo"><label for="ev-cel">Celular (WhatsApp)</label><input id="ev-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel" placeholder="Ej. 3455454907"></div>
+          <div class="fila-2">
+            <div class="campo"><label for="ev-fecha">Fecha</label><input id="ev-fecha" name="fecha" type="date" required></div>
+            <div class="campo"><label for="ev-personas">Personas</label><input id="ev-personas" name="personas" type="number" min="1" max="500" inputmode="numeric" placeholder="Ej. 20"></div>
+          </div>
+          <div class="campo"><label for="ev-tipo">Tipo de evento</label>
+            <select id="ev-tipo" name="tipo_evento"><option>Cumpleaños</option><option>Empresa</option><option>Torneo privado</option><option>Despedida</option><option>Otro</option></select></div>
+          <div class="campo"><label for="ev-msg">Contanos más <span class="texto-suave">(opcional)</span></label><textarea id="ev-msg" name="mensaje" rows="3" maxlength="800" placeholder="Horario, si querés parrilla, cantidad de partidos…"></textarea></div>
+          <button class="btn btn--primario btn--bloque" type="submit">Enviar consulta</button>
+          <p class="texto-suave" style="font-size:.78rem;margin:0;text-align:center">Tu consulta le llega al club y te responden por WhatsApp.</p>
+        </form>
+      </div>
+    </section>
+
+    <section class="seccion" id="reglas">
+      <div class="seccion__titulo"><h2>Reglas de convivencia</h2></div>
+      <ol class="reglas" id="lista-reglas"></ol>
+      <p class="texto-suave" style="font-size:.85rem">Más detalles en los <a href="terminos.html">Términos y condiciones</a>.</p>
+    </section>
+
+    <section class="seccion" id="preguntas">
+      <div class="seccion__titulo"><h2>Preguntas frecuentes</h2></div>
+      <div class="campo" style="margin-bottom:12px"><input id="faq-buscar" type="search" placeholder="Buscar una pregunta… (ej. lluvia, precio, clases)" aria-label="Buscar en preguntas frecuentes"></div>
+      <div class="faq" id="lista-faq"></div>
+      <div class="tarjeta faq__mas">
+        <p><strong>¿No encontrás tu respuesta?</strong> Preguntale al asistente o escribile directo a los encargados.</p>
+        <div class="acciones-fila" id="faq-contactos"></div>
+      </div>
+    </section>
+
+  </main>
+  <div id="footer"></div>
+  <script type="application/ld+json" id="ld-faq"></script>
+  <script defer src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/paginas/club.js"></script>
+</body>
+</html>

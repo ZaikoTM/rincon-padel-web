@@ -30,22 +30,50 @@
   <div id="header"></div>
   <main class="contenedor" id="contenido">
 
-    <h1>Mi cuenta</h1>
+    <h1 class="sr-only">Mi cuenta</h1>
     <div id="cambiar-clave"></div>
+    <div id="falta-celular"></div>
+    <section class="perfil-jugador tarjeta" id="perfil-cabecera" aria-label="Tu perfil"></section>
+
     <section class="seccion">
       <div class="seccion__titulo"><h2>Mis reservas</h2><a class="btn btn--primario btn--chico" href="turnos.html">Nueva reserva</a></div>
       <div id="mis-reservas" class="lista"></div>
-      <p class="texto-suave" style="font-size:.85rem; margin-top:10px">Podés cancelar hasta 24 h antes. Si no te presentás, la seña no se devuelve.</p>
+      <p class="texto-suave" style="font-size:.85rem; margin-top:10px">Los turnos fijos se cancelan con 24 h de anticipación. La seña solo se devuelve si no se puede jugar por lluvia o mal clima.</p>
     </section>
+
+    <section class="seccion">
+      <div class="seccion__titulo"><h2>Mi historial</h2><a class="btn btn--fantasma btn--chico" href="ranking.html">Ver ranking</a></div>
+      <div id="mi-historial"></div>
+      <div id="mi-categoria"></div>
+    </section>
+
     <section class="seccion">
       <h2>Mis datos</h2>
-      <form class="tarjeta form" id="form-perfil">
+      <form class="tarjeta form" id="form-perfil" novalidate>
         <div class="fila-2">
-          <div class="campo"><label for="pf-nombre">Nombre</label><input id="pf-nombre" name="nombre" required></div>
-          <div class="campo"><label for="pf-apellido">Apellido</label><input id="pf-apellido" name="apellido" required></div>
+          <div class="campo"><label for="pf-nombre">Nombre</label><input id="pf-nombre" name="nombre" required autocomplete="given-name"></div>
+          <div class="campo"><label for="pf-apellido">Apellido</label><input id="pf-apellido" name="apellido" required autocomplete="family-name"></div>
         </div>
-        <div class="campo"><label for="pf-cel">Celular (WhatsApp)</label><input id="pf-cel" name="celular" type="tel" required></div>
-        <div class="campo"><label>Email</label><input id="pf-email" disabled></div>
+        <div class="campo"><label for="pf-apodo">Apodo o usuario <span class="texto-suave">(opcional, es el nombre que se ve arriba)</span></label><input id="pf-apodo" name="apodo" maxlength="30" autocomplete="nickname" placeholder="Ej.: Aguswei7"></div>
+        <div class="campo"><label for="pf-cel">Celular (WhatsApp)</label><input id="pf-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel-national" placeholder="3455 123456"></div>
+        <div class="fila-2">
+          <div class="campo"><label for="pf-cat">Categoría de juego</label><select id="pf-cat" name="categoria"><option value="">Todavía no sé</option></select></div>
+          <div class="campo"><label for="pf-pos">Posición</label>
+            <select id="pf-pos" name="posicion">
+              <option value="">Sin elegir</option>
+              <option value="drive">Drive</option>
+              <option value="reves">Revés</option>
+              <option value="ambos">Las dos</option>
+            </select>
+          </div>
+        </div>
+        <div class="fila-2">
+          <div class="campo"><label for="pf-ig">Instagram</label><input id="pf-ig" name="instagram" placeholder="@tuusuario" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+          <div class="campo"><label for="pf-fb">Facebook</label><input id="pf-fb" name="facebook" placeholder="Usuario o link" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        </div>
+        <div class="campo"><label for="pf-sobre">Sobre vos <span class="texto-suave">(opcional)</span></label><textarea id="pf-sobre" name="sobre_mi" rows="2" maxlength="300" placeholder="Ej.: Juego desde 2019, busco pareja para torneos de 7ma."></textarea></div>
+        <div class="campo"><label for="pf-email">Email</label><input id="pf-email" disabled></div>
+        <p class="texto-suave" style="font-size:.82rem; margin:0">Tu historial de torneos se arma con tu nombre y apellido: usá los mismos con los que te anotás.</p>
         <div class="acciones-fila" style="justify-content:space-between">
           <button class="btn btn--fantasma" type="button" id="btn-salir">Cerrar sesión</button>
           <button class="btn btn--primario" type="submit">Guardar</button>
@@ -55,7 +83,7 @@
 
   </main>
   <div id="footer"></div>
-  <script src="js/vendor/supabase.js"></script>
+  <script defer src="js/vendor/supabase.js"></script>
   <script type="module" src="js/paginas/mi-cuenta.js"></script>
 </body>
 </html>

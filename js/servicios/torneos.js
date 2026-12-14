@@ -9,6 +9,14 @@ import { parsearResultado, ganador } from "../padel/resultados.js";
 import { programarPartidos } from "../padel/fixture.js";
 import { aISO, horaAMinutos, minutosDesde, sumarDias } from "../padel/tiempo.js";
 import { ocupadosDelDia } from "../padel/disponibilidad.js";
+import { claveJugador } from "../padel/ranking.js";
+
+/** "  juan  PÉREZ " → "Juan Pérez" (respeta "de", "del", "la" en minúscula). */
+export function nombrePropio(texto) {
+  const chicas = new Set(["de", "del", "la", "las", "los", "y", "da", "di"]);
+  return String(texto || "").trim().replace(/\s+/g, " ").toLowerCase()
+    .split(" ").map((w, i) => (i > 0 && chicas.has(w) ? w : w.replace(/(^|[-'])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()))).join(" ");
+}
 
 /* ---------------- Torneos ---------------- */
 export async function listarTorneos({ incluirBorradores = false } = {}) {
@@ -49,6 +57,11 @@ export async function guardarTorneo(t) {
 }
 
 export const borrarTorneo = (id) => repo.borrar("torneos", id);
+/** Elimina el torneo con todo lo suyo: partidos, zonas, inscripciones y bloqueos de cancha. */
+export async function eliminarTorneoCompleto(torneo) {
+  for (const tabla of ["partidos", "zonas", "inscripciones", "bloqueos"]) await repo.borrarDonde(tabla, { torneo_id: torneo.id });
+  return repo.borrar("torneos", torneo.id);
+}
 
 export const listarCategorias = () => repo.listar("categorias", { orden: "orden" });
 
@@ -79,9 +92,19 @@ export async function inscribir({ torneo, categoria, jugador1, celular1, jugador
     if (!e.abierta) throw new Error(e.motivo);
   }
   if (!torneo.categorias.includes(categoria)) throw new Error("Elegí una categoría del torneo.");
-  if (!jugador1?.trim() || !jugador2?.trim()) throw new Error("Completá los dos jugadores.");
+  jugador1 = nombrePropio(jugador1);
+  jugador2 = nombrePropio(jugador2);
+  if (!jugador1 || !jugador2) throw new Error("Completá nombre y apellido de los dos jugadores.");
+  if (jugador1.split(" ").length < 2 || jugador2.split(" ").length < 2) throw new Error("Poné nombre y apellido de cada jugador.");
+  if (claveJugador(jugador1) === claveJugador(jugador2)) throw new Error("Los dos jugadores tienen el mismo nombre. Revisalo.");
+  // Un jugador no puede estar dos veces en la misma categoría del torneo.
+  const yaInscriptos = await listarInscriptos(torneo.id);
+  for (const nom of [jugador1, jugador2]) {
+    const repetido = yaInscriptos.find((i) => i.categoria === categoria && [i.jugador1, i.jugador2].some((x) => claveJugador(x) === claveJugador(nom)));
+    if (repetido) throw new Error(`${nom} ya está inscripto en ${categoria} (pareja ${nombrePareja(repetido)}). Si es un error, avisale al club.`);
+  }
   return servidor.inscribir({
-    torneo_id: torneo.id, categoria, jugador1: jugador1.trim(), celular1: celular1 || null, jugador2: jugador2.trim(), celular2: celular2 || null,
+    torneo_id: torneo.id, categoria, jugador1, celular1: celular1 || null, jugador2, celular2: celular2 || null,
     disponibilidad: disponibilidad || "", perfil_id: perfilId || null,
   });
 }
@@ -110,12 +133,17 @@ export function etapaPartido(p, zonas) {
 export const listarZonas = (torneoId) => repo.listar("zonas", { eq: { torneo_id: torneoId }, orden: "nombre" });
 export const listarPartidos = (torneoId) => repo.listar("partidos", { eq: { torneo_id: torneoId } });
 
-/** Arma zonas para una categoría con las parejas con pago confirmado. Borra zonas/partidos previos de esa categoría. */
-export async function generarZonas(torneo, categoria, { soloConfirmadas = true, cabezas = 0 } = {}) {
+/** Sorteo de zonas SIN guardar (para mostrar la vista previa y que el admin confirme). */
+export async function sortearZonas(torneo, categoria, { soloConfirmadas = true, cabezas = 0 } = {}) {
   const inscripciones = (await listarInscripcionesAdmin(torneo.id)).filter(
     (i) => i.categoria === categoria && (!soloConfirmadas || i.pago_confirmado)
   );
-  const zonas = armarZonas(inscripciones.map((i) => i.id), { cabezas });
+  if (inscripciones.length < 3) throw new Error("Hacen falta al menos 3 parejas confirmadas para armar zonas.");
+  return armarZonas(inscripciones.map((i) => i.id), { cabezas }).map((z) => ({ nombre: z.nombre, parejas: z.parejas }));
+}
+
+/** Guarda las zonas confirmadas. Borra zonas/partidos previos de esa categoría. */
+export async function guardarZonas(torneo, categoria, zonas) {
   await repo.borrarDonde("partidos", { torneo_id: torneo.id, categoria });
   await repo.borrarDonde("zonas", { torneo_id: torneo.id, categoria });
   const zonasGuardadas = await repo.insertarVarios(
@@ -125,6 +153,17 @@ export async function generarZonas(torneo, categoria, { soloConfirmadas = true, 
   const partidos = zonasGuardadas.flatMap((z) => partidosIniciales(torneo, z));
   if (partidos.length) await repo.insertarVarios("partidos", partidos);
   return { zonas: zonasGuardadas.length, partidos: partidos.length };
+}
+
+/** Arma y guarda zonas en un paso. */
+export async function generarZonas(torneo, categoria, opciones = {}) {
+  return guardarZonas(torneo, categoria, await sortearZonas(torneo, categoria, opciones));
+}
+
+/** Borra las zonas (y sus partidos) de una categoría. */
+export async function borrarZonas(torneo, categoria) {
+  await repo.borrarDonde("partidos", { torneo_id: torneo.id, categoria });
+  await repo.borrarDonde("zonas", { torneo_id: torneo.id, categoria });
 }
 
 const formatoZona = (torneo, parejas) => ((torneo.formato_zonas || "gp") === "gp" && parejas.length === 4 ? "gp" : "todos");
@@ -304,16 +343,50 @@ export async function editarParejasPartido(partido, pareja1, pareja2) {
   return repo.actualizar("partidos", partido.id, { pareja1: pareja1 || null, pareja2: pareja2 || null });
 }
 
-export async function borrarResultado(partido) {
-  return repo.actualizar("partidos", partido.id, { sets: null, ganador: null, estado: "programado", en_vivo: false, marcador_vivo: null });
+export async function borrarResultado(partido, todosLosPartidos = []) {
+  await repo.actualizar("partidos", partido.id, { sets: null, ganador: null, estado: "programado", en_vivo: false, marcador_vivo: null });
+  // En la llave, saca al ganador del partido siguiente si ese todavía no se jugó.
+  if (partido.fase === "llave" && partido.siguiente) {
+    const sig = todosLosPartidos.find((p) => p.torneo_id === partido.torneo_id && p.categoria === partido.categoria && p.fase === "llave" && p.llave_id === partido.siguiente);
+    const campo = partido.slot === 1 ? "pareja1" : "pareja2";
+    if (sig && !(sig.sets && sig.sets.length) && sig[campo] === partido.ganador) await repo.actualizar("partidos", sig.id, { [campo]: null });
+  }
 }
+
+/** Vista previa de un resultado antes de confirmarlo: valida el texto y dice quién gana. */
+export function previaResultado(partido, texto, torneo = null) {
+  const sets = parsearResultado(texto, torneo?.formato_partido || "tradicional");
+  return { sets, ganador: ganador(sets) === 1 ? partido.pareja1 : partido.pareja2 };
+}
+
+/** Borra un partido de zona (ej. una pareja que se bajó). Los de llave no se borran: se cambian las parejas. */
+export async function eliminarPartido(partido) {
+  if (partido.fase === "llave") throw new Error("Los partidos de la llave no se eliminan: cambiá las parejas o regenerá la llave.");
+  return repo.borrar("partidos", partido.id);
+}
+
+/** Cambia el horario de un partido (o lo deja sin horario con fecha = null). */
+export async function cambiarHorarioPartido(partido, fecha, hora, duracion) {
+  if (!fecha) return repo.actualizar("partidos", partido.id, { inicio: null, fin: null });
+  let ini = horaAMinutos(hora);
+  if (ini < 360) ini += 1440; // después de medianoche cuenta como el mismo día de torneo
+  const fin = ini + Number(duracion || 75);
+  const otros = (await listarPartidos(partido.torneo_id)).filter((p) => p.id !== partido.id && p.inicio);
+  const choca = otros.find((p) => { const a = minutosDesde(fecha, p.inicio), b = minutosDesde(fecha, p.fin); return ini < b && a < fin; });
+  if (choca) throw new Error("A esa hora ya hay otro partido del torneo en la cancha.");
+  return repo.actualizar("partidos", partido.id, { inicio: aISO(fecha, ini), fin: aISO(fecha, fin) });
+}
+
+/** Borra la llave de una categoría. */
+export const borrarLlave = (torneo, categoria) => repo.borrarDonde("partidos", { torneo_id: torneo.id, categoria, fase: "llave" });
 
 /**
  * Genera la llave de una categoría a partir de las zonas.
  * Zona de 4 (ganadores/perdedores): pasan 3 y el 1º arranca una ronda más adelante (bye) si el cuadro lo permite.
  * Zona de 3 (todos contra todos): pasan 1º y 2º. El admin puede cambiar posiciones y cantidad de clasificados por zona.
  */
-export async function generarLlaveDesdeZonas(torneo, categoria) {
+/** Arma la llave SIN guardar (vista previa para confirmar). */
+export async function planLlave(torneo, categoria) {
   const zonas = (await listarZonas(torneo.id)).filter((z) => z.categoria === categoria);
   const partidos = await listarPartidos(torneo.id);
   if (!zonas.length) throw new Error("Primero hay que armar las zonas.");
@@ -330,7 +403,6 @@ export async function generarLlaveDesdeZonas(torneo, categoria) {
   const sembrados = sembrarDesdeZonas(clasificados).map((c) => c.pareja);
   const { rondas } = armarLlave(sembrados);
 
-  await repo.borrarDonde("partidos", { torneo_id: torneo.id, categoria, fase: "llave" });
   const filas = rondas.flatMap((r) =>
     r.partidos.map((p) => ({
       torneo_id: torneo.id, categoria, fase: "llave", llave_id: p.id, ronda: p.ronda, ronda_nombre: r.nombre, pos: p.pos,
@@ -338,8 +410,19 @@ export async function generarLlaveDesdeZonas(torneo, categoria) {
       estado: p.bye ? "finalizado" : "programado", sets: null, ganador: p.bye ? p.pareja1 ?? p.pareja2 : null,
     }))
   );
+  return { filas, rondasDetalle: rondas, rondas: rondas.length, partidos: filas.filter((f) => !f.bye).length, clasificados: clasificados.length, ventajas, sinBye: Math.max(0, ventajas - byes) };
+}
+
+/** Guarda una llave ya revisada (reemplaza la anterior de la categoría). */
+export async function guardarLlave(torneo, categoria, filas) {
+  await repo.borrarDonde("partidos", { torneo_id: torneo.id, categoria, fase: "llave" });
   await repo.insertarVarios("partidos", filas);
-  return { rondas: rondas.length, partidos: filas.filter((f) => !f.bye).length, clasificados: clasificados.length, ventajas, sinBye: Math.max(0, ventajas - byes) };
+}
+
+export async function generarLlaveDesdeZonas(torneo, categoria) {
+  const plan = await planLlave(torneo, categoria);
+  await guardarLlave(torneo, categoria, plan.filas);
+  return plan;
 }
 
 /** Agrupa partidos de llave por ronda para dibujar el cuadro. */
@@ -354,3 +437,60 @@ export function rondasDeLlave(partidos, categoria) {
 }
 
 export { sumarDias };
+
+/* ---------------- Posibles cruces ---------------- */
+/**
+ * Cómo quedaría la primera ronda de la llave según la tabla actual de cada zona.
+ * Devuelve [{ a: {etiqueta, pareja}, b: {etiqueta, pareja} | null (pasa directo), ronda }].
+ * "pareja" viene solo si la zona ya terminó (si no, se muestra la posición: "1º Zona A").
+ */
+export function crucesPosibles(torneo, zonas, partidos) {
+  if (!zonas.length) return { cruces: [], ronda: "" };
+  const tablas = tablasDeZonas(zonas, partidos);
+  const conVentaja = torneo.ventaja_primero !== false;
+  const clasificados = tablas.flatMap((t) =>
+    Array.from({ length: Math.min(t.clasifican, t.tabla.length) }, (_, i) => ({
+      zona: t.zona.nombre, posicion: i + 1, ventaja: conVentaja && esZonaGP(t.zona) && i === 0,
+      pareja: `${i + 1}º ${t.zona.nombre}`,
+      real: t.terminada ? t.tabla[i]?.pareja : null,
+    }))
+  );
+  if (clasificados.length < 2) return { cruces: [], ronda: "" };
+  const sembrados = sembrarDesdeZonas(clasificados);
+  const { rondas } = armarLlave(sembrados.map((c) => c.pareja));
+  const info = new Map(clasificados.map((c) => [c.pareja, c]));
+  const lado = (id) => (id ? { etiqueta: id, pareja: info.get(id)?.real || null } : null);
+  return {
+    ronda: rondas[0].nombre,
+    siguiente: rondas[1]?.nombre || "",
+    cruces: rondas[0].partidos.map((p) => {
+      const a = lado(p.pareja1), b = lado(p.pareja2);
+      return a ? { a, b } : { a: b, b: null };
+    }),
+  };
+}
+
+/* ---------------- Ranking ---------------- */
+/** Ranking por categoría calculado con todos los torneos publicados (ver padel/ranking.js). */
+export async function obtenerRanking() {
+  const { calcularRanking } = await import("../padel/ranking.js");
+  const torneos = (await listarTorneos()).filter((t) => t.estado !== "borrador");
+  const [inscripciones, partidos] = await Promise.all([
+    repo.listar(esDemo ? "inscripciones" : "inscripciones_publicas"),
+    repo.listar("partidos"),
+  ]);
+  const ids = new Set(torneos.map((t) => t.id));
+  return calcularRanking({ torneos, inscripciones: inscripciones.filter((i) => ids.has(i.torneo_id)), partidos: partidos.filter((p) => ids.has(p.torneo_id)) });
+}
+
+/** Historial de torneos y partidos de un jugador (se reconoce por nombre y apellido). */
+export async function historialDe(nombreCompleto) {
+  const { historialJugador } = await import("../padel/ranking.js");
+  const torneos = (await listarTorneos()).filter((t) => t.estado !== "borrador");
+  const [inscripciones, partidos] = await Promise.all([
+    repo.listar(esDemo ? "inscripciones" : "inscripciones_publicas"),
+    repo.listar("partidos"),
+  ]);
+  const ids = new Set(torneos.map((t) => t.id));
+  return historialJugador({ nombre: nombreCompleto, torneos, inscripciones: inscripciones.filter((i) => ids.has(i.torneo_id)), partidos: partidos.filter((p) => ids.has(p.torneo_id)) });
+}

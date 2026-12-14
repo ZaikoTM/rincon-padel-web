@@ -1,6 +1,7 @@
 /**
  * Panel del club: agenda del día, turnos fijos, bloqueos, caja y configuración.
  */
+import { animarContadores } from "../animaciones.js";
 import { montarLayout } from "../nav.js";
 import { requerirSesion, normalizarCelular, celularLegible, esDemo } from "../auth.js";
 import * as T from "../servicios/turnos.js";
@@ -8,12 +9,14 @@ import { calcularHorarios } from "../padel/disponibilidad.js";
 import { hoyAR, sumarDias, etiquetaDia, partesDia, minutosAHora, minutosDesde, formatoPesos, duracionTexto, horaAMinutos } from "../padel/tiempo.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
+import { cartelError } from "../errores.js";
 import { servidor } from "../datos/index.js";
 import * as C from "../servicios/clases.js";
-import { subirImagen } from "../servicios/archivos.js";
+import { subirImagen, subirMedio, esVideo } from "../servicios/archivos.js";
 import * as Club from "../servicios/club.js";
 import { listarTorneos } from "../servicios/torneos.js";
 import { ICONOS } from "../componentes/iconos.js";
+import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
 
 montarLayout();
 
@@ -30,12 +33,23 @@ let fechaAgenda = hoyAR();
       abrir(b.dataset.tab);
     })
   );
-  abrir("agenda");
+  const inicial = location.hash.slice(1);
+  const tabInicial = $(`#tabs-admin [data-tab="${CSS.escape(inicial)}"]`) ? inicial : "agenda";
+  $$("#tabs-admin [data-tab]").forEach((x) => x.setAttribute("aria-selected", x.dataset.tab === tabInicial));
+  abrir(tabInicial);
+  addEventListener("hashchange", () => {
+    const t = location.hash.slice(1);
+    const b = $(`#tabs-admin [data-tab="${CSS.escape(t)}"]`);
+    if (b) b.click();
+  });
 })();
 
 function abrir(tab) {
   panel.onclick = null;
-  ({ agenda, fijos, bloqueos, clases, club, caja, config })[tab]();
+  if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+  const consultas = () => import("./admin-consultas.js").then((m) => m.pestañaConsultas(panel));
+  const registro = () => import("./admin-consultas.js").then((m) => m.pestañaRegistro(panel));
+  ({ agenda, consultas, fijos, bloqueos, clases, club, caja, estadisticas, config, registro })[tab]();
 }
 
 /* =================== AGENDA =================== */
@@ -77,7 +91,8 @@ async function pintarAgenda() {
       if (o.tipo === "reserva") continue;
       items.push({ desde: o.desde, hasta: o.hasta, tipo: o.tipo, ref: o.ref });
     }
-    for (const r of reservas) items.push({ desde: minutosDesde(fechaAgenda, r.inicio), hasta: minutosDesde(fechaAgenda, r.fin), tipo: "reserva", ref: r });
+    // Las eliminadas (canceladas) y vencidas no se muestran: quedan guardadas en la base como historial.
+    for (const r of reservas.filter((x) => !["cancelada", "expirada"].includes(x.estado))) items.push({ desde: minutosDesde(fechaAgenda, r.inicio), hasta: minutosDesde(fechaAgenda, r.fin), tipo: "reserva", ref: r });
     items.sort((a, b) => a.desde - b.desde);
 
     const activas = reservas.filter((r) => ["confirmada", "jugada"].includes(r.estado));
@@ -94,7 +109,7 @@ async function pintarAgenda() {
     cont.innerHTML = resumen + items.map(itemAgenda).join("");
     cont.onclick = (e) => accionAgenda(e, reservas);
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 }
 
@@ -104,7 +119,7 @@ function itemAgenda(i) {
     const f = i.ref;
     return `<div class="item"><div class="item__principal"><span class="item__titulo">${hora} · ${escapar(f.nombre)}</span>
       <span class="item__sub">${f.tipo === "clase" ? "Clase fija" : "Turno fijo"} de los ${DIAS_SEMANA[f.dia_semana].toLowerCase()} · ${duracionTexto(f.duracion_min)}${f.celular ? " · " + celularLegible(f.celular) : ""}</span></div>
-      <div class="item__acciones"><span class="estado estado--fijo">Fijo</span><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">No viene esta semana</button></div></div>`;
+      <div class="item__acciones"><span class="estado estado--fijo">Fijo</span><button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">No viene esta semana</button></div></div>`;
   }
   if (i.tipo === "bloqueo") {
     return `<div class="item"><div class="item__principal"><span class="item__titulo">${hora} · ${escapar(i.ref.motivo || "Bloqueado")}</span></div>
@@ -122,7 +137,7 @@ function itemAgenda(i) {
     <div class="item__acciones">
       ${r.tipo === "clase" ? `<span class="estado estado--clase">Clase</span>` : ""}<span class="estado estado--${r.estado}">${ETQ[r.estado] || r.estado}</span>
       ${r.estado === "confirmada" && !r.saldo_cobrado ? `<button class="btn btn--primario btn--chico" data-saldo="${r.id}">Cobré el saldo</button>` : ""}
-      ${r.estado === "confirmada" ? `<button class="btn btn--fantasma btn--chico" data-ausente="${r.id}">No vino</button><button class="btn btn--fantasma btn--chico" data-cancelar="${r.id}">Cancelar</button>` : ""}
+      ${r.estado === "confirmada" ? `<button class="btn btn--secundario btn--chico" data-editar-res="${r.id}">Editar</button>${r.tipo === "clase" ? "" : `<button class="btn btn--fantasma btn--chico" data-ausente="${r.id}">No vino</button>`}<button class="btn btn--fantasma btn--chico btn--peligro-suave" data-cancelar="${r.id}">Eliminar</button>` : ""}
     </div>
   </div>`;
 }
@@ -135,9 +150,14 @@ async function accionAgenda(e, reservas) {
   else if (b.dataset.ausente) {
     if (!(await confirmar("¿Marcar que no se presentó? La seña no se devuelve."))) return;
     await conBoton(b, () => T.actualizarReserva(b.dataset.ausente, { estado: "ausente" }));
+  } else if (b.dataset.editarRes) {
+    return formEditarReserva(buscar(b.dataset.editarRes), pintarAgenda);
+  } else if (b.dataset.editarFijo) {
+    const f = (await T.listarFijos()).find((x) => x.id === b.dataset.editarFijo);
+    return formFijo(f, pintarAgenda);
   } else if (b.dataset.cancelar) {
     const r = buscar(b.dataset.cancelar);
-    if (!(await confirmar(`¿Cancelar la reserva de ${r.nombre}? El horario queda libre.`, { si: "Cancelar reserva", peligro: true }))) return;
+    if (!(await confirmar(`¿Eliminar ${r.tipo === "clase" ? "la clase" : "el turno"} de ${r.nombre}? El horario queda libre.`, { si: "Eliminar", peligro: true }))) return;
     await conBoton(b, () => T.cancelarReserva(r, true));
   } else if (b.dataset.liberarFijo) {
     const fijos = await T.listarFijos();
@@ -199,7 +219,7 @@ async function pintarAvisos() {
       ? avisos.slice(0, 10).map((a) => `<div class="item"><div class="item__principal"><span class="item__sub">${escapar(new Date(a.creado_en).toLocaleString("es-AR"))} → ${escapar(a.destinatario)} <span class="estado estado--${a.estado === "enviado" ? "ok" : a.estado === "error" ? "cancelada" : "pendiente"}">${escapar(a.estado)}</span></span><span style="white-space:pre-line;font-size:.88rem">${escapar(a.mensaje)}</span></div></div>`).join("")
       : `<div class="vacio">Todavía no se enviaron avisos.</div>`;
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 }
 
@@ -216,21 +236,21 @@ async function fijos() {
     ? lista.map((f) => `<div class="item" ${f.activo ? "" : 'style="opacity:.5"'}><div class="item__principal">
         <span class="item__titulo">${DIAS_SEMANA[f.dia_semana]} ${f.hora.slice(0, 5)} · ${escapar(f.nombre)} ${f.tipo === "clase" ? '<span class="estado estado--clase">Clase</span>' : ""}</span>
         <span class="item__sub">${duracionTexto(f.duracion_min)}${f.celular ? " · " + celularLegible(f.celular) : ""}${f.excepciones?.length ? ` · Libera: ${f.excepciones.slice(-3).join(", ")}` : ""}${f.activo ? "" : " · PAUSADO"}</span></div>
-        <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-editar="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-borrar="${f.id}">Borrar</button></div></div>`).join("")
+        <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-editar="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-borrar="${f.id}">Eliminar</button></div></div>`).join("")
     : `<div class="tarjeta vacio">Todavía no cargaste turnos fijos.</div>`;
   cont.onclick = async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     const f = lista.find((x) => x.id === (b.dataset.editar || b.dataset.borrar));
     if (b.dataset.editar) formFijo(f);
-    if (b.dataset.borrar && (await confirmar(`¿Borrar el turno fijo de ${f.nombre}?`, { peligro: true, si: "Borrar" }))) {
+    if (b.dataset.borrar && (await confirmar(`¿Eliminar el turno fijo de ${f.nombre}? Deja de ocupar la cancha todas las semanas.`, { peligro: true, si: "Eliminar" }))) {
       await T.borrarFijo(f.id);
       fijos();
     }
   };
 }
 
-async function formFijo(f = {}) {
+async function formFijo(f = {}, alGuardar = null) {
   const profes = await C.listarProfes(true);
   const m = modal({
     titulo: f.id ? "Editar turno fijo" : "Nuevo turno fijo",
@@ -246,7 +266,7 @@ async function formFijo(f = {}) {
         <div class="campo"><label>Hora</label><input type="time" name="hora" step="1800" required value="${(f.hora || "21:00").slice(0, 5)}"></div>
       </div>
       <div class="fila-2">
-        <div class="campo"><label>Duración</label><select name="duracion_min"><option value="90" ${f.duracion_min == 90 ? "selected" : ""}>1:30 h</option><option value="120" ${f.duracion_min == 120 ? "selected" : ""}>2 h</option></select></div>
+        <div class="campo"><label>Duración</label><select name="duracion_min"><option value="60" ${f.duracion_min == 60 ? "selected" : ""}>1 h (clase)</option><option value="90" ${f.duracion_min == 90 || !f.duracion_min ? "selected" : ""}>1:30 h</option><option value="120" ${f.duracion_min == 120 ? "selected" : ""}>2 h</option></select></div>
         <div class="campo"><label>Desde</label><input type="date" name="desde" value="${f.desde || hoyAR()}"></div>
       </div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="activo" ${f.activo === false ? "" : "checked"}> Activo</label>
@@ -263,7 +283,7 @@ async function formFijo(f = {}) {
       await T.guardarFijo({ ...f, ...d, tipo, profesor_id, celular: d.celular ? normalizarCelular(d.celular) : null, activo: !!d.activo });
       m.cerrar();
       toast("Turno fijo guardado.");
-      fijos();
+      (alGuardar || fijos)();
     });
   };
 }
@@ -332,6 +352,110 @@ async function caja() {
   };
   $("#cj-ver").onclick = ver;
   ver();
+}
+
+/* =================== ESTADÍSTICAS =================== */
+const pct = (x) => (x === null || x === undefined ? "–" : Math.round(x * 100) + "%");
+const horas = (h) => (h >= 10 ? Math.round(h) : Math.round(h * 10) / 10).toLocaleString("es-AR") + " h";
+
+async function estadisticas() {
+  const hoy = hoyAR();
+  const inicioMes = hoy.slice(0, 8) + "01";
+  const mesPasadoFin = sumarDias(inicioMes, -1);
+  const rangos = {
+    d7: [sumarDias(hoy, -6), hoy, "Últimos 7 días"],
+    mes: [inicioMes, hoy, "Este mes"],
+    pasado: [mesPasadoFin.slice(0, 8) + "01", mesPasadoFin, "Mes pasado"],
+    d90: [sumarDias(hoy, -89), hoy, "Últimos 90 días"],
+    prox: [hoy, sumarDias(hoy, 13), "Próximas 2 semanas"],
+  };
+  panel.innerHTML = `<div class="filtros-est">
+      <div class="chips" id="es-rangos">${Object.entries(rangos).map(([k, r]) => `<button class="chip-btn" data-r="${k}" aria-pressed="${k === "mes"}">${r[2]}</button>`).join("")}</div>
+      <div class="filtros-est__fechas"><input type="date" id="es-desde" value="${rangos.mes[0]}" aria-label="Desde"><span>a</span><input type="date" id="es-hasta" value="${rangos.mes[1]}" aria-label="Hasta"></div>
+    </div>
+    <div id="es-res"></div>`;
+  const ver = async () => {
+    const cont = $("#es-res");
+    cargando(cont);
+    try {
+      const d = $("#es-desde").value, h = $("#es-hasta").value;
+      if (!d || !h || d > h) return (cont.innerHTML = `<div class="aviso">Revisá las fechas.</div>`);
+      cont.innerHTML = pintarEstadisticas(await calcularEstadisticas(d, h));
+      animarContadores(cont);
+    } catch (e) {
+      cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
+    }
+  };
+  $("#es-rangos").onclick = (e) => {
+    const b = e.target.closest("[data-r]");
+    if (!b) return;
+    $$("#es-rangos [data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    [$("#es-desde").value, $("#es-hasta").value] = rangos[b.dataset.r];
+    ver();
+  };
+  $("#es-desde").onchange = $("#es-hasta").onchange = () => { $$("#es-rangos [data-r]").forEach((x) => x.setAttribute("aria-pressed", false)); ver(); };
+  ver();
+}
+
+function pintarEstadisticas(e) {
+  const dias = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  const orden = [1, 2, 3, 4, 5, 6, 0];
+  const maxDia = Math.max(0.0001, ...e.porDiaSemana.filter((x) => x !== null));
+  const barras = (filas) => `<div class="barras">${filas.map(([et, valor, texto, max]) => `<div class="barras__fila" title="${escapar(et)}: ${escapar(texto)}">
+      <span class="barras__et">${escapar(et)}</span><span class="barras__pista"><span class="barras__barra" style="width:${max ? Math.max((valor / max) * 100, valor ? 2 : 0) : 0}%"></span></span><span class="barras__valor">${escapar(texto)}</span></div>`).join("")}</div>`;
+  // Mapa de calor: una columna por hora (08 a 01), intensidad = ocupación promedio.
+  const horasMapa = Array.from({ length: 18 }, (_, i) => i);
+  const celda = (fila, hi) => {
+    const vals = [fila[hi * 2], fila[hi * 2 + 1]].filter((v) => v !== null);
+    if (!vals.length) return `<td class="calor__c calor__c--sin"></td>`;
+    const v = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const paso = v === 0 ? 0 : Math.min(5, Math.ceil(v * 5));
+    return `<td class="calor__c calor__c--${paso}" title="${pct(v)} ocupado"><span>${pct(v)}</span></td>`;
+  };
+  const etHora = (i) => minutosAHora(FRANJA_INICIO + i * 60).slice(0, 2);
+  const totalTipo = Math.max(0.0001, ...Object.values(e.porTipo));
+  const sinDatos = !e.horasOcupadas && !e.turnos.cantidad;
+  return `
+    <div class="stats stats--est">
+      <div class="stat"><div class="stat__valor">${pct(e.ocupacion)}</div><div class="stat__etiqueta">Ocupación de la cancha</div></div>
+      <div class="stat"><div class="stat__valor">${horas(e.horasOcupadas)}</div><div class="stat__etiqueta">Horas ocupadas en ${e.dias} días</div></div>
+      <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.cobrado)}</div><div class="stat__etiqueta">Cobrado de turnos</div></div>
+      <div class="stat"><div class="stat__valor" style="color:var(--naranja)">${formatoPesos(e.ingresos.pendiente)}</div><div class="stat__etiqueta">Saldos sin marcar</div></div>
+      <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.fijosEstimado)}</div><div class="stat__etiqueta">Turnos fijos (${e.ingresos.fijosCantidad}), estimado</div></div>
+    </div>
+    ${sinDatos ? `<div class="aviso" style="margin-top:12px">Todavía no hay movimiento en estas fechas.</div>` : ""}
+    <div class="grilla-est">
+      <section class="tarjeta"><h3>Ocupación por día</h3>
+        ${barras(orden.map((d, i) => [dias[i], e.porDiaSemana[d] || 0, pct(e.porDiaSemana[d]), maxDia]))}</section>
+      <section class="tarjeta"><h3>En qué se usó la cancha</h3>
+        ${barras([["Turnos", e.porTipo.turnos, horas(e.porTipo.turnos), totalTipo], ["Turnos fijos", e.porTipo.fijos, horas(e.porTipo.fijos), totalTipo], ["Clases", e.porTipo.clases, horas(e.porTipo.clases), totalTipo], ["Torneos y bloqueos", e.porTipo.bloqueos, horas(e.porTipo.bloqueos), totalTipo]])}</section>
+    </div>
+    <section class="tarjeta" style="margin-top:14px"><h3>Horarios más pedidos</h3>
+      <p class="texto-suave" style="margin:0 0 10px;font-size:.85rem">Cuanto más verde, más ocupada estuvo esa hora en promedio. Deslizá para ver la noche.</p>
+      <div class="calor-envoltura"><table class="calor"><thead><tr><th></th>${horasMapa.map((i) => `<th>${etHora(i)}</th>`).join("")}</tr></thead>
+        <tbody>${orden.map((d, i) => `<tr><th>${dias[i]}</th>${horasMapa.map((hi) => celda(e.mapa[d], hi)).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="calor-leyenda"><span>Libre</span>${[0, 1, 2, 3, 4, 5].map((k) => `<i class="calor__c--${k}"></i>`).join("")}<span>Lleno</span></div>
+    </section>
+    <div class="grilla-est">
+      <section class="tarjeta"><h3>Turnos y cobros</h3>
+        <div class="lista-datos">
+          <div><span>Turnos sueltos</span><b>${e.turnos.cantidad}</b></div>
+          <div><span>Reservados por la web</span><b>${e.turnos.web}</b></div>
+          <div><span>Cargados a mano</span><b>${e.turnos.manual}</b></div>
+          <div><span>No vinieron</span><b>${e.turnos.ausentes}</b></div>
+          <div><span>Eliminados o cancelados</span><b>${e.turnos.canceladas}</b></div>
+          <div><span>Señas cobradas</span><b>${formatoPesos(e.ingresos.senas)}</b></div>
+          <div><span>Saldos cobrados en cancha</span><b>${formatoPesos(e.ingresos.saldos)}</b></div>
+          <div><span>Clases dadas (se pagan al profe)</span><b>${e.clases.cantidad} · ${horas(e.clases.horas)}</b></div>
+        </div></section>
+      <section class="tarjeta"><h3>Clientes que más juegan</h3>
+        ${e.frecuentes.length ? `<div class="lista-datos">${e.frecuentes.map((c, i) => `<div><span>${i + 1}. ${escapar(c.nombre)}${c.fijo ? ' <span class="chip">Fijo</span>' : ""}${c.celular ? ` · <a href="https://wa.me/${escapar(c.celular)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</span><b>${c.veces} ${c.veces === 1 ? "vez" : "veces"}</b></div>`).join("")}</div>` : `<p class="texto-suave">Sin datos en estas fechas.</p>`}
+      </section>
+    </div>
+    <section class="tarjeta" style="margin-top:14px"><h3>Torneos</h3>
+      ${e.torneos.length ? `<div class="lista-datos">${e.torneos.map((t) => `<div><span>${escapar(t.nombre)} · ${t.confirmadas}/${t.parejas} parejas confirmadas</span><b>${formatoPesos(t.recaudado)}</b></div>`).join("")}</div>
+      <p class="texto-suave" style="margin:8px 0 0;font-size:.82rem">Recaudado = parejas confirmadas × inscripción.</p>` : `<p class="texto-suave">No hay torneos en estas fechas.</p>`}
+    </section>`;
 }
 
 /* =================== CONFIGURACIÓN =================== */
@@ -420,8 +544,9 @@ async function club() {
           <div class="campo"><label>Torneo (opcional)</label><select name="torneo_id"><option value="">Sin torneo</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>
           <div class="campo"><label>Texto (opcional)</label><input name="titulo" placeholder="Ej. Final 6ta categoría"></div>
         </div>
-        <div class="campo"><label>Fotos</label><input name="fotos" type="file" accept="image/*" multiple required></div>
-        <button class="btn btn--primario" type="submit">Subir fotos</button>
+        <div class="campo"><label>Fotos o videos</label><input name="fotos" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple required>
+          <small class="texto-suave">Videos MP4 de hasta 50 MB. Si elegís un torneo, aparecen en su álbum y en la galería.</small></div>
+        <button class="btn btn--primario" type="submit">Subir</button>
       </form>
       <div id="fotos-lista" class="pubs-admin" style="margin-top:10px"></div>
     </section>`;
@@ -442,11 +567,11 @@ async function club() {
     if (!archivos.length) return;
     conBoton(e.submitter, async () => {
       for (const a of archivos) {
-        const url = await subirImagen(a, "club");
-        await Club.agregarFoto(url, f.titulo.value.trim(), f.torneo_id.value);
+        const { url, tipo } = await subirMedio(a, f.torneo_id.value ? "torneos" : "club");
+        await Club.agregarFoto(url, f.titulo.value.trim(), f.torneo_id.value, tipo);
       }
       f.reset();
-      toast(archivos.length === 1 ? "Foto subida." : `${archivos.length} fotos subidas.`);
+      toast(archivos.length === 1 ? "Archivo subido." : `${archivos.length} archivos subidos.`);
       pintarPublicaciones(torneos);
     });
   };
@@ -458,12 +583,12 @@ async function pintarPublicaciones(torneos) {
   const nombre = new Map(torneos.map((t) => [t.id, t.nombre]));
   const quitar = (p) => `<button class="btn btn--fantasma btn--chico" data-quitar-pub="${p.id}" aria-label="Quitar">✕</button>`;
   const ig = pubs.filter((p) => p.tipo === "instagram");
-  const fotos = pubs.filter((p) => p.tipo === "foto");
+  const fotos = pubs.filter((p) => p.tipo === "foto" || p.tipo === "video");
   $("#ig-lista").innerHTML = ig.length
     ? ig.map((p) => `<div class="pub-admin pub-admin--ig">${quitar(p)}<a href="${escapar(p.url)}" target="_blank" rel="noopener">${ICONOS.instagram}<div>${escapar(p.url.replace("https://www.instagram.com/", ""))}</div></a></div>`).join("")
     : `<div class="texto-suave">Todavía no cargaste publicaciones. Mientras tanto, el inicio muestra fotos de la cancha con link al perfil.</div>`;
   $("#fotos-lista").innerHTML = fotos.length
-    ? fotos.map((p) => `<div class="pub-admin">${quitar(p)}<img src="${escapar(p.url)}" alt=""><div class="pub-admin__pie">${escapar(p.titulo || nombre.get(p.torneo_id) || "Sin texto")}</div></div>`).join("")
+    ? fotos.map((p) => `<div class="pub-admin">${quitar(p)}${esVideo(p.url) ? `<video src="${escapar(p.url)}" muted preload="metadata"></video>` : `<img src="${escapar(p.url)}" alt="">`}<div class="pub-admin__pie">${escapar(p.titulo || nombre.get(p.torneo_id) || "Sin texto")}</div></div>`).join("")
     : `<div class="texto-suave">Sin fotos subidas.</div>`;
   panel.onclick = async (e) => {
     const b = e.target.closest("[data-quitar-pub]");
@@ -543,18 +668,106 @@ async function pintarClasesProgramadas() {
         const ini = minutosDesde(fecha, r.inicio);
         const fin = minutosDesde(fecha, r.fin);
         return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${minutosAHora(ini)} – ${minutosAHora(fin)}</span><span class="item__sub">${escapar(r.nombre)}${r.celular ? " · " + celularLegible(r.celular) : ""}</span></div>
-          <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-cancelar-clase="${r.id}">Cancelar</button></div></div>`;
+          <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-editar-clase="${r.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-cancelar-clase="${r.id}">Eliminar</button></div></div>`;
       })
       .join("")}</div>`)
     .join("");
   cont.onclick = async (e) => {
+    const ed = e.target.closest("[data-editar-clase]");
+    if (ed) return formEditarReserva(lista.find((r) => r.id === ed.dataset.editarClase), pintarClasesProgramadas);
     const b = e.target.closest("[data-cancelar-clase]");
-    if (b && (await confirmar("¿Cancelar esta clase? El horario queda libre en Turnos.", { peligro: true, si: "Cancelar clase" }))) {
+    if (b && (await confirmar("¿Eliminar esta clase? El horario queda libre en Turnos.", { peligro: true, si: "Eliminar clase" }))) {
       await C.cancelarClaseProgramada(b.dataset.cancelarClase);
-      toast("Clase cancelada.");
+      toast("Clase eliminada.");
       pintarClasesProgramadas();
     }
   };
+}
+
+/** Editar un turno casual o una clase: día, duración, horario y datos (pensado para el celular). */
+async function formEditarReserva(r, alGuardar) {
+  if (!r) return;
+  const esClase = r.tipo === "clase";
+  const reglas = await T.obtenerReglas();
+  const duraciones = esClase ? [60, 90, 120] : reglas.duraciones.map((d) => d.minutos);
+  const fechaOrig = T.diaDeTurno(r.inicio);
+  const inicioOrig = minutosDesde(fechaOrig, r.inicio);
+  const hoy = hoyAR();
+  const base = fechaOrig < hoy ? fechaOrig : hoy;
+  const dias = Array.from({ length: 28 }, (_, i) => sumarDias(base, i));
+  if (!dias.includes(fechaOrig)) dias.unshift(fechaOrig);
+  const estado = { fecha: fechaOrig, duracion: r.duracion_min, inicio: inicioOrig };
+  if (!duraciones.includes(estado.duracion)) duraciones.push(estado.duracion);
+  const m = modal({
+    titulo: esClase ? "Editar clase" : "Editar turno",
+    contenido: `<form class="form carga-clases" id="f-editar">
+      <p class="texto-suave" style="margin:0">Ahora: <b>${etiquetaDia(fechaOrig)} ${minutosAHora(inicioOrig)} a ${minutosAHora(inicioOrig + r.duracion_min)}</b></p>
+      <div class="campo"><label>Día</label><div class="dias" id="ed-dias">${dias
+        .map((f) => { const p = partesDia(f); return `<button type="button" class="dia" data-fecha="${f}" aria-pressed="${f === fechaOrig}">${p.corto}<strong>${p.numero}</strong>${p.mes}</button>`; })
+        .join("")}</div></div>
+      <div class="campo"><label>Duración</label><div class="segmentado" id="ed-dur">
+        ${duraciones.map((d) => `<button type="button" data-dur="${d}" aria-pressed="${d === estado.duracion}">${duracionTexto(d)}</button>`).join("")}</div></div>
+      <div class="campo"><label>Horario</label><div class="horarios horarios--carga" id="ed-horas"></div></div>
+      <div class="fila-2">
+        <div class="campo"><label>${esClase ? "Nombre (clase / alumno)" : "Nombre"}</label><input name="nombre" required value="${escapar(r.nombre || "")}"></div>
+        <div class="campo"><label>Celular</label><input name="celular" type="tel" inputmode="tel" value="${escapar(celularLegible(r.celular) || "")}"></div>
+      </div>
+      <div class="campo"><label>Notas</label><input name="notas" value="${escapar(r.notas || "")}"></div>
+      <div class="carga-clases__pie"><button class="btn btn--primario btn--bloque btn--grande" type="submit" id="ed-guardar">Guardar cambios</button></div>
+    </form>`,
+  });
+  const f = m.nodo.querySelector("#f-editar");
+  const $m = (sel) => m.nodo.querySelector(sel);
+  const pintar = async () => {
+    const cont = $m("#ed-horas");
+    cont.innerHTML = `<div class="texto-suave">Cargando…</div>`;
+    const horarios = await T.horariosParaMover(estado.fecha, estado.duracion, r.id);
+    if (estado.inicio !== null && !horarios.some((h) => h.inicio === estado.inicio && h.libre)) estado.inicio = null;
+    cont.innerHTML = horarios
+      .map((h) => {
+        const sel = h.inicio === estado.inicio;
+        return `<button type="button" class="horario ${sel ? "horario--elegido" : h.libre ? "horario--libre" : "horario--ocupado"}" data-ini="${h.inicio}" ${h.libre ? "" : "disabled"}>${minutosAHora(h.inicio)}<small>${sel ? "✔ " : h.libre ? "a " : ""}${h.libre ? minutosAHora(h.inicio + estado.duracion) : "ocupado"}</small></button>`;
+      })
+      .join("") || `<div class="texto-suave">No hay horarios este día.</div>`;
+    const b = $m("#ed-guardar");
+    b.disabled = estado.inicio === null;
+    b.textContent = estado.inicio === null ? "Elegí un horario" : `Guardar · ${etiquetaDia(estado.fecha)} ${minutosAHora(estado.inicio)} a ${minutosAHora(estado.inicio + estado.duracion)}`;
+  };
+  $m("#ed-dias").onclick = (e) => {
+    const b = e.target.closest("[data-fecha]");
+    if (!b) return;
+    estado.fecha = b.dataset.fecha;
+    $m("#ed-dias").querySelectorAll("[data-fecha]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    pintar();
+  };
+  $m("#ed-dur").onclick = (e) => {
+    const b = e.target.closest("[data-dur]");
+    if (!b) return;
+    estado.duracion = Number(b.dataset.dur);
+    $m("#ed-dur").querySelectorAll("[data-dur]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    pintar();
+  };
+  $m("#ed-horas").onclick = (e) => {
+    const b = e.target.closest("[data-ini]");
+    if (!b || b.disabled) return;
+    estado.inicio = Number(b.dataset.ini);
+    pintar();
+  };
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    if (estado.inicio === null) return;
+    const cel = f.celular.value ? normalizarCelular(f.celular.value) : null;
+    if (f.celular.value && !cel) return toast("Revisá el celular.", "error");
+    conBoton(e.submitter, async () => {
+      await T.modificarReserva(r, { fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, nombre: f.nombre.value.trim(), celular: cel, notas: f.notas.value.trim() });
+      m.cerrar();
+      toast("Cambios guardados.");
+      alGuardar && alGuardar();
+    });
+  };
+  pintar();
+  // Muestra el día elegido en la fila de días.
+  setTimeout(() => $m(`#ed-dias [data-fecha="${fechaOrig}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }), 50);
 }
 
 /** Carga de clases pensada para el celular: tocar día, duración y uno o varios horarios. */

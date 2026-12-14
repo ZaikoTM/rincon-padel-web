@@ -34,19 +34,21 @@
     <h1>Turnos</h1>
     <p class="texto-suave">Elegí el día y tocá el horario en que querés empezar. Después elegís si jugás 1:30 h o 2 h.</p>
 
+    <div id="liberados" hidden></div>
     <div class="tarjeta" style="display:grid; gap:16px">
       <div class="dias" id="dias" role="group" aria-label="Día"></div>
       <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:space-between">
         <h2 id="titulo-dia" style="margin:0"></h2>
         <div class="leyenda"><span><i class="ley-libre"></i>1:30 o 2 h</span><span><i class="ley-parcial"></i>Solo 1:30 h</span><span><i class="ley-ocupado"></i>Ocupado</span></div>
       </div>
+      <div id="clima-dia" class="clima-dia" hidden aria-live="polite"></div>
       <div id="horarios"></div>
       <div class="nota-precios" id="nota-precio"></div>
     </div>
 
   </main>
   <div id="footer"></div>
-  <script src="js/vendor/supabase.js"></script>
+  <script defer src="js/vendor/supabase.js"></script>
   <script type="module" src="js/paginas/turnos.js"></script>
 </body>
 </html>

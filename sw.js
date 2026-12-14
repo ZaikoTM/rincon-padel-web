@@ -4,14 +4,17 @@
  * - Páginas HTML: red primero (siempre lo último), cache si no hay internet.
  * - Supabase / Mercado Pago: nunca se cachean.
  */
-const VERSION = "rp-v3";
+const VERSION = "rp-v7";
 const ESTATICOS = [
-  "/", "/index.html", "/turnos.html", "/torneos.html", "/clases.html", "/offline.html",
-  "/css/base.css", "/css/componentes.css", "/css/marca.css", "/assets/logo.webp", "/assets/icons/icon-192.png", "/js/vendor/supabase.js",
+  "/", "/index.html", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/ranking.html",
+  "/calendario.html", "/galeria.html", "/mi-cuenta.html", "/offline.html",
+  "/css/base.css", "/css/componentes.css", "/css/marca.css",
+  "/js/nav.js", "/js/ui.js", "/js/animaciones.js", "/js/instalar.js", "/js/errores.js", "/js/club-info.js",
+  "/assets/logo.webp", "/assets/icons/icon-192.png", "/assets/icons/icon-192-any.png", "/js/vendor/supabase.js",
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ESTATICOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled(ESTATICOS.map((u) => c.add(u)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

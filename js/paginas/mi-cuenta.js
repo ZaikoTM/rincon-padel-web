@@ -1,28 +1,40 @@
-/** Mi cuenta: reservas del jugador y datos personales. */
+/** Mi cuenta: perfil del jugador (foto, redes, categoría), reservas e historial de torneos. */
 import { montarLayout } from "../nav.js";
-import { requerirSesion, actualizarPerfil, salir, cambiarClave, celularLegible, esDemo } from "../auth.js";
+import { requerirSesion, obtenerPerfil, actualizarPerfil, salir, cambiarClave, celularLegible, esDemo } from "../auth.js";
 import { misReservas, puedeCancelar, cancelarReserva } from "../servicios/turnos.js";
+import { listarCategorias, historialDe, obtenerRanking } from "../servicios/torneos.js";
+import { subirImagen } from "../servicios/archivos.js";
+import { NOMBRE_INSTANCIA, nivelJugador, claveJugador } from "../padel/ranking.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { formatoPesos, duracionTexto } from "../padel/tiempo.js";
-import { $, escapar, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
+import { $, escapar, conBoton, toast, confirmar, cargando, datosFormulario, htmlAvatar } from "../ui.js";
+import { cartelError } from "../errores.js";
+import { animarContadores } from "../animaciones.js";
 
 montarLayout();
 
 const ESTADOS = { confirmada: "Confirmada", pendiente_pago: "Falta pagar", cancelada: "Cancelada", expirada: "Vencida", jugada: "Jugada", ausente: "Ausente" };
+const POSICION = { drive: "Drive", reves: "Revés", ambos: "Drive y revés" };
+const FOTO_MAX_MB = 12;
+let historialActual = null;
+let ultimoNivel = null;
 
 (async function iniciar() {
-  const perfil = await requerirSesion();
+  let perfil = await requerirSesion();
   if (!perfil) return;
 
+  pintarCabecera(perfil);
+  llenarFormulario(perfil);
+
   const f = $("#form-perfil");
-  f.nombre.value = perfil.nombre || "";
-  f.apellido.value = perfil.apellido || "";
-  f.celular.value = celularLegible(perfil.celular);
-  $("#pf-email").value = perfil.email || "";
   f.onsubmit = (e) => {
     e.preventDefault();
     conBoton(e.submitter, async () => {
       await actualizarPerfil(datosFormulario(f));
+      perfil = await obtenerPerfil();
+      pintarCabecera(perfil);
+      llenarFormulario(perfil);
+      pintarHistorial(perfil);
       toast("Datos guardados.");
     });
   };
@@ -31,10 +43,42 @@ const ESTADOS = { confirmada: "Confirmada", pendiente_pago: "Falta pagar", cance
     location.href = "index.html";
   };
 
+  // Foto de perfil (delegado: la cabecera se vuelve a pintar).
+  $("#perfil-cabecera").addEventListener("change", async (e) => {
+    if (e.target.id !== "pf-foto") return;
+    const archivo = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!archivo) return;
+    if (archivo.size > FOTO_MAX_MB * 1024 * 1024) return toast(`La foto pesa demasiado (máximo ${FOTO_MAX_MB} MB).`, "error");
+    const etiqueta = $("#pf-foto-btn");
+    etiqueta.classList.add("cargando");
+    etiqueta.lastChild.textContent = "Subiendo…";
+    try {
+      const url = await subirImagen(archivo, `perfiles/${perfil.id}`, { maximo: 512 });
+      await actualizarPerfil({ foto_url: url });
+      perfil = await obtenerPerfil();
+      pintarCabecera(perfil);
+      montarAvatarHeader(perfil);
+      toast("¡Foto actualizada!");
+    } catch (err) {
+      toast(err.message || "No se pudo subir la foto.", "error");
+      pintarCabecera(perfil);
+    }
+  });
+  $("#perfil-cabecera").addEventListener("click", async (e) => {
+    if (!e.target.closest("#pf-foto-quitar")) return;
+    const ok = await confirmar("¿Quitar tu foto de perfil?", { si: "Quitar" });
+    if (!ok) return;
+    await actualizarPerfil({ foto_url: null });
+    perfil = await obtenerPerfil();
+    pintarCabecera(perfil);
+    montarAvatarHeader(perfil);
+  });
+
   if (new URLSearchParams(location.search).has("cambiar-clave") && !esDemo) {
     $("#cambiar-clave").innerHTML = `
       <form class="tarjeta form" id="form-clave" style="margin-bottom:16px">
-        <h3>Elegí tu nueva contraseña</h3>
+        <h2 style="font-size:1.1rem">Elegí tu nueva contraseña</h2>
         <div class="campo"><label for="nc">Nueva contraseña (mínimo 8)</label><input id="nc" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
         <button class="btn btn--primario" type="submit">Cambiar contraseña</button>
       </form>`;
@@ -47,8 +91,180 @@ const ESTADOS = { confirmada: "Confirmada", pendiente_pago: "Falta pagar", cance
     };
   }
 
+  cargarCategorias(perfil);
   pintarReservas(perfil);
+  pintarHistorial(perfil);
 })();
+
+function montarAvatarHeader(perfil) {
+  const a = document.querySelector("#btn-cuenta .avatar");
+  if (a) a.outerHTML = htmlAvatar(perfil);
+}
+
+function nombreCompleto(p) {
+  return `${p.nombre || ""} ${p.apellido || ""}`.trim();
+}
+
+
+
+function pintarCabecera(p, historial = historialActual, nivel = ultimoNivel) {
+  const cont = $("#perfil-cabecera");
+  const redes = [
+    p.celular ? `<a class="red red--wsp" href="https://wa.me/${escapar(p.celular)}" target="_blank" rel="noopener">WhatsApp ${escapar(celularLegible(p.celular))}</a>` : "",
+    p.instagram ? `<a class="red red--ig" href="https://instagram.com/${encodeURIComponent(p.instagram)}" target="_blank" rel="noopener">@${escapar(p.instagram)}</a>` : "",
+    p.facebook ? `<a class="red red--fb" href="${escapar(p.facebook)}" target="_blank" rel="noopener">Facebook</a>` : "",
+  ].filter(Boolean).join("");
+  const r = historial && historial.resumen;
+  cont.innerHTML = `
+    <div class="perfil-jugador__foto">
+      ${htmlAvatar(p, "avatar-grande")}
+      <label class="perfil-jugador__cambiar" id="pf-foto-btn">
+        <input type="file" id="pf-foto" accept="image/*" class="sr-only">
+        <span aria-hidden="true">📷</span><span>${p.foto_url ? "Cambiar foto" : "Subir foto"}</span>
+      </label>
+      ${p.foto_url ? `<button type="button" class="enlace-suave" id="pf-foto-quitar">Quitar</button>` : ""}
+    </div>
+    <div class="perfil-jugador__info">
+      <h2 class="perfil-jugador__nombre">${escapar(nombreCompleto(p) || "Jugador")}</h2>
+      ${p.apodo ? `<p class="perfil-jugador__apodo">@${escapar(p.apodo)}</p>` : ""}
+      <div class="perfil-jugador__chips">
+        ${p.categoria ? `<span class="chip chip--verde">Categoría ${escapar(p.categoria)}</span>` : `<span class="chip chip--gris">Sin categoría</span>`}
+        ${p.posicion ? `<span class="chip chip--gris">${POSICION[p.posicion] || ""}</span>` : ""}
+        ${nivel ? `<span class="chip chip--nivel chip--nivel-${nivel.nivel.id}" title="Nivel según tu puesto en el ranking de tu categoría">${nivel.nivel.icono} ${nivel.nivel.nombre}</span>` : ""}
+      </div>
+      ${nivel && nivel.posicion ? `<p class="perfil-jugador__puesto">Puesto <strong>#${nivel.posicion}</strong> de ${nivel.total} en ${escapar(nivel.categoria)}${nivel.faltan ? ` · te faltan <strong>${nivel.faltan} pts</strong> para subir un puesto` : nivel.posicion === 1 ? " · ¡estás primero!" : ""}</p>` : ""}
+      ${p.sobre_mi ? `<p class="perfil-jugador__sobre">${escapar(p.sobre_mi)}</p>` : ""}
+      ${redes ? `<div class="perfil-jugador__redes">${redes}</div>` : `<p class="texto-suave" style="font-size:.85rem;margin:6px 0 0">Completá tus datos y redes más abajo.</p>`}
+    </div>
+    ${r ? `
+    <dl class="perfil-jugador__numeros">
+      <div><dt>Torneos</dt><dd data-contar="${r.torneos}">0</dd></div>
+      <div><dt>Partidos</dt><dd data-contar="${r.pj}">0</dd></div>
+      <div><dt>Ganados</dt><dd data-contar="${r.pg}">0</dd></div>
+      <div><dt>Efectividad</dt><dd ${r.pj ? `data-contar="${Math.round(r.efectividad * 100)}" data-sufijo="%"` : ""}>${r.pj ? "0%" : "–"}</dd></div>
+      <div><dt>Títulos</dt><dd data-contar="${r.titulos}">0</dd></div>
+      <div><dt>Puntos</dt><dd data-contar="${r.puntos}">0</dd></div>
+    </dl>` : ""}`;
+  if (r) animarContadores(cont);
+}
+
+function llenarFormulario(perfil) {
+  const f = $("#form-perfil");
+  f.nombre.value = perfil.nombre || "";
+  f.apellido.value = perfil.apellido || "";
+  f.celular.value = celularLegible(perfil.celular);
+  f.apodo.value = perfil.apodo || "";
+  f.instagram.value = perfil.instagram ? "@" + perfil.instagram : "";
+  f.facebook.value = perfil.facebook || "";
+  f.posicion.value = perfil.posicion || "";
+  f.sobre_mi.value = perfil.sobre_mi || "";
+  f.categoria.value = perfil.categoria || "";
+  $("#pf-email").value = perfil.email || "";
+  $("#falta-celular").innerHTML = perfil.celular ? "" : `
+    <div class="aviso aviso--info" style="margin-bottom:14px">📱 <strong>Falta tu celular.</strong> Cargalo en <a href="#form-perfil">Mis datos</a> para poder reservar y recibir los avisos del club por WhatsApp.</div>`;
+  if (!perfil.celular) f.celular.focus({ preventScroll: true });
+}
+
+async function cargarCategorias(perfil) {
+  const sel = $("#pf-cat");
+  try {
+    const cats = await listarCategorias();
+    const nombres = cats.map((c) => c.nombre || c.codigo || c.id).filter(Boolean);
+    if (perfil.categoria && !nombres.includes(perfil.categoria)) nombres.push(perfil.categoria);
+    sel.innerHTML = `<option value="">Todavía no sé</option>` + nombres.map((n) => `<option value="${escapar(n)}">${escapar(n)}</option>`).join("");
+    sel.value = perfil.categoria || "";
+  } catch (e) {
+    console.warn("[RinconPadel] categorías", e);
+  }
+}
+
+
+async function pintarHistorial(perfil) {
+  const cont = $("#mi-historial");
+  cargando(cont, "Buscando tus torneos…");
+  try {
+    const [h, ranking] = await Promise.all([historialDe(nombreCompleto(perfil)), obtenerRanking().catch(() => ({}))]);
+    historialActual = h;
+    const cat = perfil.categoria || (h.torneos[0] && h.torneos[0].categoria);
+    const lista = (cat && ranking[cat]) || [];
+    const nivel = cat ? { ...nivelJugador(lista, claveJugador(nombreCompleto(perfil))), categoria: cat } : null;
+    ultimoNivel = nivel;
+    pintarCabecera(perfil, h, nivel);
+    pintarCategoria(lista, nivel, cat);
+    if (!h.torneos.length) {
+      cont.innerHTML = `<div class="tarjeta vacio">Todavía no jugaste torneos con el nombre <strong>${escapar(nombreCompleto(perfil))}</strong>. <a href="torneos.html">Mirá los próximos torneos</a>.</div>`;
+      return;
+    }
+    const proximos = h.partidos.filter((p) => !p.jugado);
+    const jugados = h.partidos.filter((p) => p.jugado);
+    cont.innerHTML = `
+      ${proximos.length ? `
+        <h3 class="historial__sub">Próximos partidos</h3>
+        <div class="lista">${proximos.map(itemPartido).join("")}</div>` : ""}
+      <h3 class="historial__sub">Torneos</h3>
+      <div class="lista">${h.torneos.map(itemTorneo).join("")}</div>
+      ${jugados.length ? `
+        <h3 class="historial__sub">Partidos jugados</h3>
+        <div class="lista" id="hist-jugados">${jugados.slice(0, 10).map(itemPartido).join("")}</div>
+        ${jugados.length > 10 ? `<button class="btn btn--fantasma btn--chico" id="hist-mas" type="button" style="margin-top:10px">Ver los ${jugados.length} partidos</button>` : ""}` : ""}`;
+    const mas = $("#hist-mas");
+    if (mas) mas.onclick = () => { $("#hist-jugados").innerHTML = jugados.map(itemPartido).join(""); mas.remove(); };
+  } catch (e) {
+    cartelError(cont, e, { titulo: "No pudimos cargar tu historial", reintentar: () => pintarHistorial(perfil) });
+  }
+}
+
+/** Jugadores de tu categoría cerca tuyo en el ranking: para buscar compañero o rival. */
+function pintarCategoria(lista, nivel, cat) {
+  const cont = $("#mi-categoria");
+  if (!cont) return;
+  if (!cat || !lista.length) { cont.innerHTML = ""; return; }
+  const yo = nivel && nivel.jugador;
+  const companeros = new Set((historialActual?.torneos || []).map((t) => claveJugador(t.companero)));
+  const otros = lista.filter((j) => j === yo || !companeros.has(j.clave));
+  const k = yo ? otros.indexOf(yo) : 0;
+  const cerca = otros.slice(Math.max(0, k - 3), k + 4).filter((j) => j !== yo).slice(0, 6);
+  if (!cerca.length) { cont.innerHTML = ""; return; }
+  cont.innerHTML = `
+    <h3 class="historial__sub">Jugadores de tu nivel en ${escapar(cat)}</h3>
+    <p class="texto-suave" style="font-size:.85rem;margin:0 0 8px">Ideal para armar pareja o desafiar a alguien. Salen del ranking de los torneos del club.</p>
+    <div class="cerca">${cerca.map((j) => `
+      <a class="cerca__item" href="ranking.html?cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(j.nombre)}">
+        <span class="cerca__pos">#${j.posicion}</span>
+        <span class="cerca__nombre">${escapar(j.nombre)}</span>
+        <span class="cerca__pts">${j.puntos} pts</span>
+      </a>`).join("")}</div>`;
+}
+
+function itemTorneo(t) {
+  const fecha = t.torneo.fecha_inicio ? new Date(t.torneo.fecha_inicio + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const inst = t.instancia
+    ? `<span class="estado ${t.instancia === "campeon" ? "estado--confirmada" : ""}">${t.instancia === "campeon" ? "🏆 " : ""}${NOMBRE_INSTANCIA[t.instancia]}</span>`
+    : `<span class="estado">${t.estado === "finalizado" ? "Terminado" : "En juego"}</span>`;
+  return `
+    <a class="item item--enlace" href="torneo.html?t=${encodeURIComponent(t.slug)}">
+      <div class="item__principal">
+        <span class="item__titulo">${escapar(t.torneo.nombre)}</span>
+        <span class="item__sub">${escapar(fecha)} · Cat. ${escapar(t.categoria)} · con ${escapar(t.companero)}${t.puntos ? ` · <strong class="texto-verde">+${t.puntos} pts</strong>` : ""}</span>
+      </div>
+      <div class="item__acciones">${inst}</div>
+    </a>`;
+}
+
+function itemPartido(p) {
+  const cuando = p.inicio ? fechaHoraTexto(p.inicio) : "Horario a definir";
+  const res = p.jugado
+    ? `<span class="resultado-chip ${p.gano ? "resultado-chip--g" : "resultado-chip--p"}" aria-label="${p.gano ? "Ganado" : "Perdido"}">${p.gano ? "G" : "P"}</span><span class="sets">${p.sets.map(([a, b]) => `${a}-${b}`).join(" ")}</span>`
+    : `<span class="estado">${escapar(cuando)}</span>`;
+  return `
+    <div class="item">
+      <div class="item__principal">
+        <span class="item__titulo">vs ${escapar(p.rival)}</span>
+        <span class="item__sub">${escapar(p.torneo)} · ${escapar(p.instancia)} · con ${escapar(p.companero)}${p.jugado && p.inicio ? ` · ${escapar(cuando)}` : ""}</span>
+      </div>
+      <div class="item__acciones">${res}</div>
+    </div>`;
+}
 
 async function pintarReservas(perfil) {
   const cont = $("#mis-reservas");
@@ -90,6 +306,6 @@ async function pintarReservas(perfil) {
       });
     };
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 }

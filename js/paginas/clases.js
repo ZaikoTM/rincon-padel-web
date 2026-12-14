@@ -1,9 +1,11 @@
 /** Clases: profe con foto y contacto, calendario de días y horarios para reservar (como Turnos). */
+import { HTML_EXITO } from "../animaciones.js";
 import { montarLayout } from "../nav.js";
 import { listarProfes, listarHorariosClase, clasesDelDia, reservarClase } from "../servicios/clases.js";
 import { obtenerPerfil, normalizarCelular, celularLegible } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, diaSemana } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
+import { cartelError } from "../errores.js";
 
 montarLayout();
 const DIAS_VISIBLES = 14;
@@ -29,14 +31,14 @@ const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR() };
     pintarDias();
     pintarHorarios();
   } catch (e) {
-    $("#profes").innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+    cartelError($("#profes"), e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 })();
 
 function avatar(p) {
   return p.foto_url
     ? `<img class="profe__foto" src="${escapar(p.foto_url)}" alt="${escapar(p.nombre)}" loading="lazy">`
-    : `<div class="profe__foto profe__foto--inicial">${escapar(p.nombre.charAt(0))}</div>`;
+    : `<div class="profe__foto profe__foto--inicial">${escapar(p.nombre.replace(/^\s*(profe(sor|sora)?|prof\.?)\s+/i, "").charAt(0).toUpperCase())}</div>`;
 }
 
 function pintarProfes() {
@@ -114,7 +116,7 @@ async function pintarHorarios() {
       if (b) abrirReserva(estado.profe, clases[Number(b.dataset.i)]);
     };
   } catch (e) {
-    cont.innerHTML = `<div class="aviso aviso--error">${escapar(e.message)}</div>`;
+    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 }
 
@@ -141,7 +143,7 @@ async function abrirReserva(profe, clase) {
     conBoton(e.submitter, async () => {
       await reservarClase({ profe, fecha: clase.fecha, inicio: clase.inicio, fin: clase.fin, nombre: f.nombre.value.trim(), celular: cel, perfilId: perfil?.id });
       const msg = encodeURIComponent(`Hola ${profe.nombre}! Reservé una clase en Rincón Pádel el ${etiquetaDia(clase.fecha, true)} a las ${minutosAHora(clase.inicio)}. Soy ${f.nombre.value.trim()}.`);
-      m.nodo.innerHTML = `<div class="centrado"><div style="font-size:3rem">✅</div><h3>¡Clase reservada!</h3><p class="texto-suave">La cancha queda reservada para tu clase. Avisale al profe para coordinar.</p>
+      m.nodo.innerHTML = `<div class="centrado">${HTML_EXITO}<h3>¡Clase reservada!</h3><p class="texto-suave">La cancha queda reservada para tu clase. Avisale al profe para coordinar.</p>
         ${profe.whatsapp ? `<a class="btn btn--wsp btn--bloque" href="https://wa.me/${escapar(profe.whatsapp)}?text=${msg}" target="_blank" rel="noopener">Avisar por WhatsApp</a>` : ""}</div>`;
       pintarHorarios();
     });

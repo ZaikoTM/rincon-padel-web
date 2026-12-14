@@ -5,13 +5,17 @@
  */
 import { CLUB } from "./config.js";
 import { obtenerPerfil, esDemo } from "./auth.js";
-import { escapar } from "./ui.js";
+import { escapar, toast, htmlAvatar } from "./ui.js";
+import { instalarAvisosGlobales } from "./errores.js";
+import { instalarAnimaciones } from "./animaciones.js";
+import { instalarPWA } from "./instalar.js";
 
 const PESTANAS = [
   { href: "turnos.html", texto: "Turnos" },
-  { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html"] },
+  { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
   { href: "ranking.html", texto: "Ranking" },
   { href: "clases.html", texto: "Clases" },
+  { href: "club.html", texto: "El club" },
 ];
 
 const ICONO_WSP =
@@ -23,9 +27,10 @@ export { ICONOS };
 const BARRA = [
   { href: "index.html", texto: "Inicio", icono: "inicio" },
   { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html"] },
-  { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html"] },
+  { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
   { href: "clases.html", texto: "Clases", icono: "clases" },
   { href: "ranking.html", texto: "Ranking", icono: "ranking" },
+  { href: "club.html", texto: "Club", icono: "club" },
 ];
 
 function paginaActual() {
@@ -34,6 +39,10 @@ function paginaActual() {
 }
 
 export async function montarLayout() {
+  instalarAvisosGlobales(toast);
+  document.querySelectorAll("main > section:not(:first-of-type)").forEach((s) => s.classList.add("revelar"));
+  instalarAnimaciones();
+  montarBotonAsistente();
   const actual = paginaActual();
   const header = document.getElementById("header");
   if (header) {
@@ -79,7 +88,9 @@ export async function montarLayout() {
           <div class="footer__links">
             <a href="turnos.html">${ICONOS.turnos}Reservar</a>
             <a href="${CLUB.instagram}" target="_blank" rel="noopener">${ICONOS.instagram}@rinconpadel.vg</a>
+            <a href="#" data-instalar hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instalar app</a>
           </div>
+          <nav class="pie-legal" aria-label="Información legal"><a href="terminos.html">Términos y condiciones</a><a href="privacidad.html">Privacidad</a></nav>
         </div>
       </footer>
       ${CLUB.whatsapp ? `<a class="wsp-flotante" href="https://wa.me/${CLUB.whatsapp}" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp">${ICONO_WSP}</a>` : ""}`;
@@ -89,16 +100,20 @@ export async function montarLayout() {
     const perfil = await obtenerPerfil();
     const btn = document.getElementById("btn-cuenta");
     if (perfil && btn) {
-      const inicial = (perfil.nombre || "?").charAt(0).toUpperCase();
       btn.href = "mi-cuenta.html";
-      btn.innerHTML = `<span class="avatar">${escapar(inicial)}</span><span class="header__nombre">${escapar(perfil.nombre || "Mi cuenta")}</span>`;
-      if (perfil.rol === "admin") document.getElementById("btn-panel")?.classList.remove("oculto");
+      btn.innerHTML = `${htmlAvatar(perfil)}<span class="header__nombre">${escapar(perfil.apodo || perfil.nombre || "Mi cuenta")}</span>`;
+      if (perfil.rol === "admin") {
+        const panel = document.getElementById("btn-panel");
+        panel?.classList.remove("oculto");
+        import("./componentes/campanita.js").then((m) => m.montarCampanita(panel)).catch((e) => console.warn("[RinconPadel] campanita", e));
+      }
     }
   } catch (e) {
     console.warn("[RinconPadel] No se pudo leer el perfil", e);
   }
 
   registrarServiceWorker();
+  instalarPWA();
 }
 
 function registrarServiceWorker() {
@@ -106,4 +121,22 @@ function registrarServiceWorker() {
   if ("serviceWorker" in navigator && location.protocol === "https:" && !local) {
     navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("[RinconPadel] SW", e));
   }
+}
+
+/** Botón flotante del asistente (el código del chat se descarga recién al tocarlo). */
+function montarBotonAsistente() {
+  const pagina = paginaActual();
+  if (/^(admin|admin-torneos|compartir)\.html$/.test(pagina) || document.querySelector(".asistente-boton")) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "asistente-boton";
+  b.setAttribute("aria-label", "Abrir asistente de preguntas");
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg><span>¿Dudas?</span>`;
+  document.body.appendChild(b);
+  const abrir = async () => {
+    const { abrirAsistente } = await import("./asistente.js");
+    abrirAsistente();
+  };
+  b.onclick = abrir;
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-abrir-asistente]")) abrir(); });
 }

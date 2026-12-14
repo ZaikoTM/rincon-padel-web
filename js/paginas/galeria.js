@@ -1,0 +1,48 @@
+/** Galería general: álbum por torneo + fotos del club. */
+import { montarLayout } from "../nav.js";
+import { CLUB } from "../config.js";
+import { fotosDeTorneos } from "../servicios/club.js";
+import { abrirGaleria } from "../componentes/galeria.js";
+import { htmlMiniaturas } from "../componentes/miniaturas.js";
+import { $, escapar, cargando } from "../ui.js";
+import { cartelError } from "../errores.js";
+
+montarLayout();
+
+const cont = $("#galeria");
+const params = new URLSearchParams(location.search);
+
+async function iniciar() {
+  cargando(cont, "Cargando fotos…");
+  try {
+    const deTorneos = await fotosDeTorneos(1000);
+    const delClub = (CLUB.galeria || []).map((g) => ({ src: g.src, chica: g.chica, alt: g.alt, tipo: "foto", album: "club" }));
+    const todas = [...deTorneos.map((f) => ({ ...f, album: f.slug || "club" })), ...delClub];
+    const albumes = new Map([["todo", { nombre: "Todo", n: todas.length }]]);
+    for (const f of deTorneos) if (f.slug && !albumes.has(f.slug)) albumes.set(f.slug, { nombre: f.torneo, n: 0 });
+    for (const f of todas) if (albumes.has(f.album) && f.album !== "todo") albumes.get(f.album).n++;
+    albumes.set("club", { nombre: "El club", n: todas.filter((f) => f.album === "club").length });
+    let actual = albumes.has(params.get("album")) ? params.get("album") : "todo";
+
+    const pintar = () => {
+      $("#albumes").innerHTML = [...albumes].filter(([, a]) => a.n).map(([k, a]) => `<button class="chip-btn" data-album="${escapar(k)}" aria-pressed="${k === actual}">${escapar(a.nombre)}<small>${a.n}</small></button>`).join("");
+      const lista = actual === "todo" ? todas : todas.filter((f) => f.album === actual);
+      cont.innerHTML = lista.length ? htmlMiniaturas(lista) : `<div class="tarjeta vacio">Todavía no hay fotos en este álbum.</div>`;
+      cont.onclick = (e) => {
+        const b = e.target.closest("[data-i]");
+        if (b) abrirGaleria(lista, Number(b.dataset.i));
+      };
+    };
+    $("#albumes").onclick = (e) => {
+      const b = e.target.closest("[data-album]");
+      if (!b) return;
+      actual = b.dataset.album;
+      history.replaceState(null, "", actual === "todo" ? "galeria.html" : `galeria.html?album=${encodeURIComponent(actual)}`);
+      pintar();
+    };
+    pintar();
+  } catch (e) {
+    cartelError(cont, e, { titulo: "No pudimos cargar la galería", reintentar: iniciar });
+  }
+}
+iniciar();

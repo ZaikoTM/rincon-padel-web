@@ -47,11 +47,56 @@ export async function registrarse({ nombre, apellido, celular, email, password }
 export const recuperarClave = (email) => authBackend.recuperarClave(email);
 export const cambiarClave = (password) => authBackend.cambiarClave(password);
 
-export async function actualizarPerfil({ nombre, apellido, celular }) {
-  const cel = normalizarCelular(celular);
-  if (!cel) throw new Error("Revisá el celular (ej. 3455454907).");
-  await authBackend.actualizarPerfil({ nombre: nombre.trim(), apellido: apellido.trim(), celular: cel });
+const POSICIONES = ["drive", "reves", "ambos"];
+
+/** "@juan.padel", "instagram.com/juan.padel/" → "juan.padel" */
+export function usuarioInstagram(texto) {
+  const t = String(texto || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
+  if (!t) return null;
+  if (!/^[a-zA-Z0-9._]{1,30}$/.test(t)) throw new Error("Revisá tu usuario de Instagram (ej. rinconpadel.vg).");
+  return t.toLowerCase();
+}
+
+/** Acepta el link completo o el usuario de Facebook. */
+export function linkFacebook(texto) {
+  const t = String(texto || "").trim();
+  if (!t) return null;
+  if (/^https?:\/\//i.test(t)) {
+    if (!/^https?:\/\/([a-z]+\.)?(facebook\.com|fb\.com)\//i.test(t)) throw new Error("El link de Facebook tiene que ser de facebook.com.");
+    return t.slice(0, 200);
+  }
+  if (!/^[a-zA-Z0-9.]{3,80}$/.test(t)) throw new Error("Revisá tu usuario de Facebook.");
+  return `https://www.facebook.com/${t}`;
+}
+
+/** Guarda los datos del jugador. Solo cambia los campos que vienen. */
+export async function actualizarPerfil(datos) {
+  const cambios = {};
+  if ("nombre" in datos) cambios.nombre = String(datos.nombre || "").trim();
+  if ("apellido" in datos) cambios.apellido = String(datos.apellido || "").trim();
+  if ("celular" in datos) {
+    const cel = normalizarCelular(datos.celular);
+    if (!cel) throw new Error("Revisá el celular (ej. 3455454907).");
+    cambios.celular = cel;
+  }
+  if ("instagram" in datos) cambios.instagram = usuarioInstagram(datos.instagram);
+  if ("facebook" in datos) cambios.facebook = linkFacebook(datos.facebook);
+  if ("categoria" in datos) cambios.categoria = String(datos.categoria || "").trim() || null;
+  if ("posicion" in datos) cambios.posicion = POSICIONES.includes(datos.posicion) ? datos.posicion : null;
+  if ("apodo" in datos) {
+    const a = String(datos.apodo || "").trim();
+    if (a && !/^[\p{L}\p{N} ._-]{2,30}$/u.test(a)) throw new Error("El apodo puede tener de 2 a 30 letras, números, punto o guion.");
+    cambios.apodo = a || null;
+  }
+  if ("sobre_mi" in datos) cambios.sobre_mi = String(datos.sobre_mi || "").trim().slice(0, 300) || null;
+  if ("foto_url" in datos) cambios.foto_url = datos.foto_url || null;
+  if (("nombre" in cambios && !cambios.nombre) || ("apellido" in cambios && !cambios.apellido)) throw new Error("Completá nombre y apellido.");
+  await authBackend.actualizarPerfil(cambios);
   cachePerfil = undefined;
+}
+
+export async function ingresarConGoogle(destino) {
+  await authBackend.ingresarConGoogle(destino);
 }
 
 export async function salir() {

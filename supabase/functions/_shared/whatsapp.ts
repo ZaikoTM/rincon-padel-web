@@ -27,3 +27,52 @@ export async function avisarEncargados(texto: string, tipo = "nueva_reserva") {
     await admin.from("avisos").insert({ tipo, destinatario: `${e.nombre} (${e.whatsapp})`, mensaje: texto, estado, error: err });
   }
 }
+
+/**
+ * WhatsApp AL JUGADOR con su turno confirmado. Se llama SOLO cuando Mercado Pago aprobó la seña
+ * (webhook-mercadopago), nunca antes.
+ *
+ * CallMeBot no sirve para esto (solo manda mensajes a tu propio número). Hace falta WhatsApp Cloud API de Meta:
+ *   - WA_TOKEN: token permanente de la app de Meta (secreto de Supabase, nunca en el front).
+ *   - WA_PHONE_ID: id del número de WhatsApp Business del club.
+ *   - WA_PLANTILLA: nombre de la plantilla aprobada (ej. "turno_confirmado"), idioma es_AR,
+ *     con 3 variables en el cuerpo: {{1}} nombre, {{2}} día y hora, {{3}} saldo a pagar en la cancha.
+ * Mientras no estén cargados, no envía nada y deja anotado el aviso como "sin configurar".
+ */
+// deno-lint-ignore no-explicit-any
+export async function avisarJugador(r: any, diaHora: string, saldo: string) {
+  if (!r?.celular) return;
+  const token = Deno.env.get("WA_TOKEN");
+  const phoneId = Deno.env.get("WA_PHONE_ID");
+  // Apagado hasta que el club tenga WhatsApp Business (decisión 14/12/2026): sin claves no hace nada.
+  if (!token || !phoneId) return;
+  const plantilla = Deno.env.get("WA_PLANTILLA") || "turno_confirmado";
+  const nombre = String(r.nombre || "").split(" ")[0] || "jugador";
+  const texto = `¡Hola ${nombre}! Tu turno en Rincón Pádel está confirmado: ${diaHora}. Saldo a pagar en la cancha: ${saldo}. ¡Nos vemos en la cancha! 🎾`;
+  let estado = "enviado", err: string | null = null;
+  try {
+    if (!token || !phoneId) {
+      estado = "sin_configurar";
+      throw new Error("Falta configurar WhatsApp Cloud API (WA_TOKEN y WA_PHONE_ID).");
+    }
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: r.celular,
+        type: "template",
+        template: {
+          name: plantilla,
+          language: { code: "es_AR" },
+          components: [{ type: "body", parameters: [nombre, diaHora, saldo].map((t) => ({ type: "text", text: t })) }],
+        },
+      }),
+    });
+    if (!res.ok) throw new Error(`WhatsApp ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  } catch (ex) {
+    if (estado !== "sin_configurar") estado = "error";
+    err = String((ex as Error).message ?? ex);
+  }
+  await admin.from("avisos").insert({ tipo: "turno_confirmado_jugador", destinatario: `${r.nombre} (${r.celular})`, mensaje: texto, estado, error: err });
+}

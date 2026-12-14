@@ -32,3 +32,22 @@ export async function subirImagen(archivo, carpeta, { maximo = 1280 } = {}) {
   const blob = await achicarImagen(archivo, maximo);
   return servidor.subirImagen(blob, carpeta);
 }
+
+export const VIDEO_MAX_MB = 50;
+const EXT_VIDEO = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+
+/** Sube un video tal cual (sin achicar). Máximo 50 MB, formatos MP4, WEBM o MOV. */
+export async function subirVideo(archivo, carpeta) {
+  const ext = EXT_VIDEO[archivo?.type];
+  if (!ext) throw new Error("El video tiene que ser MP4, WEBM o MOV.");
+  if (archivo.size > VIDEO_MAX_MB * 1024 * 1024) throw new Error(`El video pesa más de ${VIDEO_MAX_MB} MB. Recortalo o bajale la calidad y probá de nuevo.`);
+  return servidor.subirImagen(archivo, carpeta, ext);
+}
+
+/** Sube una foto o un video según el tipo de archivo. Devuelve { url, tipo }. */
+export async function subirMedio(archivo, carpeta) {
+  if (archivo?.type?.startsWith("video/")) return { url: await subirVideo(archivo, carpeta), tipo: "video" };
+  return { url: await subirImagen(archivo, carpeta), tipo: "foto" };
+}
+
+export const esVideo = (url) => /\.(mp4|webm|mov)(\?|$)/i.test(url || "") || /^data:video\//.test(url || "");

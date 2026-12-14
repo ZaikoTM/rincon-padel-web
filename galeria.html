@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Galería de fotos y videos · Rincón Pádel</title>
+  <meta name="description" content="Fotos y videos de los torneos, partidos y la cancha de Rincón Pádel en Villaguay. Descargalas y compartilas.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:title" content="Galería de fotos y videos · Rincón Pádel">
+  <meta property="og:description" content="Fotos y videos de los torneos, partidos y la cancha de Rincón Pádel en Villaguay. Descargalas y compartilas.">
+  <meta property="og:image" content="https://rinconpadel.com.ar/assets/og-rinconpadel.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Rincón Pádel">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="canonical" href="https://rinconpadel.com.ar/galeria.html">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/marca.css">
+</head>
+<body>
+  <div id="header"></div>
+  <main class="contenedor" id="contenido">
+    <div class="seccion__titulo" style="margin-top:8px"><h1 style="margin:0">Galería</h1></div>
+    <p class="texto-suave" style="margin-top:-4px">Fotos y videos de los torneos y del club. Tocá una para verla grande, descargarla o compartirla.</p>
+    <div class="albumes" id="albumes" role="group" aria-label="Álbumes"></div>
+    <div id="galeria"></div>
+  </main>
+  <div id="footer"></div>
+  <script defer src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/paginas/galeria.js"></script>
+</body>
+</html>

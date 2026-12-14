@@ -120,7 +120,7 @@ function pintarTorneo() {
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <div><h2 style="margin:0">${escapar(t.nombre)}</h2><div class="texto-suave">${rangoFechas(t)} · <span class="estado estado--${t.estado}">${ESTADOS_TORNEO[t.estado]}</span></div>
           <div class="texto-suave" style="font-size:.85rem">${escapar((FORMATOS_PARTIDO[t.formato_partido] || FORMATOS_PARTIDO.tradicional).nombre)} · Zonas de 4: ${t.formato_zonas === "todos" ? "todos contra todos" : "ganadores/perdedores"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} por categoría` : ""}${t.cierre_inscripcion ? ` · Cierra ${escapar(fechaHoraTexto(t.cierre_inscripcion))}` : ""}</div></div>
-        <div class="chips"><button class="btn btn--fantasma btn--chico" id="volver">← Torneos</button><button class="btn btn--fantasma btn--chico" id="editar">Editar</button><a class="btn btn--secundario btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}" target="_blank">Ver página</a></div>
+        <div class="chips"><button class="btn btn--fantasma btn--chico" id="volver">← Torneos</button><button class="btn btn--fantasma btn--chico" id="editar">Editar</button><button class="btn btn--fantasma btn--chico btn--peligro-suave" id="eliminar-torneo">Eliminar</button><a class="btn btn--secundario btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}" target="_blank">Ver página</a><a class="btn btn--primario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}&cat=${encodeURIComponent(ctx.categoria || "")}">📤 Compartir</a></div>
       </div>
     </div>
     <div class="subpestanas" id="sel-cat">${t.categorias.map((c) => `<button data-cat="${escapar(c)}" aria-selected="${c === ctx.categoria}">${escapar(c)} (${ctx.insc.filter((i) => i.categoria === c).length})</button>`).join("")}</div>
@@ -128,6 +128,10 @@ function pintarTorneo() {
     <div id="seccion"></div>`;
   $("#volver").onclick = lista;
   $("#editar").onclick = () => formTorneo(t);
+  $("#eliminar-torneo").onclick = async (e) => {
+    if (!(await confirmar(`¿Eliminar "${t.nombre}"? Se borran sus inscripciones, zonas, partidos, resultados y los bloqueos de cancha. No se puede deshacer.`, { peligro: true, si: "Eliminar torneo" }))) return;
+    conBoton($("#eliminar-torneo"), async () => { await S.eliminarTorneoCompleto(t); toast("Torneo eliminado."); ctx.torneo = null; lista(); });
+  };
   $("#sel-cat").onclick = (e) => { const b = e.target.closest("[data-cat]"); if (b) { ctx.categoria = b.dataset.cat; pintarTorneo(); } };
   $("#sel-sec").onclick = (e) => { const b = e.target.closest("[data-sec]"); if (b) { ctx.seccion = b.dataset.sec; pintarTorneo(); } };
   ({ inscripciones, zonas, fixture, resultados, llave })[ctx.seccion]();
@@ -152,7 +156,8 @@ function inscripciones() {
       <span class="item__sub">${i.celular1 ? `<a href="https://wa.me/${escapar(i.celular1)}" target="_blank" rel="noopener">${celularLegible(i.celular1)}</a>` : ""}${i.celular2 ? ` · <a href="https://wa.me/${escapar(i.celular2)}" target="_blank" rel="noopener">${celularLegible(i.celular2)}</a>` : ""}${i.disponibilidad ? ` · 🕒 ${escapar(i.disponibilidad)}` : ""}</span></div>
       <div class="item__acciones">
         <button class="btn ${i.pago_confirmado ? "btn--secundario" : "btn--primario"} btn--chico" data-pago="${i.id}">${i.pago_confirmado ? "Confirmada ✔" : "Confirmar"}</button>
-        <button class="btn btn--fantasma btn--chico" data-borrar="${i.id}">Borrar</button></div></div>`).join("") || `<div class="tarjeta vacio">Sin inscriptos en ${escapar(ctx.categoria)}.</div>`}</div>`;
+        <button class="btn btn--fantasma btn--chico" data-editar-insc="${i.id}">Editar</button>
+        <button class="btn btn--fantasma btn--chico btn--peligro-suave" data-borrar="${i.id}">Dar de baja</button></div></div>`).join("") || `<div class="tarjeta vacio">Sin inscriptos en ${escapar(ctx.categoria)}.</div>`}</div>`;
   $("#agregar").onclick = () => {
     const m = modal({ titulo: `Agregar pareja (${ctx.categoria})`, contenido: `<form class="form" id="f-p">
       <div class="campo"><label>Jugador 1</label><input name="jugador1" required></div><div class="campo"><label>Celular 1</label><input name="celular1" type="tel"></div>
@@ -178,11 +183,48 @@ function inscripciones() {
       const i = ctx.insc.find((x) => x.id === b.dataset.pago);
       await conBoton(b, () => S.actualizarInscripcion(i.id, { pago_confirmado: !i.pago_confirmado }));
       refrescar();
-    } else if (b.dataset.borrar && (await confirmar("¿Borrar esta inscripción?", { peligro: true, si: "Borrar" }))) {
-      await S.borrarInscripcion(b.dataset.borrar);
-      refrescar("Inscripción borrada.");
+    } else if (b.dataset.editarInsc) {
+      editarInscripcion(ctx.insc.find((x) => x.id === b.dataset.editarInsc));
+    } else if (b.dataset.borrar) {
+      const i = ctx.insc.find((x) => x.id === b.dataset.borrar);
+      const enZona = ctx.zonas.some((z) => (z.parejas || []).includes(i.id));
+      if (!(await confirmar(`¿Dar de baja a ${S.nombrePareja(i)}?${enZona ? " Ya está en una zona: sus partidos quedan sin rival, conviene volver a sortear o moverla." : ""}`, { peligro: true, si: "Dar de baja" }))) return;
+      await S.borrarInscripcion(i.id);
+      refrescar("Pareja dada de baja.");
     }
   };
+}
+
+function editarInscripcion(i) {
+  const m = modal({ titulo: "Editar pareja", contenido: `<form class="form" id="f-ei">
+    <div class="campo"><label>Jugador 1 (nombre y apellido)</label><input name="jugador1" required autocapitalize="words" value="${escapar(i.jugador1)}"></div>
+    <div class="campo"><label>Celular 1</label><input name="celular1" type="tel" inputmode="tel" value="${escapar(celularLegible(i.celular1) || "")}"></div>
+    <div class="campo"><label>Jugador 2 (nombre y apellido)</label><input name="jugador2" required autocapitalize="words" value="${escapar(i.jugador2)}"></div>
+    <div class="campo"><label>Celular 2</label><input name="celular2" type="tel" inputmode="tel" value="${escapar(celularLegible(i.celular2) || "")}"></div>
+    <div class="campo"><label>Categoría</label><select name="categoria">${ctx.torneo.categorias.map((c) => `<option ${c === i.categoria ? "selected" : ""}>${escapar(c)}</option>`).join("")}</select></div>
+    <div class="campo"><label>Disponibilidad</label><input name="disponibilidad" value="${escapar(i.disponibilidad || "")}"></div>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="pago" ${i.pago_confirmado ? "checked" : ""}> Inscripción confirmada</label>
+    <button class="btn btn--primario btn--bloque" type="submit">Guardar cambios</button></form>` });
+  const f = m.nodo.querySelector("#f-ei");
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const d = datosFormulario(f);
+    conBoton(e.submitter, async () => {
+      await S.actualizarInscripcion(i.id, { jugador1: S.nombrePropio(d.jugador1), jugador2: S.nombrePropio(d.jugador2), celular1: d.celular1 ? normalizarCelular(d.celular1) : null, celular2: d.celular2 ? normalizarCelular(d.celular2) : null, categoria: d.categoria, disponibilidad: d.disponibilidad || "", pago_confirmado: !!d.pago });
+      m.cerrar();
+      refrescar("Pareja actualizada.");
+    });
+  };
+}
+
+
+function htmlCrucesPosibles(torneo, zonas, partidos, nombreDe) {
+  const { cruces, ronda, siguiente } = S.crucesPosibles(torneo, zonas, partidos);
+  if (!cruces.length) return "";
+  const lado = (x) => (x ? `<span class="cruce__lado"><b>${escapar(x.etiqueta)}</b>${x.pareja ? `<small>${escapar(nombreDe(x.pareja))}</small>` : ""}</span>` : `<span class="cruce__lado cruce__lado--libre">Pasa directo${siguiente ? " a " + escapar(siguiente.toLowerCase()) : ""}</span>`);
+  return `<section class="tarjeta cruces-posibles"><h3>Posibles cruces de ${escapar(ronda.toLowerCase())}</h3>
+    <p class="texto-suave" style="margin:0 0 10px;font-size:.85rem">Así se arma la llave según cómo terminen las zonas. Los nombres aparecen cuando cada zona se completa.</p>
+    <div class="cruces">${cruces.map((c) => `<div class="cruce">${lado(c.a)}<span class="cruce__vs">vs</span>${lado(c.b)}</div>`).join("")}</div></section>`;
 }
 
 /* ---------------- Zonas ---------------- */
@@ -200,20 +242,22 @@ function zonas() {
           : `<li>Zonas de 4: 1º vs 4º y 2º vs 3º; después ganadores vs ganadores y perdedores vs perdedores. Pasan 3: el ganador del partido de ganadores${t.ventaja_primero === false ? "" : " (con ventaja: arranca una ronda más adelante)"}, el perdedor de ese partido y el ganador del de perdedores.</li>`}
         <li>Zonas de 3: todos contra todos, pasan 1º y 2º.</li>
       </ul>
-      <div class="chips"><button class="btn btn--primario btn--chico" id="armar">${zs.length ? "Volver a sortear zonas" : "Sortear zonas"}</button></div>
+      <div class="chips"><button class="btn btn--primario btn--chico" id="armar">${zs.length ? "Volver a sortear zonas" : "Sortear zonas"}</button>${zs.length ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="borrar-zonas">Borrar zonas</button>` : ""}</div>
       ${zs.length ? `<p class="texto-suave" style="margin:0;font-size:.85rem">Tocá una pareja para moverla de zona. Con "Editar posiciones" definís a mano quién pasa.</p>` : ""}
     </div>
     ${tablas.map(({ zona, tabla, clasifican, manual, terminada }) => `<div class="tarjeta" style="margin-bottom:10px">
       <div class="seccion__titulo" style="margin-bottom:8px"><h3 style="margin:0">${escapar(zona.nombre)} <span class="chip">${zona.formato === "gp" ? "Ganadores/perdedores" : "Todos contra todos"}</span>${manual ? ' <span class="chip">Posiciones a mano</span>' : ""}</h3>
         <button class="btn btn--fantasma btn--chico" data-posiciones="${zona.id}">Editar posiciones</button></div>
-      <div class="lista">${tabla.map((f) => `<button class="item enlace-zona ${f.posicion <= clasifican && terminada ? "item--pasa" : ""}" data-mover="${f.pareja}" data-zona="${zona.id}" style="cursor:pointer;color:inherit;font:inherit;text-align:left">${f.posicion}. ${escapar(nombre(f.pareja))} <span class="texto-suave">PG ${f.pg} · DS ${f.ds} · DG ${f.dg}</span>${f.posicion <= clasifican && terminada ? ` <span class="estado estado--ok">Pasa${f.posicion === 1 && zona.formato === "gp" && t.ventaja_primero !== false ? " con ventaja" : ""}</span>` : ""}</button>`).join("")}</div></div>`).join("")}`;
+      <div class="lista">${tabla.map((f) => `<button class="item enlace-zona ${f.posicion <= clasifican && terminada ? "item--pasa" : ""}" data-mover="${f.pareja}" data-zona="${zona.id}" style="cursor:pointer;color:inherit;font:inherit;text-align:left">${f.posicion}. ${escapar(nombre(f.pareja))} <span class="texto-suave">PG ${f.pg} · DS ${f.ds} · DG ${f.dg}</span>${f.posicion <= clasifican && terminada ? ` <span class="estado estado--ok">Pasa${f.posicion === 1 && zona.formato === "gp" && t.ventaja_primero !== false ? " con ventaja" : ""}</span>` : ""}</button>`).join("")}</div></div>`).join("")}
+    ${zs.length ? htmlCrucesPosibles(t, zs, ctx.partidos, nombre) : ""}`;
   $("#armar").onclick = async (e) => {
-    if (zs.length && !(await confirmar("Se borran las zonas y los partidos de esta categoría (con sus resultados). ¿Seguir?", { peligro: true, si: "Sí, sortear de nuevo" }))) return;
-    conBoton(e.currentTarget, async () => {
-      const r = await S.generarZonas(ctx.torneo, ctx.categoria);
-      refrescar(`${r.zonas} zonas y ${r.partidos} partidos generados.`);
-    });
+    if (zs.length && !(await confirmar("Se borran las zonas y los partidos de esta categoría (con sus resultados y la llave). ¿Seguir?", { peligro: true, si: "Sí, sortear de nuevo" }))) return;
+    conBoton($("#armar"), () => previaZonas());
   };
+  $("#borrar-zonas")?.addEventListener("click", async (e) => {
+    if (!(await confirmar(`¿Borrar las zonas de ${ctx.categoria}? Se borran también sus partidos, resultados y la llave.`, { peligro: true, si: "Borrar zonas" }))) return;
+    conBoton($("#borrar-zonas"), async () => { await S.borrarZonas(ctx.torneo, ctx.categoria); refrescar("Zonas borradas."); });
+  });
   $("#seccion").addEventListener("click", (e) => {
     const bp = e.target.closest("[data-posiciones]");
     if (bp) return editarPosiciones(tablas.find((x) => x.zona.id === bp.dataset.posiciones));
@@ -230,6 +274,27 @@ function zonas() {
       refrescar("Pareja movida.");
     };
   });
+}
+
+/** Sorteo con vista previa: el admin puede volver a sortear y recién guarda al confirmar. */
+async function previaZonas() {
+  let zonasPrevia = await S.sortearZonas(ctx.torneo, ctx.categoria);
+  const m = modal({ titulo: `Zonas de ${ctx.categoria}`, contenido: `<div id="pz"></div>` });
+  const pintar = () => {
+    m.nodo.querySelector("#pz").innerHTML = `<p class="texto-suave" style="margin-top:0">Revisalas antes de confirmar. Después podés mover parejas tocándolas.</p>
+      <div style="display:grid;gap:10px">${zonasPrevia.map((z) => `<div class="tarjeta"><strong>${escapar(z.nombre)}</strong> <span class="chip">${z.parejas.length} parejas</span>
+        <ol style="margin:6px 0 0;padding-left:20px">${z.parejas.map((p) => `<li>${escapar(nombre(p))}</li>`).join("")}</ol></div>`).join("")}</div>
+      <div class="acciones-fila carga-clases__pie" style="justify-content:space-between;margin-top:12px">
+        <button class="btn btn--fantasma" type="button" id="pz-otra">Sortear otra vez</button>
+        <button class="btn btn--primario" type="button" id="pz-ok">Confirmar zonas</button></div>`;
+    m.nodo.querySelector("#pz-otra").onclick = async () => { zonasPrevia = await S.sortearZonas(ctx.torneo, ctx.categoria); pintar(); };
+    m.nodo.querySelector("#pz-ok").onclick = (e) => conBoton(e.currentTarget, async () => {
+      const r = await S.guardarZonas(ctx.torneo, ctx.categoria, zonasPrevia);
+      m.cerrar();
+      refrescar(`Zonas confirmadas: ${r.zonas} zonas y ${r.partidos} partidos.`);
+    });
+  };
+  pintar();
 }
 
 function editarPosiciones({ zona, tabla, clasifican }) {
@@ -274,14 +339,19 @@ function fixture() {
   $("#seccion").innerHTML = `
     <form class="tarjeta form" id="f-fix">
       <p style="margin:0">Hay <strong>${sinHorario}</strong> partidos sin horario (todas las categorías). Elegí los horarios de cada día del torneo: se asignan partidos de ${t.duracion_partido_min || 75} min y la cancha queda bloqueada en Turnos.</p>
-      ${dias.map((d, i) => `<div class="fila-2" style="grid-template-columns:1.2fr 1fr 1fr;align-items:end">
+      ${dias.map((d, i) => `<div class="fila-fix">
         <div class="campo"><label>Día</label><input type="date" name="fecha${i}" value="${d}"></div>
         <div class="campo"><label>Desde</label><input type="time" name="desde${i}" value="${i === 0 ? "18:00" : "09:00"}"></div>
         <div class="campo"><label>Hasta</label><input type="time" name="hasta${i}" value="${i === 0 ? "00:30" : "23:59"}"></div></div>`).join("")}
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="reprogramar"> Reprogramar también los que ya tienen horario</label>
       <button class="btn btn--primario" type="submit">Asignar horarios</button>
     </form>
-    <section class="seccion"><h3>Cronograma</h3><div class="lista">${programados.map((p) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(p.inicio, p.fin))}</span><span class="item__sub">${escapar(p.categoria)} · ${escapar(nombre(p.pareja1))} vs ${escapar(nombre(p.pareja2))}</span></div></div>`).join("") || `<div class="vacio">Sin partidos programados.</div>`}</div></section>`;
+    <section class="seccion"><div class="seccion__titulo"><h3 style="margin:0">Avisar a las parejas por WhatsApp</h3><button class="btn btn--secundario btn--chico" id="avisar">Ver avisos</button></div>
+      <p class="texto-suave" style="margin-top:0;font-size:.88rem">Cuando confirmes los horarios, mandale a cada pareja el día y la hora de su próximo partido. Se abre WhatsApp con el mensaje listo; solo tocás Enviar.</p></section>
+    <section class="seccion"><h3>Cronograma</h3><div class="lista">${programados.map((p) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(p.inicio, p.fin))}</span><span class="item__sub">${escapar(p.categoria)} · ${escapar(S.etapaPartido(p, ctx.zonas))} · ${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))} vs ${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}</span></div>
+      <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-horario="${p.id}">Cambiar horario</button></div></div>`).join("") || `<div class="vacio">Sin partidos programados.</div>`}</div></section>`;
+  $("#seccion").onclick = (e) => { const b = e.target.closest("[data-horario]"); if (b) formHorarioPartido(ctx.partidos.find((x) => x.id === b.dataset.horario)); };
+  $("#avisar").onclick = avisosWhatsApp;
   $("#f-fix").onsubmit = (e) => {
     e.preventDefault();
     const d = datosFormulario(e.target);
@@ -291,6 +361,93 @@ function fixture() {
       await refrescar(r.sinLugar.length ? `Se programaron ${r.asignados.length}. Faltan lugares para ${r.sinLugar.length} partidos: ampliá los horarios.` : `Se programaron ${r.asignados.length} partidos.`);
     });
   };
+}
+
+function formHorarioPartido(p) {
+  const dur = Number(ctx.torneo.duracion_partido_min) || 75;
+  let fecha = ctx.torneo.fecha_inicio, hora = "18:00";
+  if (p.inicio) {
+    const loc = new Date(new Date(p.inicio).getTime() - 3 * 3600000);
+    if (loc.getUTCHours() < 6) loc.setUTCDate(loc.getUTCDate() - 1);
+    fecha = loc.toISOString().slice(0, 10);
+    hora = new Date(new Date(p.inicio).getTime() - 3 * 3600000).toISOString().slice(11, 16);
+  }
+  const m = modal({ titulo: "Horario del partido", contenido: `<form class="form" id="f-hp">
+    <p style="margin:0"><strong>${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))}</strong> vs <strong>${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}</strong></p>
+    <div class="fila-2"><div class="campo"><label>Día</label><input type="date" name="fecha" value="${fecha}" required></div>
+    <div class="campo"><label>Hora</label><input type="time" name="hora" step="300" value="${hora}" required></div></div>
+    <p class="texto-suave" style="margin:0;font-size:.85rem">Duración ${dur} min. Si el horario cae fuera de las jornadas del torneo, bloqueá la cancha desde el panel.</p>
+    <div class="acciones-fila" style="justify-content:space-between">
+      ${p.inicio ? `<button class="btn btn--fantasma" type="button" id="hp-quitar">Dejar sin horario</button>` : "<span></span>"}
+      <button class="btn btn--primario" type="submit">Guardar</button></div></form>` });
+  const f = m.nodo.querySelector("#f-hp");
+  m.nodo.querySelector("#hp-quitar")?.addEventListener("click", async () => { await S.cambiarHorarioPartido(p, null); m.cerrar(); refrescar("El partido quedó sin horario."); });
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const d = datosFormulario(f);
+    conBoton(e.submitter, async () => { await S.cambiarHorarioPartido(p, d.fecha, d.hora, dur); m.cerrar(); refrescar("Horario cambiado."); });
+  };
+}
+
+function formParejasPartido(p) {
+  const parejas = ctx.insc.filter((i) => i.categoria === ctx.categoria);
+  const ops = (sel) => `<option value="">A definir</option>${parejas.map((i) => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${escapar(S.nombrePareja(i))}</option>`).join("")}`;
+  const m = modal({
+    titulo: `Cambiar cruce · ${S.etapaPartido(p, ctx.zonas)}`,
+    contenido: `<form class="form" id="f-cruce">
+      <div class="campo"><label>Pareja de arriba</label><select name="p1">${ops(p.pareja1)}</select></div>
+      <div class="campo"><label>Pareja de abajo</label><select name="p2">${ops(p.pareja2)}</select></div>
+      <p class="texto-suave" style="margin:0;font-size:.85rem">Si el partido ya tiene resultado, borralo antes.</p>
+      <button class="btn btn--primario btn--bloque" type="submit">Guardar cruce</button></form>`,
+  });
+  m.nodo.querySelector("#f-cruce").onsubmit = (ev) => {
+    ev.preventDefault();
+    const d = datosFormulario(ev.target);
+    if (d.p1 && d.p1 === d.p2) return toast("Elegí dos parejas distintas.", "error");
+    conBoton(ev.submitter, async () => { await S.editarParejasPartido(p, d.p1, d.p2); m.cerrar(); refrescar("Cruce actualizado."); });
+  };
+}
+
+
+/** Lista de mensajes de WhatsApp: a cada pareja, su próximo partido con día, hora y rival. */
+function avisosWhatsApp() {
+  const t = ctx.torneo;
+  const ahora = new Date().toISOString();
+  const claveEnviados = `rp-avisos-${t.id}`;
+  const enviados = new Set(JSON.parse(localStorage.getItem(claveEnviados) || "[]"));
+  const proximos = [];
+  for (const i of ctx.insc) {
+    const p = ctx.partidos
+      .filter((x) => x.inicio && !x.sets && !x.bye && (x.pareja1 === i.id || x.pareja2 === i.id) && x.fin > ahora)
+      .sort((a, b) => (a.inicio > b.inicio ? 1 : -1))[0];
+    if (p) proximos.push({ i, p });
+  }
+  proximos.sort((a, b) => (a.p.inicio > b.p.inicio ? 1 : -1));
+  const enlace = `${location.origin}/torneo.html?t=${encodeURIComponent(t.slug)}`;
+  const texto = ({ i, p }, jugador) => {
+    const rival = p.pareja1 === i.id ? p.pareja2 : p.pareja1;
+    return `¡Hola ${jugador.split(" ")[0]}! 🎾 Te escribimos de Rincón Pádel.\n\nTu partido del torneo *${t.nombre}* (${i.categoria} · ${S.etapaPartido(p, ctx.zonas)}) es el *${fechaHoraTexto(p.inicio)}*${rival ? ` contra ${nombre(rival)}` : ""}.\n\nPor favor llegá 15 minutos antes. Cronograma y resultados: ${enlace}\n\n¡Te esperamos!`;
+  };
+  const filas = proximos.flatMap(({ i, p }) =>
+    [[i.jugador1, i.celular1], [i.jugador2, i.celular2]].map(([jug, cel]) => ({ i, p, jug, cel, id: `${p.id}|${p.inicio}|${cel || jug}` }))
+  );
+  const m = modal({
+    titulo: "Avisos por WhatsApp",
+    contenido: filas.length
+      ? `<p class="texto-suave" style="margin-top:0">${proximos.length} parejas con partido programado. Tocá cada botón: se abre WhatsApp con el mensaje escrito.</p>
+        <div class="lista">${filas.map((f) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(f.jug)}</span>
+          <span class="item__sub">${escapar(fechaHoraTexto(f.p.inicio))} · ${escapar(f.i.categoria)} · ${escapar(S.etapaPartido(f.p, ctx.zonas))}</span></div>
+          <div class="item__acciones">${f.cel ? `<a class="btn ${enviados.has(f.id) ? "btn--fantasma" : "btn--primario"} btn--chico" target="_blank" rel="noopener" data-aviso="${escapar(f.id)}" href="https://wa.me/${escapar(f.cel)}?text=${encodeURIComponent(texto(f, f.jug))}">${enviados.has(f.id) ? "Enviado ✔" : "Enviar"}</a>` : `<span class="texto-suave" style="font-size:.8rem">Sin celular</span>`}</div></div>`).join("")}</div>`
+      : `<div class="vacio">Todavía no hay partidos con horario. Programalos arriba y después volvé acá.</div>`,
+  });
+  m.nodo.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-aviso]");
+    if (!a) return;
+    enviados.add(a.dataset.aviso);
+    localStorage.setItem(claveEnviados, JSON.stringify([...enviados]));
+    a.textContent = "Enviado ✔";
+    a.classList.replace("btn--primario", "btn--fantasma");
+  });
 }
 
 /* ---------------- Resultados, en vivo y fotos ---------------- */
@@ -312,26 +469,44 @@ function resultados() {
         <span class="item__titulo">${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))}</span><span class="item__titulo">${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}</span></div>
         <div class="item__acciones" style="align-items:center">
           ${listo ? `<input name="res" placeholder="${f.ejemplo}" value="${escapar(resultadoTexto(p.sets))}" style="width:130px;padding:8px 10px;background:var(--superficie-2);border:1px solid var(--borde);border-radius:8px;color:var(--texto)">
-          <button class="btn btn--primario btn--chico" type="submit">${p.sets ? "Corregir" : "Guardar"}</button>
-          ${p.sets ? `<button class="btn btn--fantasma btn--chico" type="button" data-borrar="${p.id}">Borrar</button>` : `<button class="btn btn--vivo btn--chico" type="button" data-vivo="${p.id}">${p.en_vivo ? "Marcador" : "En vivo"}</button>`}
+          <button class="btn btn--primario btn--chico" type="submit">${p.sets ? "Editar resultado" : "Confirmar resultado"}</button>
+          ${p.sets ? `<span class="estado estado--ok">Confirmado ✔</span><button class="btn btn--fantasma btn--chico" type="button" data-borrar="${p.id}">Borrar resultado</button>` : `<button class="btn btn--vivo btn--chico" type="button" data-vivo="${p.id}">${p.en_vivo ? "Marcador" : "En vivo"}</button>`}
           <button class="btn btn--fantasma btn--chico" type="button" data-fotos="${p.id}">📷 ${(p.fotos || []).length || ""}</button>` : `<span class="texto-suave" style="font-size:.85rem">Esperando ronda anterior</span>`}
+          ${p.sets ? "" : `<button class="btn btn--fantasma btn--chico" type="button" data-cruce="${p.id}">Cambiar cruce</button>`}
+          <button class="btn btn--fantasma btn--chico" type="button" data-horario="${p.id}">🕒 Horario</button>
+          ${p.fase === "zona" ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" type="button" data-eliminar="${p.id}">Eliminar partido</button>` : ""}
         </div></form>`;
     }).join("") || `<div class="tarjeta vacio">No hay partidos en ${escapar(ctx.categoria)} todavía.</div>`}</div>`;
   $$("#seccion form[data-partido]").forEach((fm) =>
     fm.addEventListener("submit", (e) => {
       e.preventDefault();
       const p = ctx.partidos.find((x) => x.id === fm.dataset.partido);
-      conBoton(e.submitter, async () => {
-        await S.cargarResultado(p, fm.res.value, ctx.partidos, ctx.torneo);
-        await refrescar("Resultado guardado.");
+      let previa;
+      try { previa = S.previaResultado(p, fm.res.value, ctx.torneo); } catch (err) { return toast(err.message, "error"); }
+      confirmar(`${resultadoTexto(previa.sets)} · Gana ${nombre(previa.ganador)}.${p.sets ? " Se reemplaza el resultado anterior." : ""}`, { titulo: "¿Confirmar resultado?", si: "Confirmar" }).then((ok) => {
+        if (!ok) return;
+        conBoton(e.submitter, async () => {
+          await S.cargarResultado(p, fm.res.value, ctx.partidos, ctx.torneo);
+          await refrescar("Resultado confirmado.");
+        });
       });
     })
   );
   $("#seccion").addEventListener("click", async (e) => {
     const b = e.target.closest("button[type=button]");
     if (!b) return;
-    const p = ctx.partidos.find((x) => x.id === (b.dataset.borrar || b.dataset.vivo || b.dataset.fotos));
-    if (b.dataset.borrar) { await S.borrarResultado(p); refrescar("Resultado borrado."); }
+    const p = ctx.partidos.find((x) => x.id === (b.dataset.borrar || b.dataset.vivo || b.dataset.fotos || b.dataset.cruce || b.dataset.horario || b.dataset.eliminar));
+    if (!p) return;
+    if (b.dataset.borrar) {
+      if (!(await confirmar("¿Borrar el resultado de este partido? Vuelve a quedar sin jugar.", { peligro: true, si: "Borrar resultado" }))) return;
+      await S.borrarResultado(p, ctx.partidos); refrescar("Resultado borrado.");
+    }
+    if (b.dataset.cruce) formParejasPartido(p);
+    if (b.dataset.horario) formHorarioPartido(p);
+    if (b.dataset.eliminar) {
+      if (!(await confirmar(`¿Eliminar el partido ${nombre(p.pareja1)} vs ${nombre(p.pareja2)}?`, { peligro: true, si: "Eliminar partido" }))) return;
+      await conBoton(b, () => S.eliminarPartido(p)); refrescar("Partido eliminado.");
+    }
     if (b.dataset.vivo) enVivo(p);
     if (b.dataset.fotos) fotosPartido(p);
   });
@@ -390,21 +565,40 @@ function fotosPartido(p) {
 }
 
 /* ---------------- Llave ---------------- */
+/** Vista previa de la llave: se guarda recién al tocar "Confirmar llave". */
+async function previaLlave() {
+  const plan = await S.planLlave(ctx.torneo, ctx.categoria);
+  const filas = plan.filas.map((f, i) => ({ ...f, id: "previa-" + i }));
+  const rondasPrevia = S.rondasDeLlave(filas, ctx.categoria);
+  const m = modal({ titulo: `Llave de ${ctx.categoria}`, contenido: `<p class="texto-suave" style="margin-top:0">${plan.clasificados} parejas clasificadas · ${plan.partidos} partidos.${plan.sinBye ? ` Atención: ${plan.sinBye} primeros no pueden arrancar más adelante por la cantidad de parejas.` : ""} Revisá los cruces y confirmá. Después podés cambiar cualquier partido con "Cambiar".</p>
+    <div style="overflow-x:auto">${dibujarLlave(rondasPrevia, nombre)}</div>
+    <div class="acciones-fila carga-clases__pie" style="justify-content:space-between;margin-top:12px">
+      <button class="btn btn--fantasma" type="button" id="pl-no">Cancelar</button>
+      <button class="btn btn--primario" type="button" id="pl-ok">Confirmar llave</button></div>` });
+  m.nodo.querySelector("#pl-no").onclick = () => m.cerrar();
+  m.nodo.querySelector("#pl-ok").onclick = (e) => conBoton(e.currentTarget, async () => {
+    await S.guardarLlave(ctx.torneo, ctx.categoria, plan.filas);
+    m.cerrar();
+    refrescar(`Llave confirmada: ${plan.partidos} partidos. Cargá los horarios en "Horarios".`);
+  });
+}
+
 function llave() {
   const rondas = S.rondasDeLlave(ctx.partidos, ctx.categoria);
   $("#seccion").innerHTML = `<div class="tarjeta" style="display:grid;gap:10px;margin-bottom:14px">
       <p style="margin:0">Cuando terminen las zonas, generá la llave con los que pasan de cada zona. Se evita que dos parejas de la misma zona se crucen temprano.
       ${ctx.torneo.ventaja_primero === false ? "" : "Los 1º de zonas de 4 arrancan una ronda más adelante."}</p>
       <p class="texto-suave" style="margin:0;font-size:.85rem">Para cambiar a mano quién juega un partido, tocá "Cambiar" en ese partido.</p>
-      <div class="chips"><button class="btn btn--primario btn--chico" id="gen">${rondas.length ? "Regenerar llave" : "Generar llave"}</button></div></div>
+      <div class="chips"><button class="btn btn--primario btn--chico" id="gen">${rondas.length ? "Regenerar llave" : "Generar llave"}</button>${rondas.length ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="borrar-llave">Borrar llave</button>` : ""}</div></div>
     ${dibujarLlave(rondas, nombre, { editable: true })}`;
   $("#gen").onclick = async (e) => {
     if (rondas.length && !(await confirmar("Se borra la llave actual con sus resultados. ¿Seguir?", { peligro: true, si: "Regenerar" }))) return;
-    conBoton(e.currentTarget, async () => {
-      const r = await S.generarLlaveDesdeZonas(ctx.torneo, ctx.categoria);
-      refrescar(`Llave generada: ${r.partidos} partidos.${r.sinBye ? ` Atención: ${r.sinBye} primeros no pudieron arrancar más adelante por la cantidad de parejas; ajustalo a mano si hace falta.` : ""} Cargá los horarios en "Horarios".`);
-    });
+    conBoton($("#gen"), () => previaLlave());
   };
+  $("#borrar-llave")?.addEventListener("click", async (e) => {
+    if (!(await confirmar(`¿Borrar la llave de ${ctx.categoria} con sus resultados? Las zonas no se tocan.`, { peligro: true, si: "Borrar llave" }))) return;
+    conBoton($("#borrar-llave"), async () => { await S.borrarLlave(ctx.torneo, ctx.categoria); refrescar("Llave borrada."); });
+  });
   $("#seccion").addEventListener("click", (e) => {
     const b = e.target.closest("[data-editar-llave]");
     if (!b) return;

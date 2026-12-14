@@ -28,6 +28,8 @@ export const repo = {
   async listar(tabla, filtro) { return chequear(await aplicar(sb().from(tabla).select("*"), filtro)); },
   async obtener(tabla, campo, valor) { return chequear(await sb().from(tabla).select("*").eq(campo, valor).maybeSingle()); },
   async insertar(tabla, fila) { return chequear(await sb().from(tabla).insert(fila).select().single()); },
+  /** Inserta sin pedir la fila de vuelta (para tablas que el público puede escribir pero no leer). */
+  async insertarSinLeer(tabla, fila) { chequear(await sb().from(tabla).insert(fila)); },
   async insertarVarios(tabla, filas) { return chequear(await sb().from(tabla).insert(filas).select()); },
   async actualizar(tabla, id, cambios, campo = "id") { return chequear(await sb().from(tabla).update(cambios).eq(campo, id).select().single()); },
   async borrar(tabla, id, campo = "id") { chequear(await sb().from(tabla).delete().eq(campo, id)); },
@@ -82,6 +84,14 @@ export const auth = {
     if (error) throw traducir(error);
   },
   async salir() { await sb().auth.signOut(); },
+  /** Login / registro con Google. Vuelve a la web ya con la sesión iniciada. */
+  async ingresarConGoogle(destino = "mi-cuenta.html") {
+    const { error } = await sb().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${location.origin}/${destino}`, queryParams: { prompt: "select_account" } },
+    });
+    if (error) throw traducir(error);
+  },
 };
 
 async function funcion(nombre, body) {
@@ -117,9 +127,9 @@ export const servidor = {
   },
   async notificarEncargados(reserva) { return funcion("notificar-encargados", { reserva_id: reserva.id }); },
   /** Sube una imagen al bucket público "publico" de Supabase Storage y devuelve su URL. */
-  async subirImagen(blob, carpeta = "varios") {
-    const ruta = `${carpeta}/${crypto.randomUUID()}.jpg`;
-    chequear(await sb().storage.from("publico").upload(ruta, blob, { contentType: blob.type || "image/jpeg", upsert: false }));
+  async subirImagen(blob, carpeta = "varios", extension = "jpg") {
+    const ruta = `${carpeta}/${crypto.randomUUID()}.${extension}`;
+    chequear(await sb().storage.from("publico").upload(ruta, blob, { contentType: blob.type || "image/jpeg", upsert: false, cacheControl: "31536000" }));
     return sb().storage.from("publico").getPublicUrl(ruta).data.publicUrl;
   },
   async reiniciarDemo() {},
