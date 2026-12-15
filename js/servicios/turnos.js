@@ -164,7 +164,7 @@ export async function verificarLibre(fecha, inicio, fin, ignorarId = null) {
   if (choque) throw new Error("Ese horario se superpone con otra reserva, un bloqueo o un turno fijo.");
 }
 
-export async function crearReservaManual({ fecha, inicio, duracion, nombre, celular, senaPagada, notas }) {
+export async function crearReservaManual({ fecha, inicio, duracion, nombre, celular, senaPagada, saldoCobrado = false, notas }) {
   const reglas = await obtenerReglas();
   const tarifa = reglas.duraciones.find((d) => d.minutos === duracion);
   await verificarLibre(fecha, inicio, inicio + duracion);
@@ -178,8 +178,8 @@ export async function crearReservaManual({ fecha, inicio, duracion, nombre, celu
     estado: "confirmada",
     precio_total: tarifa ? tarifa.precio : 0,
     sena: tarifa ? sena(tarifa.precio, reglas.porcentajeSena) : 0,
-    sena_pagada: Boolean(senaPagada),
-    saldo_cobrado: false,
+    sena_pagada: Boolean(senaPagada || saldoCobrado),
+    saldo_cobrado: Boolean(saldoCobrado),
     notas: notas || null,
   });
   try { await servidor.notificarEncargados(reserva); } catch (e) { console.warn("[turnos] aviso", e); }
