@@ -4,7 +4,7 @@
  * 2) Crea el pago de la seña en Mercado Pago (Checkout Pro) a nombre de "Rincón Pádel".
  * Variables: MP_ACCESS_TOKEN (misma cuenta que NikaMed), SITE_URL (https://rinconpadel.com.ar).
  */
-import { corsHeaders, json, error } from "../_shared/cors.ts";
+import { corsHeaders, json, error, usarOrigen } from "../_shared/cors.ts";
 import { admin, usuarioDe } from "../_shared/supabase.ts";
 import { fechaHora } from "../_shared/mensajes.ts";
 
@@ -13,6 +13,7 @@ const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
 const FUNCIONES_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1`;
 
 Deno.serve(async (req) => {
+  usarOrigen(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const { inicio, duracion_min, nombre, celular } = await req.json();

@@ -3,11 +3,12 @@
  * Body: { accion: "clave" } → clave pública VAPID (para suscribirse)
  *       { accion: "suscribir", suscripcion, dispositivo } | { accion: "desuscribir", endpoint } | { accion: "probar" }
  */
-import { corsHeaders, json, error } from "../_shared/cors.ts";
+import { corsHeaders, json, error, usarOrigen } from "../_shared/cors.ts";
 import { admin, usuarioDe, esAdmin } from "../_shared/supabase.ts";
 import { avisarPorPush, pushListo, VAPID_PUBLIC } from "../_shared/push.ts";
 
 Deno.serve(async (req) => {
+  usarOrigen(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const usuario = await usuarioDe(req);
   if (!(await esAdmin(usuario?.id))) return error("Solo administradores.", 403);

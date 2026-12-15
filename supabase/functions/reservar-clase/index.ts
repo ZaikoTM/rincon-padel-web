@@ -1,10 +1,11 @@
 /** reservar-clase — reserva una clase (ocupa la cancha, sin seña online) y avisa a los encargados. */
-import { corsHeaders, json, error } from "../_shared/cors.ts";
+import { corsHeaders, json, error, usarOrigen } from "../_shared/cors.ts";
 import { admin, usuarioDe } from "../_shared/supabase.ts";
 import { mensajeNuevaReserva } from "../_shared/mensajes.ts";
 import { avisarEncargados } from "../_shared/whatsapp.ts";
 
 Deno.serve(async (req) => {
+  usarOrigen(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const { profesor_id, inicio, fin, nombre, celular } = await req.json();
