@@ -297,6 +297,70 @@ function formSemana(dueno, planes, s = {}, alGuardar) {
   };
 }
 
+/** Sumar alumnos a un grupo: buscador, selección múltiple y alta rápida de un alumno nuevo. */
+function formAgregarAlGrupo(grupo, alGuardar) {
+  const yaEstan = new Set(st.miembros.filter((x) => x.grupo_id === grupo.id).map((x) => x.alumno_id));
+  const elegidos = new Set();
+  let q = "", cambio = false;
+  const m = modal({
+    titulo: `Agregar alumnos a ${grupo.nombre}`,
+    alCerrar: () => { if (cambio) alGuardar(); },
+    contenido: `<div class="form al-agregar">
+      <div class="campo" style="margin:0"><input type="search" id="ag-buscar" placeholder="Buscar por nombre o celular…" aria-label="Buscar alumno" autocomplete="off"></div>
+      <div class="al-agregar__lista" id="ag-lista" role="group" aria-label="Alumnos"></div>
+      <details class="al-agregar__nuevo" id="ag-nuevo-det"><summary>+ Crear un alumno nuevo</summary>
+        <form id="ag-nuevo" class="al-agregar__nuevo-form">
+          <div class="fila-2"><div class="campo"><label>Nombre</label><input name="nombre" required autocomplete="off"></div><div class="campo"><label>Apellido</label><input name="apellido" autocomplete="off"></div></div>
+          <div class="campo"><label>Celular (opcional)</label><input name="celular" type="tel" inputmode="tel" placeholder="3455454907"></div>
+          <button class="btn btn--secundario btn--bloque" type="submit">Crear y sumar al grupo</button>
+        </form></details>
+      <div class="carga-clases__pie"><button class="btn btn--primario btn--bloque btn--grande" id="ag-guardar" disabled>Elegí alumnos</button></div>
+    </div>`,
+  });
+  const $m = (sel) => m.nodo.querySelector(sel);
+  const pintar = () => {
+    const t = q.trim().toLowerCase();
+    const lista = st.alumnos.filter((a) => (a.activo !== false || elegidos.has(a.id)) && (!t || `${A.nombreAlumno(a)} ${a.celular || ""}`.toLowerCase().includes(t)));
+    $m("#ag-lista").innerHTML = lista.map((a) => {
+      const esta = yaEstan.has(a.id);
+      return `<label class="al-agregar__fila${esta ? " al-agregar__fila--ya" : ""}"><input type="checkbox" value="${a.id}" ${esta || elegidos.has(a.id) ? "checked" : ""} ${esta ? "disabled" : ""}>
+        <span class="al-avatar al-avatar--chico" aria-hidden="true">${escapar(iniciales(A.nombreAlumno(a)))}</span>
+        <span class="al-agregar__txt"><b>${escapar(A.nombreAlumno(a))}</b><small>${[a.celular ? celularLegible(a.celular) : "", a.categoria ? nombreLargo(a.categoria) : "", esta ? "Ya está en el grupo" : ""].filter(Boolean).map(escapar).join(" · ") || "&nbsp;"}</small></span></label>`;
+    }).join("") || `<p class="texto-suave" style="margin:8px 4px">${st.alumnos.length ? "No hay alumnos con ese nombre." : "Todavía no cargaste alumnos."} Crealo abajo.</p>`;
+    const b = $m("#ag-guardar");
+    b.disabled = !elegidos.size;
+    b.textContent = elegidos.size ? `Agregar ${elegidos.size} alumno${elegidos.size === 1 ? "" : "s"} al grupo` : "Elegí alumnos";
+  };
+  $m("#ag-buscar").oninput = (e) => { q = e.target.value; pintar(); };
+  $m("#ag-lista").onchange = (e) => { const c = e.target.closest("input[type=checkbox]"); if (!c) return; c.checked ? elegidos.add(c.value) : elegidos.delete(c.value); pintar(); };
+  if (!st.alumnos.length) $m("#ag-nuevo-det").open = true;
+  $m("#ag-nuevo").onsubmit = (e) => {
+    e.preventDefault();
+    const f = e.target, d = datosFormulario(f);
+    const cel = d.celular ? normalizarCelular(d.celular) : null;
+    if (d.celular && !cel) return toast("Revisá el celular: característica sin 0 y número sin 15.", "error");
+    conBoton(e.submitter, async () => {
+      const nuevo = await A.guardarAlumno({ nombre: d.nombre.trim(), apellido: d.apellido.trim(), celular: cel, activo: true });
+      await A.sumarAlGrupo(grupo.id, nuevo.id);
+      st.alumnos.push(nuevo); st.alumnos.sort(A.porNombre);
+      st.miembros.push({ grupo_id: grupo.id, alumno_id: nuevo.id });
+      yaEstan.add(nuevo.id);
+      cambio = true;
+      f.reset();
+      toast(`${nuevo.nombre} creado y sumado al grupo.`);
+      pintar();
+    });
+  };
+  $m("#ag-guardar").onclick = (e) => conBoton(e.currentTarget, async () => {
+    for (const id of elegidos) await A.sumarAlGrupo(grupo.id, id);
+    toast(`${elegidos.size === 1 ? "Alumno agregado" : elegidos.size + " alumnos agregados"} al grupo.`);
+    cambio = true;
+    m.cerrar();
+  });
+  pintar();
+  setTimeout(() => $m("#ag-buscar").focus(), 50);
+}
+
 /* =================== FICHA =================== */
 async function ficha(dueno) {
   const alumno = dueno.alumno_id ? st.alumnos.find((a) => a.id === dueno.alumno_id) : null;
@@ -343,8 +407,8 @@ async function ficha(dueno) {
         </div>
       </div>
 
-      ${grupo ? `<div class="tarjeta al-bloque"><div class="al-bloque__tit"><h3>Alumnos del grupo</h3><button class="btn btn--secundario btn--chico" id="al-miembros">Editar alumnos</button></div>
-        ${miembros.length ? `<div class="al-miembros">${miembros.map((a) => `<button type="button" class="al-miembro" data-ir-alumno="${a.id}"><span class="al-avatar al-avatar--chico" aria-hidden="true">${escapar(iniciales(A.nombreAlumno(a)))}</span>${escapar(A.nombreAlumno(a))}${a.categoria ? `<small>${escapar(a.categoria)}</small>` : ""}</button>`).join("")}</div>` : `<p class="texto-suave" style="margin:0">Todavía no hay alumnos en este grupo.</p>`}
+      ${grupo ? `<div class="tarjeta al-bloque"><div class="al-bloque__tit"><h3>Alumnos del grupo <small class="texto-suave">(${miembros.length})</small></h3><button class="btn btn--primario btn--chico" id="al-agregar-miembros">+ Agregar alumnos</button></div>
+        ${miembros.length ? `<div class="al-miembros">${miembros.map((a) => `<span class="al-miembro-wrap"><button type="button" class="al-miembro" data-ir-alumno="${a.id}"><span class="al-avatar al-avatar--chico" aria-hidden="true">${escapar(iniciales(A.nombreAlumno(a)))}</span>${escapar(A.nombreAlumno(a))}${a.categoria ? `<small>${escapar(a.categoria)}</small>` : ""}</button><button type="button" class="al-miembro__quitar" data-quitar-miembro="${a.id}" aria-label="Quitar a ${escapar(A.nombreAlumno(a))} del grupo" title="Quitar del grupo">✕</button></span>`).join("")}</div>` : `<button type="button" class="al-vacio-mini al-vacio-mini--boton" id="al-agregar-vacio"><span aria-hidden="true">👥</span><span><b>Este grupo todavía no tiene alumnos.</b> Tocá acá para sumar alumnos que ya cargaste o crear uno nuevo.</span></button>`}
       </div>` : ""}
 
       <div class="al-grid">
@@ -413,7 +477,11 @@ async function ficha(dueno) {
     formPlan(dueno, {}, async () => { if (activo) await A.actualizarPlan(activo.id, { estado: "terminado" }); volverAFicha(); });
   };
   $("#al-semana-nueva").onclick = () => formSemana(dueno, planes, {}, volverAFicha);
-  if (grupo) $("#al-miembros").onclick = () => formGrupo(grupo, volverAFicha);
+  if (grupo) {
+    const agregar = () => formAgregarAlGrupo(grupo, volverAFicha);
+    $("#al-agregar-miembros").onclick = agregar;
+    if ($("#al-agregar-vacio")) $("#al-agregar-vacio").onclick = agregar;
+  }
 
   panelRef.querySelector(".al-ficha").onclick = async (e) => {
     const b = e.target.closest("button");
@@ -421,6 +489,13 @@ async function ficha(dueno) {
     const d = b.dataset;
     if (d.irGrupo) return ficha({ grupo_id: d.irGrupo });
     if (d.irAlumno) return ficha({ alumno_id: d.irAlumno });
+    if (d.quitarMiembro) {
+      const a = st.alumnos.find((x) => x.id === d.quitarMiembro);
+      if (!(await confirmar(`¿Quitar a ${A.nombreAlumno(a)} de "${grupo.nombre}"? El alumno no se borra.`, { si: "Quitar" }))) return;
+      await A.quitarDelGrupo(grupo.id, d.quitarMiembro);
+      toast("Quitado del grupo.");
+      return volverAFicha();
+    }
     if (d.editarPlan) return formPlan(dueno, planes.find((p) => p.id === d.editarPlan), volverAFicha);
     if (d.terminarPlan) { await A.actualizarPlan(d.terminarPlan, { estado: "terminado" }); toast("Plan terminado. ¡Bien ahí!"); return volverAFicha(); }
     if (d.reactivarPlan) {

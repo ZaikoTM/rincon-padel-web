@@ -16,6 +16,7 @@ import { subirImagen, subirMedio, esVideo } from "../servicios/archivos.js";
 import * as Club from "../servicios/club.js";
 import { listarTorneos } from "../servicios/torneos.js";
 import { ICONOS } from "../componentes/iconos.js";
+import { montarMenuAdmin, TABS } from "../componentes/menuAdmin.js";
 import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
 import { estadoPush, activarPush, desactivarPush, probarPush } from "../push.js";
 
@@ -28,29 +29,34 @@ let fechaAgenda = hoyAR();
 (async function iniciar() {
   const perfil = await requerirSesion({ admin: true });
   if (!perfil) return;
-  $$("#tabs-admin [data-tab]").forEach((b) =>
-    b.addEventListener("click", () => {
-      $$("#tabs-admin [data-tab]").forEach((x) => x.setAttribute("aria-selected", x === b));
-      abrir(b.dataset.tab);
-    })
-  );
+  const menu = montarMenuAdmin($("#tabs-admin"), (t) => { menu.marcar(t); abrir(t); scrollTo({ top: 0, behavior: "smooth" }); });
   const inicial = location.hash.slice(1).split("?")[0];
-  const tabInicial = $(`#tabs-admin [data-tab="${CSS.escape(inicial)}"]`) ? inicial : "agenda";
-  $$("#tabs-admin [data-tab]").forEach((x) => x.setAttribute("aria-selected", x.dataset.tab === tabInicial));
+  const tabInicial = TABS.includes(inicial) ? inicial : "agenda";
+  menu.marcar(tabInicial);
   abrir(tabInicial);
   addEventListener("hashchange", () => {
     const t = location.hash.slice(1).split("?")[0];
-    const b = $(`#tabs-admin [data-tab="${CSS.escape(t)}"]`);
-    if (b && b.getAttribute("aria-selected") !== "true") b.click();
+    if (TABS.includes(t) && t !== tabActual) { menu.marcar(t); abrir(t); }
   });
 })();
 
+let tabActual = null;
 function abrir(tab) {
+  tabActual = tab;
   panel.onclick = null;
   if (location.hash.slice(1).split("?")[0] !== tab) history.replaceState(null, "", "#" + tab);
-  const consultas = () => import("./admin-consultas.js").then((m) => m.pestañaConsultas(panel));
-  const registro = () => import("./admin-consultas.js").then((m) => m.pestañaRegistro(panel));
-  const alumnos = () => import("./admin-alumnos.js").then((m) => m.pestañaAlumnos(panel));
+  // Si una sección no carga (por ejemplo, justo después de una actualización), se muestra el aviso en su lugar.
+  const cargar = (archivo, fn) => () => {
+    cargando(panel);
+    return import(archivo).then((m) => m[fn](panel)).catch(() => {
+      if (tabActual !== tab) return;
+      panel.innerHTML = `<div class="tarjeta vacio"><strong>No se pudo abrir esta sección.</strong><span class="texto-suave">Seguramente la web se actualizó recién. Recargá la página.</span><button class="btn btn--primario" id="pa-recargar">Recargar</button></div>`;
+      $("#pa-recargar").onclick = () => location.reload();
+    });
+  };
+  const consultas = cargar("./admin-consultas.js", "pestañaConsultas");
+  const registro = cargar("./admin-consultas.js", "pestañaRegistro");
+  const alumnos = cargar("./admin-alumnos.js", "pestañaAlumnos");
   ({ agenda, consultas, fijos, bloqueos, clases, alumnos, club, caja, estadisticas, config, registro })[tab]();
 }
 

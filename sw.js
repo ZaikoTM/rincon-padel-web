@@ -4,7 +4,7 @@
  * - Páginas HTML: red primero (siempre lo último), cache si no hay internet.
  * - Supabase / Mercado Pago: nunca se cachean.
  */
-const VERSION = "rp-v13";
+const VERSION = "rp-v14";
 const ESTATICOS = [
   "/", "/index.html", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/ranking.html",
   "/calendario.html", "/galeria.html", "/mi-cuenta.html", "/bienvenida.html", "/offline.html",
@@ -27,15 +27,15 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
 
-  if (e.request.mode === "navigate" || url.pathname.endsWith(".html")) {
+  // HTML, JS, CSS y JSON: primero la red (así nunca se mezclan versiones), la copia guardada solo sin conexión.
+  if (e.request.mode === "navigate" || /\.(html|js|mjs|css|json)$/.test(url.pathname)) {
     e.respondWith(
       fetch(e.request)
         .then((r) => {
-          const copia = r.clone();
-          caches.open(VERSION).then((c) => c.put(e.request, copia));
+          if (r.ok) { const copia = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copia)); }
           return r;
         })
-        .catch(() => caches.match(e.request).then((r) => r || caches.match("/offline.html")))
+        .catch(() => caches.match(e.request).then((r) => r || (e.request.mode === "navigate" ? caches.match("/offline.html") : Response.error())))
     );
     return;
   }

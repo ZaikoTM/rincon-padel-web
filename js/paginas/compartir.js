@@ -29,6 +29,8 @@ function diaClave(iso) {
 const st = { torneo: null, insc: [], zonas: [], partidos: [], tipo: "cronograma", categoria: "", dia: "", ronda: "todas", formato: "historia", fondo: "neon", titulo: "", pagina: 0, paginas: 1 };
 const imagenes = {};
 
+/** Foto de la cancha sin logo (el logo ya va en el flyer); si no está, usa la de siempre. */
+const cargarFondoCancha = async () => (await cargarImagen("assets/fotos/cancha-flyer.webp")) || (await cargarImagen("assets/fotos/cancha-flyer.jpg")) || cargarImagen("assets/fotos/cancha-2.webp");
 const cargarImagen = (src, cors = false) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const TIPOS = [["invitacion", "📣 Invitación"], ["cronograma", "🕒 Cronograma"], ["llave", "🏆 Llave"], ["zonas", "📋 Zonas"], ["inscriptos", "👥 Inscriptos"], ["campeones", "🥇 Campeones"]];
 
@@ -43,7 +45,7 @@ const TIPOS = [["invitacion", "📣 Invitación"], ["cronograma", "🕒 Cronogra
     raiz.innerHTML = `<div class="tarjeta vacio">😕 ${escapar(e.message || "No pudimos cargar el torneo.")} <a href="torneos.html">Ver torneos</a></div>`;
     return;
   }
-  [imagenes.logo, imagenes.foto, imagenes.flyer] = await Promise.all([cargarImagen("assets/logo.png"), cargarImagen("assets/fotos/cancha-2.webp"), cargarImagen(st.torneo.afiche_url, true)]);
+  [imagenes.logo, imagenes.foto, imagenes.flyer] = await Promise.all([cargarImagen("assets/logo.png"), cargarFondoCancha(), cargarImagen(st.torneo.afiche_url, true)]);
   try { await Promise.all(["900 60px Montserrat", "800 40px Montserrat", "700 30px Inter", "400 30px Inter"].map((f) => document.fonts.load(f))); } catch {}
   const cats = st.torneo.categorias;
   st.categoria = cats.includes(q.get("cat")) ? q.get("cat") : cats[0];

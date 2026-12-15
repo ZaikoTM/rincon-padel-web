@@ -1,0 +1,85 @@
+/**
+ * Menú del Panel del club: secciones agrupadas por tema, con íconos.
+ * Compu: columna lateral fija. Celu: accesos rápidos + "Más" con la grilla completa.
+ */
+import { ICONOS } from "./iconos.js";
+
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  agenda: ICONOS.turnos,
+  consultas: svg('<path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+  fijos: svg('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M15.5 14.5a3.5 3.5 0 1 1-1-2.5"/><path d="M15.5 11.5v2.5H13"/>'),
+  bloqueos: svg('<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>'),
+  clases: ICONOS.clases,
+  alumnos: svg('<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.3.1 4 1.5 4.5 4.4"/>'),
+  torneos: ICONOS.torneos,
+  club: ICONOS.club,
+  caja: svg('<rect x="3" y="6.5" width="18" height="12" rx="2.5"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6.5 10v5M17.5 10v5"/>'),
+  estadisticas: ICONOS.ranking,
+  config: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>'),
+  registro: svg('<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5h4M9 11h6M9 14h6M9 17h4"/>'),
+  mas: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
+};
+
+export const GRUPOS = [
+  { titulo: "Reservas", items: [
+    { tab: "agenda", texto: "Agenda", ayuda: "Turnos del día" },
+    { tab: "fijos", texto: "Turnos fijos", ayuda: "Los de todas las semanas" },
+    { tab: "bloqueos", texto: "Bloqueos", ayuda: "Horarios cerrados" },
+    { tab: "consultas", texto: "Consultas", ayuda: "Mensajes y eventos" },
+  ] },
+  { titulo: "Clases", items: [
+    { tab: "clases", texto: "Clases", ayuda: "Clases programadas" },
+    { tab: "alumnos", texto: "Alumnos", ayuda: "Fichas, grupos y planes" },
+  ] },
+  { titulo: "Club", items: [
+    { href: "admin-torneos.html", icono: "torneos", texto: "Torneos", ayuda: "Inscripciones, zonas y llave" },
+    { tab: "club", texto: "Club e Instagram", ayuda: "Info, fotos y publicaciones" },
+  ] },
+  { titulo: "Números", items: [
+    { tab: "caja", texto: "Caja", ayuda: "Lo cobrado y lo que falta" },
+    { tab: "estadisticas", texto: "Estadísticas", ayuda: "Ocupación y tendencias" },
+  ] },
+  { titulo: "Ajustes", items: [
+    { tab: "config", texto: "Configuración", ayuda: "Precios, horarios y avisos" },
+    { tab: "registro", texto: "Registro", ayuda: "Quién cambió qué" },
+  ] },
+];
+const RAPIDOS = ["agenda", "clases", "alumnos", "consultas"];
+const todos = GRUPOS.flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.titulo })));
+export const TABS = todos.filter((i) => i.tab).map((i) => i.tab);
+
+const item = (i, clase) => i.href
+  ? `<a class="${clase}" href="${i.href}">${I[i.icono]}<span class="pm-txt"><b>${i.texto}</b><small>${i.ayuda}</small></span><span class="pm-ext" aria-hidden="true">→</span></a>`
+  : `<button type="button" class="${clase}" role="tab" data-tab="${i.tab}" aria-selected="false">${I[i.tab]}<span class="pm-txt"><b>${i.texto}</b><small>${i.ayuda}</small></span></button>`;
+
+/** Dibuja el menú dentro de `nodo` y llama a `alElegir(tab)` al tocar una sección. */
+export function montarMenuAdmin(nodo, alElegir) {
+  nodo.innerHTML = `
+    <div class="pm-rapido" role="tablist" aria-label="Secciones más usadas">
+      ${RAPIDOS.map((t) => { const i = todos.find((x) => x.tab === t); return `<button type="button" role="tab" data-tab="${t}" aria-selected="false">${I[t]}<span>${i.texto}</span></button>`; }).join("")}
+      <button type="button" class="pm-mas" aria-expanded="false" aria-controls="pm-lista">${I.mas}<span>Más</span></button>
+    </div>
+    <div class="pm-actual" aria-live="polite"></div>
+    <nav class="pm-lista" id="pm-lista" aria-label="Secciones del panel">
+      ${GRUPOS.map((g) => `<div class="pm-grupo"><div class="pm-grupo__titulo">${g.titulo}</div>${g.items.map((i) => item(i, "pm-item")).join("")}</div>`).join("")}
+    </nav>`;
+  const mas = nodo.querySelector(".pm-mas");
+  const abrirLista = (si) => { nodo.classList.toggle("pm--abierto", si); mas.setAttribute("aria-expanded", si); };
+  mas.onclick = () => abrirLista(!nodo.classList.contains("pm--abierto"));
+  nodo.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (!b) return;
+    abrirLista(false);
+    alElegir(b.dataset.tab);
+  });
+  return {
+    marcar(tab) {
+      nodo.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", x.dataset.tab === tab));
+      const i = todos.find((x) => x.tab === tab);
+      const fueraDeRapidos = !RAPIDOS.includes(tab);
+      mas.classList.toggle("pm-mas--activo", fueraDeRapidos);
+      nodo.querySelector(".pm-actual").innerHTML = fueraDeRapidos && i ? `${I[tab]}<span><small>${i.grupo}</small> ${i.texto}</span>` : "";
+    },
+  };
+}

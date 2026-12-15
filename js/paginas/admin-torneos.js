@@ -153,7 +153,7 @@ function inscripciones() {
     <p class="texto-suave" style="margin-top:0;font-size:.9rem">Los jugadores se inscriben desde la web y quedan <strong>pendientes</strong>. Confirmalas cuando paguen: solo las confirmadas entran en el sorteo de zonas.</p>
     <div class="lista">${lista.map((i) => `<div class="item"><div class="item__principal">
       <span class="item__titulo">${escapar(S.nombrePareja(i))}</span>
-      <span class="item__sub">${i.celular1 ? `<a href="https://wa.me/${escapar(i.celular1)}" target="_blank" rel="noopener">${celularLegible(i.celular1)}</a>` : ""}${i.celular2 ? ` · <a href="https://wa.me/${escapar(i.celular2)}" target="_blank" rel="noopener">${celularLegible(i.celular2)}</a>` : ""}${i.disponibilidad ? ` · 🕒 ${escapar(i.disponibilidad)}` : ""}</span></div>
+      <span class="item__sub">${i.celular1 || i.celular2 ? `<span title="Los celulares solo los ve el admin" aria-label="Solo admin">🔒 </span>` : ""}${i.celular1 ? `<a href="https://wa.me/${escapar(i.celular1)}" target="_blank" rel="noopener">${celularLegible(i.celular1)}</a>` : ""}${i.celular2 ? ` · <a href="https://wa.me/${escapar(i.celular2)}" target="_blank" rel="noopener">${celularLegible(i.celular2)}</a>` : ""}${i.disponibilidad ? ` · 🕒 ${escapar(i.disponibilidad)}` : ""}</span></div>
       <div class="item__acciones">
         <button class="btn ${i.pago_confirmado ? "btn--secundario" : "btn--primario"} btn--chico" data-pago="${i.id}">${i.pago_confirmado ? "Confirmada ✔" : "Confirmar"}</button>
         <button class="btn btn--fantasma btn--chico" data-editar-insc="${i.id}">Editar</button>
