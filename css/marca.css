@@ -1613,3 +1613,39 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .al-clases { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .al-clase { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(91,227,58,.07); border: 1px solid rgba(91,227,58,.25); font-size: .86rem; text-transform: capitalize; }
 .al-clase--pasada { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.08); color: rgba(255,255,255,.65); }
+
+/* Clases ya agendadas en la página Clases */
+.clases-agendadas { padding: 14px; border-radius: 14px; background: rgba(91,227,58,.05); border: 1px solid rgba(91,227,58,.2); }
+.clases-agendadas__tit { margin: 0 0 10px; font-weight: 700; }
+.horario--clase { border-color: rgba(255,200,60,.45) !important; background: rgba(255,200,60,.08) !important; color: #ffe39a; cursor: default; }
+.horario--clase small { color: rgba(255,227,154,.75); }
+
+/* ===== Torneos: zonas y llave a mano ===== */
+.modal--ancho { max-width: 860px; width: calc(100% - 24px); }
+.ez-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: .9rem; }
+.ez-herr__sep { flex: 1; }
+.ez-herr b { min-width: 20px; text-align: center; font: 800 1.1rem Montserrat, sans-serif; color: #5be33a; }
+.ez-zonas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.ez-zona, .ez-sueltas { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); }
+.ez-sueltas { margin-bottom: 10px; border-color: rgba(255,200,60,.4); background: rgba(255,200,60,.05); }
+.ez-zona--aviso { border-color: rgba(255,200,60,.5); }
+.ez-zona__cab { display: flex; justify-content: space-between; align-items: center; }
+.ez-pareja { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(0,0,0,.25); font-size: .88rem; }
+.ez-pareja > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ez-botones { display: flex; gap: 3px; flex: none; }
+.ez-botones button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: transparent; color: rgba(255,255,255,.75); font: 700 .8rem Montserrat, sans-serif; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.ez-botones button:hover { border-color: #5be33a; }
+.ez-botones button:active { transform: scale(.9); }
+.ez-botones button[aria-pressed="true"] { background: #5be33a; border-color: #5be33a; color: #061a02; }
+.ez-botones .ez-quitar { color: rgba(255,255,255,.45); }
+.el-cruces { display: grid; gap: 6px; }
+.el-cruce { display: grid; grid-template-columns: 26px 1fr auto 1fr; gap: 8px; align-items: center; }
+.el-cruce select { min-width: 0; width: 100%; }
+.el-cruce__n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(91,227,58,.15); color: #b9f7a6; font: 700 .78rem Montserrat, sans-serif; }
+.el-cruce__vs { font-size: .78rem; color: rgba(255,255,255,.5); font-weight: 700; }
+.el-rep { border-color: #ff8a7a !important; }
+.el-previa { overflow-x: auto; padding: 4px 0; }
+.el-aviso { padding: 10px 12px; border-radius: 10px; border: 1px dashed rgba(255,200,60,.5); }
+@media (max-width: 560px) { .el-cruce { grid-template-columns: 22px 1fr; } .el-cruce__vs { display: none; } .el-cruce select[data-l="1"] { grid-column: 2; } }
+.el-cruce select { padding: 10px 12px; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: var(--radio-chico); color: var(--texto); font: .92rem var(--fuente-texto); }
+.el-cruce select:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-tenue); }

@@ -94,8 +94,25 @@ export function generarLlave(sembrados, tamanio = potenciaDe2(sembrados.length))
   if (sembrados.length < 2) throw new Error("Hacen falta al menos 2 parejas para la llave.");
   if (tamanio < sembrados.length) tamanio = potenciaDe2(sembrados.length);
   const orden = ordenSiembra(tamanio);
-  const slots = orden.map((s) => sembrados[s - 1] ?? null);
+  return construirLlave(orden.map((s) => sembrados[s - 1] ?? null));
+}
 
+/**
+ * Llave armada a mano: `cruces` son los partidos de la primera ronda, en orden de arriba hacia abajo,
+ * cada uno [pareja1, pareja2] (null = pasa directo). La cantidad de cruces tiene que ser potencia de 2.
+ */
+export function llaveDesdeCruces(cruces) {
+  const n = cruces.length;
+  if (n < 1 || (n & (n - 1)) !== 0) throw new Error("La primera ronda tiene que tener 1, 2, 4, 8 o 16 partidos.");
+  const usadas = cruces.flat().filter(Boolean);
+  if (usadas.length < 2) throw new Error("Elegí al menos 2 parejas.");
+  if (new Set(usadas).size !== usadas.length) throw new Error("Hay una pareja repetida en dos cruces.");
+  if (cruces.some(([a, b]) => !a && !b)) throw new Error("Hay un cruce sin parejas. Completalo o elegí menos cruces.");
+  return construirLlave(cruces.flat().map((x) => x || null));
+}
+
+function construirLlave(slots) {
+  const tamanio = slots.length;
   const rondas = [];
   let enRonda = tamanio / 2;
   let r = 0;

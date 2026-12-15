@@ -1,7 +1,7 @@
 /** Clases: profe con foto y contacto, calendario de días y horarios para reservar (como Turnos). */
 import { HTML_EXITO } from "../animaciones.js";
 import { montarLayout } from "../nav.js";
-import { listarProfes, listarHorariosClase, clasesDelDia, reservarClase } from "../servicios/clases.js";
+import { listarProfes, listarHorariosClase, clasesDelDia, reservarClase, agendaDelProfe } from "../servicios/clases.js";
 import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, diaSemana } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
@@ -9,7 +9,9 @@ import { cartelError } from "../errores.js";
 
 montarLayout();
 const DIAS_VISIBLES = 14;
-const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR() };
+const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR(), agenda: {} };
+const agendadas = (f) => (estado.agenda[f] || []).filter((c) => f !== hoyAR() || c.fin > minutosAhora());
+const minutosAhora = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Argentina/Buenos_Aires" })); return d.getHours() * 60 + d.getMinutes(); };
 
 (async function iniciar() {
   cargando($("#profes"));
@@ -21,11 +23,12 @@ const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR() };
       return;
     }
     estado.profe = estado.profes[0];
+    await cargarAgenda();
     // Arrancar en el primer día que el profe da clases
     const tieneClase = (f) => estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(f));
     for (let i = 0; i < DIAS_VISIBLES; i++) {
       const f = sumarDias(hoyAR(), i);
-      if (tieneClase(f) && (await clasesDelDia(estado.profe.id, f, estado.horarios)).some((c) => c.libre)) { estado.fecha = f; break; }
+      if ((tieneClase(f) && (await clasesDelDia(estado.profe.id, f, estado.horarios)).some((c) => c.libre)) || agendadas(f).length) { estado.fecha = f; break; }
     }
     pintarProfes();
     pintarDias();
@@ -34,6 +37,10 @@ const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR() };
     cartelError($("#profes"), e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
 })();
+
+async function cargarAgenda() {
+  estado.agenda = await agendaDelProfe(estado.profe.id, DIAS_VISIBLES).catch(() => ({}));
+}
 
 function avatar(p) {
   return p.foto_url
@@ -61,10 +68,11 @@ function pintarProfes() {
       </article>`;
     })
     .join("");
-  cont.onclick = (e) => {
+  cont.onclick = async (e) => {
     const a = e.target.closest("[data-profe]");
     if (!a || e.target.closest("a")) return;
     estado.profe = estado.profes.find((p) => p.id === a.dataset.profe);
+    await cargarAgenda();
     pintarProfes();
     pintarDias();
     pintarHorarios();
@@ -74,7 +82,7 @@ function pintarProfes() {
 function pintarDias() {
   const hoy = hoyAR();
   const cont = $("#dias-clase");
-  const tiene = (f) => estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(f));
+  const tiene = (f) => estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(f)) || agendadas(f).length > 0;
   cont.innerHTML = Array.from({ length: DIAS_VISIBLES }, (_, i) => {
     const f = sumarDias(hoy, i);
     const p = partesDia(f);
@@ -97,13 +105,24 @@ async function pintarHorarios() {
   cargando(cont, "Buscando horarios…");
   try {
     const clases = await clasesDelDia(estado.profe.id, estado.fecha, estado.horarios);
+    // Clases ya agendadas que no coinciden con un horario reservable (cargadas por el admin o clases fijas).
+    const yaAgendadas = agendadas(estado.fecha).filter((c) => !clases.some((x) => x.inicio === c.inicio));
+    const htmlAgendadas = yaAgendadas.length ? `<div class="clases-agendadas">
+        <p class="clases-agendadas__tit">Clases de ${escapar(estado.profe.nombre)} este día</p>
+        <div class="horarios">${yaAgendadas.map((c) => `<div class="horario horario--clase">${minutosAHora(c.inicio)}<small>Clase · a ${minutosAHora(c.fin)}</small></div>`).join("")}</div>
+        <p class="texto-suave" style="font-size:.85rem;margin:8px 0 0">¿Querés sumarte o buscar otro horario? Escribile al profe por WhatsApp.</p>
+      </div>` : "";
+    if (!clases.length && yaAgendadas.length) {
+      cont.innerHTML = htmlAgendadas;
+      return;
+    }
     if (!clases.length) {
       const tenia = estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(estado.fecha));
       cont.innerHTML = tenia ? `<div class="vacio">Las clases de este día ya pasaron. Elegí otro día marcado con <span class="texto-verde">●</span>.</div>` : `<div class="vacio">${escapar(estado.profe.nombre)} no tiene clases este día. Elegí un día marcado con <span class="texto-verde">●</span> o escribile por WhatsApp para coordinar otro horario.</div>`;
       return;
     }
     const libres = clases.filter((c) => c.libre).length;
-    cont.innerHTML = `<p class="texto-suave" style="margin-top:0">${libres ? `${libres} clase${libres > 1 ? "s" : ""} libre${libres > 1 ? "s" : ""}` : "Todas las clases de este día están ocupadas"}</p>
+    cont.innerHTML = htmlAgendadas + `<p class="texto-suave" style="margin-top:${htmlAgendadas ? "16px" : "0"}">${libres ? `${libres} clase${libres > 1 ? "s" : ""} libre${libres > 1 ? "s" : ""}` : "Todas las clases de este día están ocupadas"}</p>
       <div class="horarios">${clases
         .map((c, i) =>
           c.libre

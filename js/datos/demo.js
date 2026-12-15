@@ -294,7 +294,7 @@ export const servidor = {
     return {
       reservas: d.reservas
         .filter((r) => r.fin > desdeISO && r.inicio < hastaISO)
-        .map(({ id, inicio, fin, estado, vence_retencion }) => ({ id, inicio, fin, estado, vence_retencion })),
+        .map(({ id, inicio, fin, estado, vence_retencion, tipo, profesor_id }) => ({ id, inicio, fin, estado, vence_retencion, tipo, profesor_id })),
       bloqueos: d.bloqueos.filter((b) => b.fin > desdeISO && b.inicio < hastaISO),
       fijos: d.turnos_fijos.filter((f) => f.activo !== false),
     };

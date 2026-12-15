@@ -103,7 +103,9 @@ export async function opcionesDelDia(fecha) {
       const x = horarios.find((y) => y.inicio === h.inicio);
       return { minutos: d.minutos, precio: d.precio, fin: h.inicio + d.minutos, libre: !!x?.libre };
     });
-    return { inicio: h.inicio, libre: opciones.some((o) => o.libre), opciones };
+    // Si a esa hora hay una clase, el calendario público dice "Clase" (sin nombres).
+    const clase = ocupados.some((o) => o.ref?.tipo === "clase" && o.desde <= h.inicio && h.inicio < o.hasta);
+    return { inicio: h.inicio, libre: opciones.some((o) => o.libre), opciones, clase };
   });
 }
 

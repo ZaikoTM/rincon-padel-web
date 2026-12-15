@@ -4,7 +4,7 @@
  * Una clase reservada ocupa la cancha: se guarda como reserva con tipo "clase".
  */
 import { repo, servidor } from "../datos/index.js";
-import { aISO, hoyAR, sumarDias, diaSemana, horaAMinutos } from "../padel/tiempo.js";
+import { aISO, hoyAR, sumarDias, diaSemana, horaAMinutos, minutosDesde } from "../padel/tiempo.js";
 import { ocupadosDelDia, seSuperponen } from "../padel/disponibilidad.js";
 
 export const listarProfes = (todos = false) => repo.listar("profesores", todos ? { orden: "orden" } : { eq: { activo: true }, orden: "orden" });
@@ -72,6 +72,35 @@ export async function clasesDelDia(profeId, fecha, horarios = null) {
     })
     .filter((c) => !c.pasado)
     .sort((a, b) => a.inicio - b.inicio);
+}
+
+/**
+ * Clases ya agendadas de un profe (cargadas por el admin, reservadas por alumnos o clases fijas),
+ * por fecha, para los próximos `dias` días. Sin nombres: solo horario.
+ * @returns {Record<string, {inicio:number, fin:number, fija:boolean}[]>}
+ */
+export async function agendaDelProfe(profeId, dias = 14) {
+  const hoy = hoyAR();
+  const datos = await servidor.ocupacion(aISO(hoy, 0), aISO(sumarDias(hoy, dias), 0));
+  const res = {};
+  const agregar = (fecha, c) => (res[fecha] ||= []).push(c);
+  for (const r of datos.reservas || []) {
+    if (r.tipo !== "clase" || r.profesor_id !== profeId || !["confirmada", "jugada"].includes(r.estado)) continue;
+    const fecha = hoyAR(new Date(r.inicio));
+    const inicio = minutosDesde(fecha, r.inicio);
+    agregar(fecha, { inicio, fin: inicio + Math.round((new Date(r.fin) - new Date(r.inicio)) / 60000), fija: false });
+  }
+  for (const f of datos.fijos || []) {
+    if (f.tipo !== "clase" || f.profesor_id !== profeId || f.activo === false) continue;
+    for (let i = 0; i < dias; i++) {
+      const fecha = sumarDias(hoy, i);
+      if (diaSemana(fecha) !== Number(f.dia_semana) || fecha < f.desde || (f.hasta && fecha > f.hasta) || (f.excepciones || []).includes(fecha)) continue;
+      const inicio = horaAMinutos(String(f.hora).slice(0, 5));
+      agregar(fecha, { inicio, fin: inicio + Number(f.duracion_min), fija: true });
+    }
+  }
+  for (const k of Object.keys(res)) res[k].sort((a, b) => a.inicio - b.inicio);
+  return res;
 }
 
 export async function reservarClase({ profe, fecha, inicio, fin, nombre, celular, perfilId }) {

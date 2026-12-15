@@ -118,7 +118,9 @@ async function pintarHorarios() {
         .map((h) =>
           h.libre
             ? `<button class="horario horario--libre ${h.opciones.every((o) => o.libre) ? "" : "horario--parcial"} ${esLiberado(h.inicio) ? "horario--liberado" : ""}" data-inicio="${h.inicio}">${minutosAHora(h.inicio)}<small>${esLiberado(h.inicio) ? "¡Se liberó!" : etiqueta(h)}</small></button>`
-            : `<div class="horario" aria-label="${minutosAHora(h.inicio)} ocupado">${minutosAHora(h.inicio)}<small>ocupado</small></div>`
+            : h.clase
+              ? `<div class="horario horario--clase" aria-label="${minutosAHora(h.inicio)} clase">${minutosAHora(h.inicio)}<small>Clase</small></div>`
+              : `<div class="horario" aria-label="${minutosAHora(h.inicio)} ocupado">${minutosAHora(h.inicio)}<small>ocupado</small></div>`
         )
         .join("")}</div>
       <div class="alerta-turno ${libres ? "" : "alerta-turno--destacada"}">

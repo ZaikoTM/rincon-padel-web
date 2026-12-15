@@ -242,7 +242,7 @@ function zonas() {
           : `<li>Zonas de 4: 1º vs 4º y 2º vs 3º; después ganadores vs ganadores y perdedores vs perdedores. Pasan 3: el ganador del partido de ganadores${t.ventaja_primero === false ? "" : " (con ventaja: arranca una ronda más adelante)"}, el perdedor de ese partido y el ganador del de perdedores.</li>`}
         <li>Zonas de 3: todos contra todos, pasan 1º y 2º.</li>
       </ul>
-      <div class="chips"><button class="btn btn--primario btn--chico" id="armar">${zs.length ? "Volver a sortear zonas" : "Sortear zonas"}</button>${zs.length ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="borrar-zonas">Borrar zonas</button>` : ""}</div>
+      <div class="chips"><button class="btn btn--primario btn--chico" id="armar">${zs.length ? "Volver a sortear zonas" : "🎲 Sortear zonas"}</button><button class="btn btn--secundario btn--chico" id="armar-mano">${zs.length ? "✋ Rearmar a mano" : "✋ Armar a mano"}</button>${zs.length ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="borrar-zonas">Borrar zonas</button>` : ""}</div>
       ${zs.length ? `<p class="texto-suave" style="margin:0;font-size:.85rem">Tocá una pareja para moverla de zona. Con "Editar posiciones" definís a mano quién pasa.</p>` : ""}
     </div>
     ${tablas.map(({ zona, tabla, clasifican, manual, terminada }) => `<div class="tarjeta" style="margin-bottom:10px">
@@ -253,6 +253,10 @@ function zonas() {
   $("#armar").onclick = async (e) => {
     if (zs.length && !(await confirmar("Se borran las zonas y los partidos de esta categoría (con sus resultados y la llave). ¿Seguir?", { peligro: true, si: "Sí, sortear de nuevo" }))) return;
     conBoton($("#armar"), () => previaZonas());
+  };
+  $("#armar-mano").onclick = async () => {
+    if (zs.length && !(await confirmar("Al guardar se reemplazan las zonas y los partidos de esta categoría (con sus resultados y la llave). ¿Seguir?", { peligro: true, si: "Sí, armar a mano" }))) return;
+    editorZonas(zs.length ? zs.map((z) => ({ nombre: z.nombre, parejas: [...z.parejas] })) : null);
   };
   $("#borrar-zonas")?.addEventListener("click", async (e) => {
     if (!(await confirmar(`¿Borrar las zonas de ${ctx.categoria}? Se borran también sus partidos, resultados y la llave.`, { peligro: true, si: "Borrar zonas" }))) return;
@@ -276,23 +280,80 @@ function zonas() {
   });
 }
 
-/** Sorteo con vista previa: el admin puede volver a sortear y recién guarda al confirmar. */
+/** Sorteo con vista previa: se puede volver a sortear o ajustar a mano antes de guardar. */
 async function previaZonas() {
-  let zonasPrevia = await S.sortearZonas(ctx.torneo, ctx.categoria);
-  const m = modal({ titulo: `Zonas de ${ctx.categoria}`, contenido: `<div id="pz"></div>` });
+  editorZonas(await S.sortearZonas(ctx.torneo, ctx.categoria), { sorteo: true });
+}
+
+const LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+/**
+ * Editor de zonas: cada pareja confirmada se asigna a una zona con un toque.
+ * `inicial` = zonas de partida (sorteo o las actuales); null = arranca vacío para armar a mano.
+ */
+function editorZonas(inicial, { sorteo = false } = {}) {
+  const parejas = ctx.insc.filter((i) => i.categoria === ctx.categoria && i.pago_confirmado).map((i) => i.id);
+  if (parejas.length < 2) return toast("Hacen falta al menos 2 parejas confirmadas.", "error");
+  const asignacion = new Map(); // pareja → índice de zona
+  let cantidad = inicial?.length || Math.max(1, Math.round(parejas.length / 4));
+  (inicial || []).forEach((z, i) => z.parejas.forEach((p) => parejas.includes(p) && asignacion.set(p, i)));
+  const m = modal({ titulo: `Zonas de ${ctx.categoria}`, contenido: `<div id="ez"></div>` });
+  m.nodo.closest("dialog").classList.add("modal--ancho");
   const pintar = () => {
-    m.nodo.querySelector("#pz").innerHTML = `<p class="texto-suave" style="margin-top:0">Revisalas antes de confirmar. Después podés mover parejas tocándolas.</p>
-      <div style="display:grid;gap:10px">${zonasPrevia.map((z) => `<div class="tarjeta"><strong>${escapar(z.nombre)}</strong> <span class="chip">${z.parejas.length} parejas</span>
-        <ol style="margin:6px 0 0;padding-left:20px">${z.parejas.map((p) => `<li>${escapar(nombre(p))}</li>`).join("")}</ol></div>`).join("")}</div>
-      <div class="acciones-fila carga-clases__pie" style="justify-content:space-between;margin-top:12px">
-        <button class="btn btn--fantasma" type="button" id="pz-otra">Sortear otra vez</button>
-        <button class="btn btn--primario" type="button" id="pz-ok">Confirmar zonas</button></div>`;
-    m.nodo.querySelector("#pz-otra").onclick = async () => { zonasPrevia = await S.sortearZonas(ctx.torneo, ctx.categoria); pintar(); };
-    m.nodo.querySelector("#pz-ok").onclick = (e) => conBoton(e.currentTarget, async () => {
-      const r = await S.guardarZonas(ctx.torneo, ctx.categoria, zonasPrevia);
-      m.cerrar();
-      refrescar(`Zonas confirmadas: ${r.zonas} zonas y ${r.partidos} partidos.`);
-    });
+    const zonasArm = Array.from({ length: cantidad }, (_, i) => parejas.filter((p) => asignacion.get(p) === i));
+    const sueltas = parejas.filter((p) => !asignacion.has(p) || asignacion.get(p) >= cantidad);
+    const chip = (p) => `<div class="ez-pareja"><span>${escapar(nombre(p))}</span>
+      <div class="ez-botones" role="group" aria-label="Zona de ${escapar(nombre(p))}">${Array.from({ length: cantidad }, (_, i) => `<button type="button" data-p="${p}" data-z="${i}" aria-pressed="${asignacion.get(p) === i}">${LETRAS[i]}</button>`).join("")}${asignacion.has(p) ? `<button type="button" class="ez-quitar" data-p="${p}" data-z="-1" aria-label="Sacar de la zona">✕</button>` : ""}</div></div>`;
+    m.nodo.querySelector("#ez").innerHTML = `
+      <p class="texto-suave" style="margin-top:0">${sorteo ? "Este es el sorteo. Podés sortear otra vez o mover parejas tocando la letra de la zona." : "Tocá la letra de la zona para cada pareja."} Zonas de 3 o 4 parejas.</p>
+      <div class="ez-herr">
+        <span>Zonas:</span>
+        <button type="button" class="btn btn--fantasma btn--chico" id="ez-menos" ${cantidad <= 1 ? "disabled" : ""} aria-label="Una zona menos">−</button>
+        <b>${cantidad}</b>
+        <button type="button" class="btn btn--fantasma btn--chico" id="ez-mas" ${cantidad >= Math.floor(parejas.length / 2) ? "disabled" : ""} aria-label="Una zona más">+</button>
+        <span class="ez-herr__sep"></span>
+        <button type="button" class="btn btn--secundario btn--chico" id="ez-sortear">🎲 Sortear</button>
+        <button type="button" class="btn btn--fantasma btn--chico" id="ez-vaciar">Vaciar</button>
+      </div>
+      ${sueltas.length ? `<div class="ez-sueltas"><strong>Sin zona (${sueltas.length})</strong>${sueltas.map(chip).join("")}</div>` : ""}
+      <div class="ez-zonas">${zonasArm.map((z, i) => `<div class="ez-zona ${z.length && (z.length < 3 || z.length > 4) ? "ez-zona--aviso" : ""}">
+        <div class="ez-zona__cab"><strong>Zona ${LETRAS[i]}</strong><span class="chip">${z.length} pareja${z.length === 1 ? "" : "s"}</span></div>
+        ${z.map(chip).join("") || `<p class="texto-suave" style="margin:0;font-size:.85rem">Vacía</p>`}
+      </div>`).join("")}</div>
+      <div class="acciones-fila carga-clases__pie" style="justify-content:flex-end;margin-top:12px">
+        <button class="btn btn--fantasma" type="button" id="ez-cancelar">Cancelar</button>
+        <button class="btn btn--primario" type="button" id="ez-ok" ${sueltas.length ? "disabled" : ""}>${sueltas.length ? `Faltan ${sueltas.length} parejas` : "Confirmar zonas"}</button></div>`;
+  };
+  m.nodo.onclick = async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.p) {
+      const z = Number(b.dataset.z);
+      z < 0 ? asignacion.delete(b.dataset.p) : asignacion.set(b.dataset.p, z);
+      return pintar();
+    }
+    if (b.id === "ez-mas") { cantidad++; return pintar(); }
+    if (b.id === "ez-menos") { cantidad--; for (const [p, z] of asignacion) if (z >= cantidad) asignacion.delete(p); return pintar(); }
+    if (b.id === "ez-vaciar") { asignacion.clear(); return pintar(); }
+    if (b.id === "ez-cancelar") return m.cerrar();
+    if (b.id === "ez-sortear") {
+      try {
+        const zs = await S.sortearZonas(ctx.torneo, ctx.categoria);
+        asignacion.clear(); cantidad = zs.length;
+        zs.forEach((z, i) => z.parejas.forEach((p) => asignacion.set(p, i)));
+        pintar();
+      } catch (err) { toast(err.message, "error"); }
+      return;
+    }
+    if (b.id === "ez-ok") {
+      const zonasFinal = Array.from({ length: cantidad }, (_, i) => ({ nombre: `Zona ${LETRAS[i]}`, parejas: parejas.filter((p) => asignacion.get(p) === i) })).filter((z) => z.parejas.length);
+      if (zonasFinal.some((z) => z.parejas.length < 2)) return toast("Cada zona necesita al menos 2 parejas.", "error");
+      if (zonasFinal.some((z) => z.parejas.length > 4) && !(await confirmar("Hay zonas de más de 4 parejas: se juegan todos contra todos. ¿Seguir?", { si: "Seguir" }))) return;
+      conBoton(b, async () => {
+        const r = await S.guardarZonas(ctx.torneo, ctx.categoria, zonasFinal);
+        m.cerrar();
+        refrescar(`Zonas confirmadas: ${r.zonas} zonas y ${r.partidos} partidos.`);
+      });
+    }
   };
   pintar();
 }
@@ -336,9 +397,13 @@ function fixture() {
   const dias = [];
   for (let f = t.fecha_inicio; f <= (t.fecha_fin || t.fecha_inicio); f = sumarDias(f, 1)) dias.push(f);
   const programados = ctx.partidos.filter((p) => p.inicio).sort((a, b) => (a.inicio > b.inicio ? 1 : -1));
+  const pendientes = ctx.partidos
+    .filter((p) => !p.inicio && !p.bye && !p.sets && p.categoria === ctx.categoria)
+    .sort((a, b) => (a.fase === b.fase ? (a.ronda ?? 0) - (b.ronda ?? 0) || (a.pos ?? 0) - (b.pos ?? 0) : a.fase === "llave" ? 1 : -1));
+  const vs = (p) => `${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))} vs ${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}`;
   $("#seccion").innerHTML = `
     <form class="tarjeta form" id="f-fix">
-      <p style="margin:0">Hay <strong>${sinHorario}</strong> partidos sin horario (todas las categorías). Elegí los horarios de cada día del torneo: se asignan partidos de ${t.duracion_partido_min || 75} min y la cancha queda bloqueada en Turnos.</p>
+      <p style="margin:0"><strong>🎲 Automático:</strong> hay <strong>${sinHorario}</strong> partidos sin horario (todas las categorías). Elegí los horarios de cada día del torneo: se asignan partidos de ${t.duracion_partido_min || 75} min y la cancha queda bloqueada en Turnos.</p>
       ${dias.map((d, i) => `<div class="fila-fix">
         <div class="campo"><label>Día</label><input type="date" name="fecha${i}" value="${d}"></div>
         <div class="campo"><label>Desde</label><input type="time" name="desde${i}" value="${i === 0 ? "18:00" : "09:00"}"></div>
@@ -348,7 +413,11 @@ function fixture() {
     </form>
     <section class="seccion"><div class="seccion__titulo"><h3 style="margin:0">Avisar a las parejas por WhatsApp</h3><button class="btn btn--secundario btn--chico" id="avisar">Ver avisos</button></div>
       <p class="texto-suave" style="margin-top:0;font-size:.88rem">Cuando confirmes los horarios, mandale a cada pareja el día y la hora de su próximo partido. Se abre WhatsApp con el mensaje listo; solo tocás Enviar.</p></section>
-    <section class="seccion"><h3>Cronograma</h3><div class="lista">${programados.map((p) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(p.inicio, p.fin))}</span><span class="item__sub">${escapar(p.categoria)} · ${escapar(S.etapaPartido(p, ctx.zonas))} · ${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))} vs ${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}</span></div>
+    <section class="seccion"><div class="seccion__titulo"><h3 style="margin:0">✋ Horarios a mano · ${escapar(ctx.categoria)}</h3></div>
+      <p class="texto-suave" style="margin-top:0;font-size:.88rem">Si preferís no sortear, poné el día y la hora de cada partido a mano. Tocá "Poner horario".</p>
+      <div class="lista">${pendientes.map((p) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(S.etapaPartido(p, ctx.zonas))}</span><span class="item__sub">${vs(p)}</span></div>
+        <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-horario="${p.id}">🕒 Poner horario</button></div></div>`).join("") || `<div class="vacio">${ctx.partidos.some((p) => p.categoria === ctx.categoria) ? "Todos los partidos de esta categoría ya tienen horario." : "Todavía no hay partidos: primero armá las zonas."}</div>`}</div></section>
+    <section class="seccion"><h3>Cronograma</h3><div class="lista">${programados.map((p) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(p.inicio, p.fin))}</span><span class="item__sub">${escapar(p.categoria)} · ${escapar(S.etapaPartido(p, ctx.zonas))} · ${vs(p)}</span></div>
       <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-horario="${p.id}">Cambiar horario</button></div></div>`).join("") || `<div class="vacio">Sin partidos programados.</div>`}</div></section>`;
   $("#seccion").onclick = (e) => { const b = e.target.closest("[data-horario]"); if (b) formHorarioPartido(ctx.partidos.find((x) => x.id === b.dataset.horario)); };
   $("#avisar").onclick = avisosWhatsApp;
@@ -583,17 +652,94 @@ async function previaLlave() {
   });
 }
 
+/** Llave a mano: el admin elige quién juega cada cruce de la primera ronda. */
+async function editorLlave(inicial) {
+  const parejas = ctx.insc.filter((i) => i.categoria === ctx.categoria && i.pago_confirmado);
+  const todas = parejas.length ? parejas : ctx.insc.filter((i) => i.categoria === ctx.categoria);
+  if (todas.length < 2) return toast("Hacen falta al menos 2 parejas.", "error");
+  const sugeridos = await S.clasificadosSugeridos(ctx.torneo, ctx.categoria);
+  const potencia = (n) => { let x = 1; while (x < n) x *= 2; return x; };
+  let cruces = inicial || sugeridos || Array.from({ length: Math.max(1, potencia(Math.min(todas.length, 32)) / 2) }, () => [null, null]);
+  const m = modal({ titulo: `Llave de ${ctx.categoria} a mano`, contenido: `<div id="el"></div>` });
+  m.nodo.closest("dialog").classList.add("modal--ancho");
+  const ops = (sel) => `<option value="">Pasa directo (sin rival)</option>${todas.map((i) => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${escapar(S.nombrePareja(i))}</option>`).join("")}`;
+  const pintar = () => {
+    const usadas = cruces.flat().filter(Boolean);
+    const repetidas = new Set(usadas.filter((x, i) => usadas.indexOf(x) !== i));
+    let previa = "";
+    try {
+      const plan = S.planLlaveManual(ctx.torneo, ctx.categoria, cruces);
+      previa = `<div class="el-previa">${dibujarLlave(S.rondasDeLlave(plan.filas.map((f, i) => ({ ...f, id: "pv-" + i })), ctx.categoria), nombre)}</div>`;
+    } catch (err) {
+      previa = `<p class="texto-suave el-aviso">${escapar(err.message)}</p>`;
+    }
+    const tam = [1, 2, 4, 8, 16].filter((n) => n <= Math.max(1, potencia(todas.length) / 2) || n === cruces.length);
+    m.nodo.querySelector("#el").innerHTML = `
+      <p class="texto-suave" style="margin-top:0">Elegí las parejas de cada partido de la primera ronda, de arriba hacia abajo. "Pasa directo" deja a la otra pareja en la ronda siguiente.</p>
+      <div class="ez-herr"><span>Partidos en la primera ronda:</span>
+        <div class="segmentado" id="el-tam">${tam.map((n) => `<button type="button" data-n="${n}" aria-pressed="${n === cruces.length}">${n}</button>`).join("")}</div>
+        <span class="ez-herr__sep"></span>
+        ${sugeridos ? `<button type="button" class="btn btn--secundario btn--chico" id="el-sug">Usar los clasificados de zonas</button>` : ""}
+        <button type="button" class="btn btn--fantasma btn--chico" id="el-vaciar">Vaciar</button>
+      </div>
+      <div class="el-cruces">${cruces.map(([a, b], i) => `<div class="el-cruce">
+        <span class="el-cruce__n">${i + 1}</span>
+        <select data-i="${i}" data-l="0" class="${repetidas.has(a) ? "el-rep" : ""}" aria-label="Partido ${i + 1}, pareja de arriba">${ops(a)}</select>
+        <span class="el-cruce__vs">vs</span>
+        <select data-i="${i}" data-l="1" class="${repetidas.has(b) ? "el-rep" : ""}" aria-label="Partido ${i + 1}, pareja de abajo">${ops(b)}</select>
+      </div>`).join("")}</div>
+      ${todas.length - new Set(usadas).size > 0 ? `<p class="texto-suave" style="font-size:.85rem">Sin ubicar: ${todas.filter((i) => !usadas.includes(i.id)).map((i) => escapar(S.nombrePareja(i))).join(", ")}</p>` : ""}
+      <h4 style="margin:14px 0 6px">Vista previa</h4>${previa}
+      <div class="acciones-fila carga-clases__pie" style="justify-content:flex-end;margin-top:12px">
+        <button class="btn btn--fantasma" type="button" id="el-cancelar">Cancelar</button>
+        <button class="btn btn--primario" type="button" id="el-ok">Confirmar llave</button></div>`;
+  };
+  m.nodo.onchange = (e) => {
+    const sel = e.target.closest("select[data-i]");
+    if (!sel) return;
+    cruces = cruces.map((c) => [...c]);
+    cruces[Number(sel.dataset.i)][Number(sel.dataset.l)] = sel.value || null;
+    pintar();
+  };
+  m.nodo.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.n) {
+      const n = Number(b.dataset.n);
+      cruces = Array.from({ length: n }, (_, i) => [...(cruces[i] || [null, null])]);
+      return pintar();
+    }
+    if (b.id === "el-sug") { cruces = sugeridos.map((c) => [...c]); return pintar(); }
+    if (b.id === "el-vaciar") { cruces = cruces.map(() => [null, null]); return pintar(); }
+    if (b.id === "el-cancelar") return m.cerrar();
+    if (b.id === "el-ok") {
+      let plan;
+      try { plan = S.planLlaveManual(ctx.torneo, ctx.categoria, cruces); } catch (err) { return toast(err.message, "error"); }
+      conBoton(b, async () => {
+        await S.guardarLlave(ctx.torneo, ctx.categoria, plan.filas);
+        m.cerrar();
+        refrescar(`Llave guardada: ${plan.partidos} partidos. Cargá los horarios en "Horarios".`);
+      });
+    }
+  };
+  pintar();
+}
+
 function llave() {
   const rondas = S.rondasDeLlave(ctx.partidos, ctx.categoria);
   $("#seccion").innerHTML = `<div class="tarjeta" style="display:grid;gap:10px;margin-bottom:14px">
       <p style="margin:0">Cuando terminen las zonas, generá la llave con los que pasan de cada zona. Se evita que dos parejas de la misma zona se crucen temprano.
       ${ctx.torneo.ventaja_primero === false ? "" : "Los 1º de zonas de 4 arrancan una ronda más adelante."}</p>
       <p class="texto-suave" style="margin:0;font-size:.85rem">Para cambiar a mano quién juega un partido, tocá "Cambiar" en ese partido.</p>
-      <div class="chips"><button class="btn btn--primario btn--chico" id="gen">${rondas.length ? "Regenerar llave" : "Generar llave"}</button>${rondas.length ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="borrar-llave">Borrar llave</button>` : ""}</div></div>
+      <div class="chips"><button class="btn btn--primario btn--chico" id="gen">${rondas.length ? "Regenerar automática" : "🎲 Generar automática"}</button><button class="btn btn--secundario btn--chico" id="gen-mano">${rondas.length ? "✋ Rearmar a mano" : "✋ Armar a mano"}</button>${rondas.length ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="borrar-llave">Borrar llave</button>` : ""}</div></div>
     ${dibujarLlave(rondas, nombre, { editable: true })}`;
   $("#gen").onclick = async (e) => {
     if (rondas.length && !(await confirmar("Se borra la llave actual con sus resultados. ¿Seguir?", { peligro: true, si: "Regenerar" }))) return;
     conBoton($("#gen"), () => previaLlave());
+  };
+  $("#gen-mano").onclick = async () => {
+    if (rondas.length && !(await confirmar("Al guardar se reemplaza la llave actual con sus resultados. ¿Seguir?", { peligro: true, si: "Armar a mano" }))) return;
+    conBoton($("#gen-mano"), () => editorLlave(rondas.length ? rondas[0].partidos.map((p) => [p.pareja1, p.pareja2]) : null));
   };
   $("#borrar-llave")?.addEventListener("click", async (e) => {
     if (!(await confirmar(`¿Borrar la llave de ${ctx.categoria} con sus resultados? Las zonas no se tocan.`, { peligro: true, si: "Borrar llave" }))) return;

@@ -4,7 +4,7 @@
  */
 import { repo, esDemo, servidor } from "../datos/index.js";
 import { armarZonas, cruces, tablaPosiciones, zonaTerminada, crucesGP, ronda2GP, posicionesGP, esZonaGP, clasificanPorDefecto } from "../padel/zonas.js";
-import { generarLlave as armarLlave, sembrarDesdeZonas, byesDisponibles } from "../padel/llaves.js";
+import { generarLlave as armarLlave, sembrarDesdeZonas, byesDisponibles, llaveDesdeCruces } from "../padel/llaves.js";
 import { parsearResultado, ganador } from "../padel/resultados.js";
 import { programarPartidos } from "../padel/fixture.js";
 import { aISO, horaAMinutos, minutosDesde, sumarDias } from "../padel/tiempo.js";
@@ -411,6 +411,29 @@ export async function planLlave(torneo, categoria) {
     }))
   );
   return { filas, rondasDetalle: rondas, rondas: rondas.length, partidos: filas.filter((f) => !f.bye).length, clasificados: clasificados.length, ventajas, sinBye: Math.max(0, ventajas - byes) };
+}
+
+/** Llave armada a mano (vista previa, sin guardar): cruces de primera ronda elegidos por el admin. */
+export function planLlaveManual(torneo, categoria, cruces) {
+  const { rondas } = llaveDesdeCruces(cruces);
+  const filas = rondas.flatMap((r) =>
+    r.partidos.map((p) => ({
+      torneo_id: torneo.id, categoria, fase: "llave", llave_id: p.id, ronda: p.ronda, ronda_nombre: r.nombre, pos: p.pos,
+      siguiente: p.siguiente, slot: p.slot, pareja1: p.pareja1, pareja2: p.pareja2, bye: p.bye,
+      estado: p.bye ? "finalizado" : "programado", sets: null, ganador: p.bye ? p.pareja1 ?? p.pareja2 : null,
+    }))
+  );
+  return { filas, partidos: filas.filter((f) => !f.bye).length };
+}
+
+/** Clasificados sugeridos (si las zonas terminaron), en orden de siembra; si no, null. */
+export async function clasificadosSugeridos(torneo, categoria) {
+  try {
+    const plan = await planLlave(torneo, categoria);
+    return plan.filas.filter((f) => f.ronda === 0).map((f) => [f.pareja1, f.pareja2]);
+  } catch {
+    return null;
+  }
 }
 
 /** Guarda una llave ya revisada (reemplaza la anterior de la categoría). */
