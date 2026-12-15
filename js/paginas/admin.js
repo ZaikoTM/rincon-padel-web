@@ -72,7 +72,8 @@ async function agenda() {
         <button class="btn btn--fantasma btn--chico" id="ag-sig" aria-label="Día siguiente">→</button>
         <button class="btn btn--fantasma btn--chico" id="ag-hoy">Hoy</button>
         <span style="flex:1"></span>
-        <button class="btn btn--fantasma btn--chico" id="ag-ocupado">⛔ Marcar ocupado</button>
+        <button class="btn btn--fantasma btn--chico" id="ag-link">📲 Link de reservas</button>
+<button class="btn btn--fantasma btn--chico" id="ag-ocupado">⛔ Marcar ocupado</button>
         <button class="btn btn--primario btn--chico" id="ag-nueva">+ Agendar turno</button>
       </div>
       <h2 class="ag-titulo" id="ag-titulo"></h2>
@@ -86,6 +87,7 @@ async function agenda() {
   $("#ag-fecha").onchange = (e) => { fechaAgenda = e.target.value; pintarAgenda(); };
   $("#ag-nueva").onclick = () => formReservaManual();
   $("#ag-ocupado").onclick = () => formMarcarOcupado();
+  $("#ag-link").onclick = () => import("../componentes/compartirReservas.js").then((m) => m.abrirCompartirReservas());
   pintarAgenda();
   pintarAvisos();
   pintarPush(document.getElementById("ag-push"), { compacto: true });

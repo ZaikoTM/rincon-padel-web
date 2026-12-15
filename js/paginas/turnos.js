@@ -10,6 +10,7 @@ import { cartelError } from "../errores.js";
 import { pronostico, nivelLluvia, franjaLluvia } from "../clima.js";
 
 montarLayout();
+document.getElementById("btn-compartir-turnos")?.addEventListener("click", () => import("../componentes/compartirReservas.js").then((m) => m.abrirCompartirReservas()));
 
 const DIAS_VISIBLES = 14;
 const params = new URLSearchParams(location.search);

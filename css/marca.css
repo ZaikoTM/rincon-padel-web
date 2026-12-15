@@ -1769,3 +1769,14 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .menu-usuario__caja svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .menu-usuario__salir { margin-top: 4px; border-top: 1px solid #232323 !important; border-radius: 0 0 10px 10px !important; color: #ff8a8a !important; }
 .menu-usuario__salir:hover { background: rgba(255, 77, 77, .1) !important; }
+
+/* Compartir reservas */
+.turnos-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.turnos-cab h1 { margin-bottom: 0; }
+main > .turnos-cab { margin-bottom: 12px; }
+.cr { gap: 14px; }
+.cr-link { display: flex; gap: 8px; }
+.cr-link input { flex: 1; min-width: 0; }
+.cr-vista { display: grid; place-items: center; padding: 10px; border-radius: 14px; background: #0b0b0b; border: 1px solid #222; }
+.cr-vista canvas { width: min(100%, 300px); height: auto; aspect-ratio: 9 / 16; border-radius: 12px; box-shadow: var(--sombra); }
+.cr-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
