@@ -70,6 +70,17 @@
       ],
       "destination": "https://rinconpadel.com.ar/:path*",
       "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "rincon-padel-web.vercel.app"
+        }
+      ],
+      "destination": "https://rinconpadel.com.ar/:path*",
+      "permanent": true
     }
   ]
 }
