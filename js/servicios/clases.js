@@ -94,7 +94,7 @@ export async function listarClasesProgramadas() {
  * Carga una o varias clases el mismo día (una por cada horario de inicio elegido).
  * Revisa que la cancha esté libre en cada una; si alguna choca, no carga ninguna.
  */
-export async function crearClasesProgramadas({ profe, fecha, inicios, duracion, alumno, celular }) {
+export async function crearClasesProgramadas({ profe, fecha, inicios, duracion, alumno, celular, alumno_id = null, grupo_id = null }) {
   const { verificarLibre } = await import("./turnos.js");
   const orden = [...inicios].map(Number).sort((a, b) => a - b);
   for (let i = 1; i < orden.length; i++) {
@@ -107,6 +107,7 @@ export async function crearClasesProgramadas({ profe, fecha, inicios, duracion, 
       await repo.insertar("reservas", {
         tipo: "clase", profesor_id: profe.id, inicio: aISO(fecha, inicio), fin: aISO(fecha, inicio + duracion), duracion_min: duracion,
         nombre: `Clase ${profe.nombre}${alumno ? " · " + alumno : ""}`, celular: celular || null, canal: "admin", estado: "confirmada",
+        ...(alumno_id ? { alumno_id } : {}), ...(grupo_id ? { grupo_id } : {}),
         precio_total: 0, sena: 0, sena_pagada: false, saldo_cobrado: true, notas: "Se paga directo al profe",
       })
     );

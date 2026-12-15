@@ -34,23 +34,24 @@ let fechaAgenda = hoyAR();
       abrir(b.dataset.tab);
     })
   );
-  const inicial = location.hash.slice(1);
+  const inicial = location.hash.slice(1).split("?")[0];
   const tabInicial = $(`#tabs-admin [data-tab="${CSS.escape(inicial)}"]`) ? inicial : "agenda";
   $$("#tabs-admin [data-tab]").forEach((x) => x.setAttribute("aria-selected", x.dataset.tab === tabInicial));
   abrir(tabInicial);
   addEventListener("hashchange", () => {
-    const t = location.hash.slice(1);
+    const t = location.hash.slice(1).split("?")[0];
     const b = $(`#tabs-admin [data-tab="${CSS.escape(t)}"]`);
-    if (b) b.click();
+    if (b && b.getAttribute("aria-selected") !== "true") b.click();
   });
 })();
 
 function abrir(tab) {
   panel.onclick = null;
-  if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+  if (location.hash.slice(1).split("?")[0] !== tab) history.replaceState(null, "", "#" + tab);
   const consultas = () => import("./admin-consultas.js").then((m) => m.pestañaConsultas(panel));
   const registro = () => import("./admin-consultas.js").then((m) => m.pestañaRegistro(panel));
-  ({ agenda, consultas, fijos, bloqueos, clases, club, caja, estadisticas, config, registro })[tab]();
+  const alumnos = () => import("./admin-alumnos.js").then((m) => m.pestañaAlumnos(panel));
+  ({ agenda, consultas, fijos, bloqueos, clases, alumnos, club, caja, estadisticas, config, registro })[tab]();
 }
 
 /* =================== AGENDA =================== */
@@ -764,7 +765,7 @@ async function pintarClasesProgramadas() {
       .map((r) => {
         const ini = minutosDesde(fecha, r.inicio);
         const fin = minutosDesde(fecha, r.fin);
-        return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${minutosAHora(ini)} – ${minutosAHora(fin)}</span><span class="item__sub">${escapar(r.nombre)}${r.celular ? " · " + celularLegible(r.celular) : ""}</span></div>
+        return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${minutosAHora(ini)} – ${minutosAHora(fin)}</span><span class="item__sub">${escapar(r.nombre)}${r.celular ? " · " + celularLegible(r.celular) : ""}${r.alumno_id ? ` · <a href="#alumnos?alumno=${r.alumno_id}">Ver ficha</a>` : r.grupo_id ? ` · <a href="#alumnos?grupo=${r.grupo_id}">Ver grupo</a>` : ""}</span></div>
           <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-editar-clase="${r.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-cancelar-clase="${r.id}">Eliminar</button></div></div>`;
       })
       .join("")}</div>`)
@@ -795,6 +796,13 @@ async function formEditarReserva(r, alGuardar) {
   if (!dias.includes(fechaOrig)) dias.unshift(fechaOrig);
   const estado = { fecha: fechaOrig, duracion: r.duracion_min, inicio: inicioOrig };
   if (!duraciones.includes(estado.duracion)) duraciones.push(estado.duracion);
+  let alumnosClase = [], gruposClase = [];
+  if (esClase) {
+    const Al = await import("../servicios/alumnos.js");
+    [alumnosClase, gruposClase] = await Promise.all([Al.listarAlumnos().catch(() => []), Al.listarGrupos().catch(() => [])]);
+    alumnosClase = alumnosClase.map((a) => ({ ...a, _nombre: Al.nombreAlumno(a) }));
+  }
+  const vinculo = r.alumno_id ? "a:" + r.alumno_id : r.grupo_id ? "g:" + r.grupo_id : "";
   const m = modal({
     titulo: esClase ? "Editar clase" : "Editar turno",
     contenido: `<form class="form carga-clases" id="f-editar">
@@ -809,6 +817,11 @@ async function formEditarReserva(r, alGuardar) {
         <div class="campo"><label>${esClase ? "Nombre (clase / alumno)" : "Nombre"}</label><input name="nombre" required value="${escapar(r.nombre || "")}"></div>
         <div class="campo"><label>Celular</label><input name="celular" type="tel" inputmode="tel" value="${escapar(celularLegible(r.celular) || "")}"></div>
       </div>
+      ${esClase && (alumnosClase.length || gruposClase.length) ? `<div class="campo"><label>Ficha del alumno o grupo</label><select name="vinculo">
+        <option value="">Sin vincular</option>
+        ${gruposClase.length ? `<optgroup label="Grupos">${gruposClase.map((g) => `<option value="g:${g.id}" ${vinculo === "g:" + g.id ? "selected" : ""}>👥 ${escapar(g.nombre)}</option>`).join("")}</optgroup>` : ""}
+        ${alumnosClase.length ? `<optgroup label="Alumnos">${alumnosClase.map((a) => `<option value="a:${a.id}" ${vinculo === "a:" + a.id ? "selected" : ""}>${escapar(a._nombre)}</option>`).join("")}</optgroup>` : ""}
+      </select><small class="texto-suave">Así la clase aparece en su seguimiento.</small></div>` : ""}
       <div class="campo"><label>Notas</label><input name="notas" value="${escapar(r.notas || "")}"></div>
       <div class="carga-clases__pie"><button class="btn btn--primario btn--bloque btn--grande" type="submit" id="ed-guardar">Guardar cambios</button></div>
     </form>`,
@@ -857,6 +870,11 @@ async function formEditarReserva(r, alGuardar) {
     if (f.celular.value && !cel) return toast("Revisá el celular.", "error");
     conBoton(e.submitter, async () => {
       await T.modificarReserva(r, { fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, nombre: f.nombre.value.trim(), celular: cel, notas: f.notas.value.trim() });
+      if (f.vinculo && f.vinculo.value !== vinculo) {
+        const v = f.vinculo.value;
+        const { repo } = await import("../datos/index.js");
+        await repo.actualizar("reservas", r.id, { alumno_id: v.startsWith("a:") ? v.slice(2) : null, grupo_id: v.startsWith("g:") ? v.slice(2) : null });
+      }
       m.cerrar();
       toast("Cambios guardados.");
       alGuardar && alGuardar();
@@ -874,6 +892,9 @@ async function formCargarClases() {
   const hoy = hoyAR();
   const dias = Array.from({ length: 21 }, (_, i) => sumarDias(hoy, i));
   const estado = { profe: profes[0], fecha: hoy, duracion: 60, inicios: new Set() };
+  const Al = await import("../servicios/alumnos.js");
+  const [alumnos, grupos] = await Promise.all([Al.listarAlumnos().catch(() => []), Al.listarGrupos().catch(() => [])]);
+  const activos = alumnos.filter((a) => a.activo !== false);
   const m = modal({
     titulo: "Cargar clases",
     contenido: `<form class="form carga-clases" id="f-clases">
@@ -884,8 +905,17 @@ async function formCargarClases() {
       <div class="campo"><label>Duración de cada clase</label><div class="segmentado" id="cc-dur">
         ${[60, 90, 120].map((d) => `<button type="button" data-dur="${d}" aria-pressed="${d === 60}">${duracionTexto(d)}</button>`).join("")}</div></div>
       <div class="campo"><label>Horarios <small class="texto-suave">(tocá uno o varios)</small></label><div class="horarios horarios--carga" id="cc-horas"></div></div>
-      <div class="fila-2">
-        <div class="campo"><label>Alumno o grupo (opcional)</label><input name="alumno" placeholder="Ej. Grupo niños" autocomplete="off"></div>
+      <div class="campo"><label>Alumno o grupo</label>
+        <select name="quien" id="cc-quien">
+          <option value="">${activos.length || grupos.length ? "Elegí de la lista…" : "Sin asignar"}</option>
+          ${grupos.length ? `<optgroup label="Grupos">${grupos.map((g) => `<option value="g:${g.id}">👥 ${escapar(g.nombre)}</option>`).join("")}</optgroup>` : ""}
+          ${activos.length ? `<optgroup label="Alumnos">${activos.map((a) => `<option value="a:${a.id}">${escapar(Al.nombreAlumno(a))}${a.categoria ? " · " + escapar(a.categoria) : ""}</option>`).join("")}</optgroup>` : ""}
+          <option value="otro">✏️ Otro (escribir nombre)</option>
+        </select>
+        ${activos.length || grupos.length ? "" : `<small class="texto-suave">Cargá alumnos y grupos en la pestaña <a href="#alumnos">Alumnos</a> para elegirlos acá.</small>`}
+      </div>
+      <div class="fila-2" id="cc-otro" hidden>
+        <div class="campo"><label>Nombre</label><input name="alumno" placeholder="Ej. Juan Pérez" autocomplete="off"></div>
         <div class="campo"><label>Celular (opcional)</label><input name="celular" type="tel" inputmode="tel" placeholder="3455454907"></div>
       </div>
       <div class="carga-clases__pie"><button class="btn btn--primario btn--bloque btn--grande" type="submit" id="cc-guardar" disabled>Elegí al menos un horario</button></div>
@@ -939,12 +969,22 @@ async function formCargarClases() {
     pintarHoras();
   };
   if (f.profe) f.profe.onchange = () => { estado.profe = profes.find((p) => p.id === f.profe.value); };
+  const quien = () => {
+    const v = f.quien.value;
+    if (v.startsWith("a:")) { const a = alumnos.find((x) => x.id === v.slice(2)); return { alumno: Al.nombreAlumno(a), celular: a.celular || null, alumno_id: a.id }; }
+    if (v.startsWith("g:")) { const g = grupos.find((x) => x.id === v.slice(2)); return { alumno: g.nombre, celular: null, grupo_id: g.id }; }
+    return null;
+  };
+  f.quien.onchange = () => { $m("#cc-otro").hidden = f.quien.value !== "otro"; if (f.quien.value === "otro") f.alumno.focus(); };
   f.onsubmit = (e) => {
     e.preventDefault();
-    const cel = f.celular.value ? normalizarCelular(f.celular.value) : null;
-    if (f.celular.value && !cel) return toast("Revisá el celular.", "error");
+    const elegido = quien();
+    const otro = f.quien.value === "otro";
+    const cel = otro && f.celular.value ? normalizarCelular(f.celular.value) : null;
+    if (otro && f.celular.value && !cel) return toast("Revisá el celular.", "error");
+    const datos = elegido || { alumno: otro ? f.alumno.value.trim() : "", celular: cel };
     conBoton(e.submitter, async () => {
-      const creadas = await C.crearClasesProgramadas({ profe: estado.profe, fecha: estado.fecha, inicios: [...estado.inicios], duracion: estado.duracion, alumno: f.alumno.value.trim(), celular: cel });
+      const creadas = await C.crearClasesProgramadas({ profe: estado.profe, fecha: estado.fecha, inicios: [...estado.inicios], duracion: estado.duracion, ...datos });
       m.cerrar();
       toast(`${creadas.length} clase${creadas.length > 1 ? "s" : ""} cargada${creadas.length > 1 ? "s" : ""}. Ya figuran ocupadas en Turnos.`);
       pintarClasesProgramadas();
