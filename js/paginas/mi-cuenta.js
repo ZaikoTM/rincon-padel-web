@@ -3,7 +3,7 @@ import { montarLayout } from "../nav.js";
 import { requerirSesion, obtenerPerfil, actualizarPerfil, salir, cambiarClave, celularLegible, esDemo } from "../auth.js";
 import { misReservas, puedeCancelar, cancelarReserva } from "../servicios/turnos.js";
 import { listarCategorias, historialDe, obtenerRanking } from "../servicios/torneos.js";
-import { subirImagen } from "../servicios/archivos.js";
+import { elegirYSubirFotoPerfil } from "../servicios/archivos.js";
 import { NOMBRE_INSTANCIA, nivelJugador, claveJugador } from "../padel/ranking.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { formatoPesos, duracionTexto } from "../padel/tiempo.js";
@@ -51,10 +51,12 @@ let ultimoNivel = null;
     if (!archivo) return;
     if (archivo.size > FOTO_MAX_MB * 1024 * 1024) return toast(`La foto pesa demasiado (máximo ${FOTO_MAX_MB} MB).`, "error");
     const etiqueta = $("#pf-foto-btn");
-    etiqueta.classList.add("cargando");
-    etiqueta.lastChild.textContent = "Subiendo…";
     try {
-      const url = await subirImagen(archivo, `perfiles/${perfil.id}`, { maximo: 512 });
+      const url = await elegirYSubirFotoPerfil(archivo, `perfiles/${perfil.id}`, () => {
+        etiqueta.classList.add("cargando");
+        etiqueta.lastChild.textContent = "Subiendo…";
+      });
+      if (!url) return;
       await actualizarPerfil({ foto_url: url });
       perfil = await obtenerPerfil();
       pintarCabecera(perfil);

@@ -45,6 +45,7 @@ export async function montarLayout() {
   instalarAnimaciones();
   montarBotonAsistente();
   const actual = paginaActual();
+  montarVolver(actual);
   const header = document.getElementById("header");
   if (header) {
     header.outerHTML = `
@@ -145,4 +146,34 @@ function montarBotonAsistente() {
   };
   b.onclick = abrir;
   document.addEventListener("click", (e) => { if (e.target.closest("[data-abrir-asistente]")) abrir(); });
+}
+
+/** Botón "Volver" en las páginas internas (vuelve a donde estabas; si entraste directo, a la sección madre). */
+function montarVolver(actual) {
+  const q = new URLSearchParams(location.search);
+  const MADRE = {
+    "torneo.html": "torneos.html",
+    "compartir.html": q.get("t") ? `torneo.html?t=${encodeURIComponent(q.get("t"))}` : "torneos.html",
+    "galeria.html": "torneos.html",
+    "calendario.html": "torneos.html",
+    "reserva.html": "turnos.html",
+    "mi-cuenta.html": "index.html",
+    "terminos.html": "index.html",
+    "privacidad.html": "index.html",
+    "admin-torneos.html": "admin.html",
+    "login.html": "index.html",
+  };
+  const destino = MADRE[actual];
+  const main = document.querySelector("main");
+  if (!destino || !main || main.querySelector(".volver")) return;
+  const a = document.createElement("a");
+  a.className = "volver";
+  a.href = destino;
+  a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Volver</span>`;
+  a.addEventListener("click", (e) => {
+    let mismoSitio = false;
+    try { mismoSitio = document.referrer && new URL(document.referrer).origin === location.origin && !/login\.html|bienvenida\.html/.test(document.referrer); } catch {}
+    if (mismoSitio && history.length > 1) { e.preventDefault(); history.back(); }
+  });
+  main.prepend(a);
 }

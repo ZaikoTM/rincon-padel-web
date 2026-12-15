@@ -51,3 +51,12 @@ export async function subirMedio(archivo, carpeta) {
 }
 
 export const esVideo = (url) => /\.(mp4|webm|mov)(\?|$)/i.test(url || "") || /^data:video\//.test(url || "");
+
+/** Abre el editor (mover/zoom/recorte circular) y sube el resultado. null si se cancela. */
+export async function elegirYSubirFotoPerfil(archivo, carpeta, alSubir) {
+  const { recortarFoto } = await import("../componentes/recortarFoto.js");
+  const blob = await recortarFoto(archivo);
+  if (!blob) return null;
+  alSubir && alSubir();
+  return servidor.subirImagen(blob, carpeta);
+}

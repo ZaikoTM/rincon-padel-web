@@ -1,13 +1,17 @@
 /**
  * Tarjetas para compartir (estilo flashcard) con el logo de Rincón Pádel:
- * cronograma del día, llave, zonas, inscriptos y campeones.
+ * invitación a inscribirse (con el flyer), cronograma del día, llave, zonas, inscriptos y campeones.
  * Formato historia de Instagram (1080×1920) o publicación (1080×1350).
  * Se dibujan en un <canvas>: se pueden compartir (WhatsApp, Instagram), descargar o imprimir.
  */
+import { nombreLargo } from "../padel/categorias.js";
 import { montarLayout } from "../nav.js";
 import * as S from "../servicios/torneos.js";
 import { resultadoTexto } from "../padel/resultados.js";
 import { CLUB } from "../config.js";
+import { rangoFechas, textoInvitacion } from "../componentes/tarjetaTorneo.js";
+import { formatoPesos } from "../padel/tiempo.js";
+import { fechaHoraTexto } from "../padel/mensajes.js";
 import { $, escapar, toast, cargando } from "../ui.js";
 
 montarLayout();
@@ -25,7 +29,8 @@ function diaClave(iso) {
 const st = { torneo: null, insc: [], zonas: [], partidos: [], tipo: "cronograma", categoria: "", dia: "", ronda: "todas", formato: "historia", fondo: "neon", titulo: "", pagina: 0, paginas: 1 };
 const imagenes = {};
 
-const cargarImagen = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const cargarImagen = (src, cors = false) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const TIPOS = [["invitacion", "📣 Invitación"], ["cronograma", "🕒 Cronograma"], ["llave", "🏆 Llave"], ["zonas", "📋 Zonas"], ["inscriptos", "👥 Inscriptos"], ["campeones", "🥇 Campeones"]];
 
 (async function iniciar() {
   cargando(raiz);
@@ -38,11 +43,11 @@ const cargarImagen = (src) => new Promise((ok) => { const i = new Image(); i.onl
     raiz.innerHTML = `<div class="tarjeta vacio">😕 ${escapar(e.message || "No pudimos cargar el torneo.")} <a href="torneos.html">Ver torneos</a></div>`;
     return;
   }
-  [imagenes.logo, imagenes.foto] = await Promise.all([cargarImagen("assets/logo.png"), cargarImagen("assets/fotos/cancha-2.webp")]);
+  [imagenes.logo, imagenes.foto, imagenes.flyer] = await Promise.all([cargarImagen("assets/logo.png"), cargarImagen("assets/fotos/cancha-2.webp"), cargarImagen(st.torneo.afiche_url, true)]);
   try { await Promise.all(["900 60px Montserrat", "800 40px Montserrat", "700 30px Inter", "400 30px Inter"].map((f) => document.fonts.load(f))); } catch {}
   const cats = st.torneo.categorias;
   st.categoria = cats.includes(q.get("cat")) ? q.get("cat") : cats[0];
-  if (["cronograma", "llave", "zonas", "inscriptos", "campeones"].includes(q.get("tipo"))) st.tipo = q.get("tipo");
+  st.tipo = TIPOS.some(([k]) => k === q.get("tipo")) ? q.get("tipo") : st.torneo.estado === "inscripcion" && !st.zonas.length ? "invitacion" : st.partidos.length ? "cronograma" : "inscriptos";
   const dias = diasConPartidos();
   st.dia = dias.find((d) => d >= hoy()) || dias[dias.length - 1] || "";
   armarUI();
@@ -68,23 +73,23 @@ function armarUI() {
         <div class="compartir__paginas" id="paginas" hidden><button class="btn btn--fantasma btn--chico" id="pag-ant">←</button><span id="pag-txt"></span><button class="btn btn--fantasma btn--chico" id="pag-sig">→</button></div>
       </div>
       <form class="tarjeta form compartir__opciones" id="f-comp" onsubmit="return false">
-        <div class="campo"><label>¿Qué querés compartir?</label><div class="segmentado segmentado--envuelve" id="c-tipo">
-          ${[["cronograma", "Cronograma"], ["llave", "Llave"], ["zonas", "Zonas"], ["inscriptos", "Inscriptos"], ["campeones", "Campeones"]].map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === st.tipo}">${v}</button>`).join("")}</div></div>
+        <div class="campo"><label class="paso-et"><span>1</span>¿Qué querés compartir?</label><div class="tipos-comp" id="c-tipo">
+          ${TIPOS.map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === st.tipo}">${v}</button>`).join("")}</div></div>
         <div class="fila-2">
           <div class="campo" id="w-cat"><label>Categoría</label><select id="c-cat">${st.tipo === "cronograma" ? `<option value="">Todas</option>` : ""}${t.categorias.map((c) => `<option ${c === st.categoria ? "selected" : ""}>${escapar(c)}</option>`).join("")}</select></div>
           <div class="campo" id="w-dia"><label>Día</label><select id="c-dia">${dias.length ? dias.map((d) => `<option value="${d}" ${d === st.dia ? "selected" : ""}>${escapar(etDia(d))}</option>`).join("") : `<option value="">Sin horarios cargados</option>`}</select></div>
           <div class="campo" id="w-ronda"><label>Ronda</label><select id="c-ronda"><option value="todas">Toda la llave</option>${rondasCat().map((r, i) => `<option value="${i}" ${String(i) === st.ronda ? "selected" : ""}>${escapar(r.nombre)}</option>`).join("")}</select></div>
         </div>
         <div class="fila-2">
-          <div class="campo"><label>Formato</label><div class="segmentado" id="c-formato"><button type="button" data-v="historia" aria-pressed="${st.formato === "historia"}">Historia 9:16</button><button type="button" data-v="post" aria-pressed="${st.formato === "post"}">Publicación 4:5</button></div></div>
-          <div class="campo"><label>Fondo</label><div class="segmentado" id="c-fondo">${[["neon", "Negro"], ["foto", "Cancha"], ["verde", "Verde"]].map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === st.fondo}">${v}</button>`).join("")}</div></div>
+          <div class="campo"><label class="paso-et"><span>2</span>Formato</label><div class="segmentado" id="c-formato"><button type="button" data-v="historia" aria-pressed="${st.formato === "historia"}">Historia 9:16</button><button type="button" data-v="post" aria-pressed="${st.formato === "post"}">Publicación 4:5</button></div></div>
+          <div class="campo"><label class="paso-et"><span>3</span>Fondo</label><div class="segmentado" id="c-fondo">${[["neon", "Negro"], ["foto", "Cancha"], ["verde", "Verde"]].map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === st.fondo}">${v}</button>`).join("")}</div></div>
         </div>
-        <div class="campo"><label>Texto destacado (opcional)</label><input id="c-titulo" maxlength="60" placeholder="Ej. ¡Arranca el torneo!" value="${escapar(st.titulo)}"></div>
+        <div class="campo"><label for="c-titulo">Texto destacado <span class="texto-suave">(opcional)</span></label><input id="c-titulo" maxlength="60" placeholder="${st.tipo === "invitacion" ? "Ej. ¡Quedan pocos lugares!" : "Ej. ¡Arranca el torneo!"}" value="${escapar(st.titulo)}"></div>
         <div class="compartir__acciones">
-          <button type="button" class="btn btn--primario btn--bloque" id="b-compartir">Compartir (WhatsApp, Instagram…)</button>
-          <button type="button" class="btn btn--secundario" id="b-wa">WhatsApp</button>
-          <button type="button" class="btn btn--secundario" id="b-descargar">Descargar imagen</button>
-          <button type="button" class="btn btn--fantasma" id="b-imprimir">Imprimir</button>
+          <button type="button" class="btn btn--primario btn--bloque" id="b-compartir">📤 Compartir (Instagram, WhatsApp…)</button>
+          <button type="button" class="btn btn--wsp" id="b-wa">WhatsApp</button>
+          <button type="button" class="btn btn--secundario" id="b-descargar">⬇ Descargar</button>
+          <button type="button" class="btn btn--fantasma" id="b-imprimir">🖨 Imprimir</button>
         </div>
         <p class="texto-suave" style="margin:0;font-size:.8rem">Para subirla a tu historia: tocá <b>Compartir</b> y elegí Instagram → Historia. En la compu, descargala y subila desde el celular.</p>
       </form>
@@ -108,7 +113,8 @@ function armarUI() {
   $("#c-dia").onchange = (e) => { st.dia = e.target.value; st.pagina = 0; dibujar(); };
   $("#c-ronda").onchange = (e) => { st.ronda = e.target.value; st.pagina = 0; dibujar(); };
   $("#c-titulo").oninput = (e) => { st.titulo = e.target.value; dibujar(); };
-  $("#w-dia").hidden = st.tipo !== "cronograma";
+  $("#w-dia").hidden = st.tipo !== "cronograma" || !dias.length;
+  $("#w-cat").hidden = st.tipo === "invitacion";
   $("#w-ronda").hidden = st.tipo !== "llave";
   $("#pag-ant").onclick = () => { st.pagina = Math.max(0, st.pagina - 1); dibujar(); };
   $("#pag-sig").onclick = () => { st.pagina = Math.min(st.paginas - 1, st.pagina + 1); dibujar(); };
@@ -266,6 +272,7 @@ const vacio = (txt) => ({ alto: 220, dibujar(c, x, y, w) { rr(c, x, y, w, 200, 2
 function subtitulo() {
   const t = st.torneo;
   const cat = st.categoria ? `Categoría ${st.categoria}` : "Todas las categorías";
+  if (st.tipo === "invitacion") return { tag: "INSCRIPCIONES ABIERTAS", sub: rangoFechas(t) };
   if (st.tipo === "cronograma") return { tag: "CRONOGRAMA", sub: `${st.dia ? fmtDia.format(new Date(st.dia + "T15:00:00Z")) : ""} · ${cat}` };
   if (st.tipo === "llave") { const r = rondasCat()[Number(st.ronda)]; return { tag: "LLAVE", sub: `${cat}${st.ronda !== "todas" && r ? " · " + r.nombre : ""}` }; }
   if (st.tipo === "zonas") return { tag: "ZONAS", sub: cat };
@@ -300,6 +307,13 @@ function dibujar() {
   const anchoR = c.measureText("RINCÓN ").width;
   c.fillStyle = VERDE; c.fillText("PÁDEL", M + 156 + anchoR, M + 66);
   c.fillStyle = "#a8a8a8"; c.font = F(600, 26); c.fillText("Villaguay · @rinconpadel.vg", M + 158, M + 108);
+
+  if (st.tipo === "invitacion") {
+    dibujarInvitacion(c, W, H, M);
+    st.paginas = 1; st.pagina = 0;
+    $("#paginas").hidden = true;
+    return;
+  }
 
   // Título
   const { tag, sub } = subtitulo();
@@ -357,6 +371,140 @@ function dibujar() {
   $("#pag-txt").textContent = `Página ${st.pagina + 1} de ${st.paginas}`;
 }
 
+/** Tarjeta "¡Anotate!": el flyer del torneo bien grande + datos y dónde inscribirse. */
+function dibujarInvitacion(c, W, H, M) {
+  const t = st.torneo;
+  const historia = H > 1500;
+  const fly = imagenes.flyer;
+  let y = M + 175;
+  if (fly) {
+    // Reserva lugar para píldora, ¡ANOTATE!, datos, categorías y botón de abajo.
+    const filasDatos = 1 + (t.precio_inscripcion ? 1 : 0) + (t.cierre_inscripcion ? 1 : 0);
+    const reserva = 80 + (historia ? 140 : 116) + filasDatos * 58 + (historia ? 170 : 0) + 200 + (st.titulo.trim() ? 50 : 0);
+    const altoMax = Math.max(260, H - y - reserva);
+    const anchoMax = W - 2 * M;
+    const esc = Math.min(anchoMax / fly.width, altoMax / fly.height);
+    const w = fly.width * esc, h = fly.height * esc, x = (W - w) / 2;
+    c.save();
+    c.shadowColor = "rgba(91,227,58,.55)"; c.shadowBlur = 50;
+    rr(c, x, y, w, h, 28); c.fillStyle = "#000"; c.fill();
+    c.restore();
+    c.save(); rr(c, x, y, w, h, 28); c.clip(); c.drawImage(fly, x, y, w, h); c.restore();
+    c.strokeStyle = "rgba(91,227,58,.8)"; c.lineWidth = 4; rr(c, x, y, w, h, 28); c.stroke();
+    y += h + 50;
+  } else {
+    c.fillStyle = "#fff"; c.font = F(900, historia ? 96 : 80, "M");
+    const lin = lineas(c, t.nombre.toUpperCase(), W - 2 * M, 4);
+    lin.forEach((l, i) => c.fillText(l, M, y + 100 + i * (historia ? 104 : 88)));
+    y += 100 + lin.length * (historia ? 104 : 88) + 20;
+    c.font = "160px serif"; c.fillText("🏆", W - M - 170, y + 40);
+  }
+  // Píldora
+  c.font = F(800, 26, "M");
+  const tag = "INSCRIPCIONES ABIERTAS";
+  const anchoTag = c.measureText(tag).width + 48;
+  rr(c, M, y, anchoTag, 54, 27); c.fillStyle = VERDE; c.fill();
+  c.fillStyle = "#061003"; c.fillText(tag, M + 24, y + 37);
+  y += 54 + 26;
+  // ¡ANOTATE!
+  c.fillStyle = "#fff"; c.font = F(900, historia ? 118 : 96, "M");
+  c.fillText("¡ANOTATE!", M, y + (historia ? 100 : 82));
+  if (st.titulo.trim()) { c.fillStyle = VERDE; c.font = F(800, 36, "M"); c.fillText(recortar(c, st.titulo.trim(), W - 2 * M), M, y + (historia ? 150 : 128)); y += 50; }
+  y += historia ? 140 : 116;
+  // Datos
+  const datos = [
+    ["📅", rangoFechas(t)],
+    ...(t.precio_inscripcion ? [["💵", `Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja`]] : []),
+    ...(t.cierre_inscripcion ? [["⏳", `Cierra el ${fechaHoraTexto(t.cierre_inscripcion)}`]] : []),
+  ];
+  for (const [ico, txt] of datos) {
+    c.font = "38px serif"; c.fillText(ico, M, y + 38);
+    c.fillStyle = "#eaeaea"; c.font = F(700, 36); c.fillText(recortar(c, txt.charAt(0).toUpperCase() + txt.slice(1), W - 2 * M - 70), M + 66, y + 38);
+    y += 58;
+  }
+  // Pie con CTA
+  const pie = 170;
+  const yb = H - pie - 10;
+  // Categorías como fichas grandes (ocupan el espacio libre cuando no hay flyer).
+  const cats = (t.categorias || []).map(nombreLargo);
+  const altoCat = fly ? 56 : 76;
+  if (cats.length && y + (fly ? 54 : 90) + altoCat <= yb - 20) {
+    y += fly ? 14 : 40;
+    const alto = altoCat, sep = 14;
+    c.font = F(800, fly ? 24 : 28, "M"); c.fillStyle = "rgba(255,255,255,.55)";
+    c.fillText("CATEGORÍAS", M, y + 24); y += fly ? 40 : 50;
+    c.font = F(800, fly ? 28 : 34, "M");
+    let x = M;
+    for (const nom of cats) {
+      const w = c.measureText(nom).width + (fly ? 44 : 56);
+      if (x + w > W - M) { x = M; y += alto + sep; }
+      if (y + alto > yb - 20) break;
+      rr(c, x, y, w, alto, alto / 2);
+      c.fillStyle = "rgba(91,227,58,.14)"; c.fill();
+      c.strokeStyle = "rgba(91,227,58,.9)"; c.lineWidth = 3; c.stroke();
+      c.fillStyle = "#e9ffe2"; c.fillText(nom, x + (fly ? 22 : 28), y + alto / 2 + (fly ? 10 : 12));
+      x += w + sep;
+    }
+    y += alto;
+    if (!fly && t.limite_parejas && y + 120 < yb) {
+      c.fillStyle = VERDE; c.font = F(900, 44, "M");
+      c.fillText(`¡CUPO LIMITADO: ${t.limite_parejas} PAREJAS!`.slice(0, 40), M, y + 90);
+      y += 110;
+    }
+  }
+  // Sin flyer: cancha de pádel en neón para llenar el espacio libre.
+  if (!fly && yb - y > 300) dibujarCanchaNeon(c, M, y + 50, W - 2 * M, yb - y - 100);
+  rr(c, M, yb, W - 2 * M, 130, 30);
+  const g = c.createLinearGradient(M, yb, W - M, yb);
+  g.addColorStop(0, "#6dff47"); g.addColorStop(1, "#38b51f");
+  c.fillStyle = g; c.fill();
+  c.fillStyle = "#061003"; c.font = F(900, 38, "M"); c.textAlign = "center";
+  c.fillText("INSCRIBITE EN LA WEB", W / 2, yb + 56);
+  c.font = F(700, 30);
+  c.fillText(`${(CLUB.sitio || "rinconpadel.com.ar").replace(/^https?:\/\//, "")} → Torneos`, W / 2, yb + 100);
+  c.textAlign = "left";
+}
+
+/** Cancha de pádel vista en perspectiva, con líneas en neón y una pelota. */
+function dibujarCanchaNeon(c, x, y, w, h) {
+  const alto = Math.min(h, w * 1.05);
+  const y0 = y + (h - alto) / 2;
+  const arriba = w * 0.56, abajo = w;
+  const cx = x + w / 2;
+  const P = (fx, fy) => { // fx -1..1 (ancho), fy 0..1 (fondo → frente)
+    const ancho = arriba + (abajo - arriba) * fy;
+    return [cx + (fx * ancho) / 2, y0 + fy * alto];
+  };
+  c.save();
+  // Piso
+  c.beginPath(); [P(-1, 0), P(1, 0), P(1, 1), P(-1, 1)].forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.closePath();
+  const g = c.createLinearGradient(0, y0, 0, y0 + alto);
+  g.addColorStop(0, "rgba(91,227,58,.05)"); g.addColorStop(1, "rgba(91,227,58,.16)");
+  c.fillStyle = g; c.fill();
+  c.shadowColor = "rgba(91,227,58,.9)"; c.shadowBlur = 24;
+  c.strokeStyle = "rgba(124,255,90,.95)"; c.lineWidth = 5; c.stroke();
+  const linea = (a, b) => { c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); };
+  c.lineWidth = 4;
+  // Líneas de saque y central
+  linea(P(-1, 0.2), P(1, 0.2)); linea(P(-1, 0.8), P(1, 0.8));
+  linea(P(0, 0.2), P(0, 0.8));
+  // Red
+  c.strokeStyle = "#ffffff"; c.lineWidth = 6; c.shadowColor = "rgba(255,255,255,.7)";
+  const [rx1, ry] = P(-1.04, 0.5), [rx2] = P(1.04, 0.5);
+  linea([rx1, ry], [rx2, ry]);
+  c.lineWidth = 2; c.strokeStyle = "rgba(255,255,255,.45)";
+  linea([rx1, ry - 26], [rx2, ry - 26]);
+  for (let i = 0; i <= 24; i++) { const xx = rx1 + ((rx2 - rx1) * i) / 24; linea([xx, ry - 26], [xx, ry]); }
+  // Pelota
+  const [bx, by] = P(0.42, 0.66);
+  c.shadowColor = "rgba(220,255,80,.9)"; c.shadowBlur = 30;
+  c.beginPath(); c.arc(bx, by, 26, 0, Math.PI * 2); c.fillStyle = "#e4ff3d"; c.fill();
+  c.shadowBlur = 0; c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 3;
+  c.beginPath(); c.arc(bx - 30, by, 26, -0.6, 0.6); c.stroke();
+  c.beginPath(); c.arc(bx + 30, by, 26, Math.PI - 0.6, Math.PI + 0.6); c.stroke();
+  c.restore();
+}
+
 /* ---------------- Exportar ---------------- */
 const nombreArchivo = () => `rincon-padel-${st.torneo.slug}-${st.tipo}${st.categoria ? "-" + st.categoria : ""}${st.paginas > 1 ? "-" + (st.pagina + 1) : ""}.png`.toLowerCase();
 const comoBlob = () => new Promise((ok) => $("#lienzo").toBlob(ok, "image/png"));
@@ -375,7 +523,7 @@ async function descargar() {
 }
 
 async function compartir(soloWhatsApp = false) {
-  const texto = `${st.torneo.nombre} · ${subtitulo().tag.toLowerCase()} · ${enlaceTorneo()}`;
+  const texto = st.tipo === "invitacion" ? textoInvitacion(st.torneo, enlaceTorneo()) : `${st.torneo.nombre} · ${subtitulo().tag.toLowerCase()} · ${enlaceTorneo()}`;
   try {
     const blob = await comoBlob();
     const archivo = new File([blob], nombreArchivo(), { type: "image/png" });

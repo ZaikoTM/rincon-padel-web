@@ -2,37 +2,71 @@
  * Ranking público por categoría: se arma solo con los resultados de los torneos.
  */
 import { montarLayout } from "../nav.js";
-import { obtenerRanking } from "../servicios/torneos.js";
+import { obtenerRanking, listarCategorias } from "../servicios/torneos.js";
+import { ramaDe, esSuma, nombreCorto, nombreLargo } from "../padel/categorias.js";
 import { PUNTOS_POR_DEFECTO, NOMBRE_INSTANCIA } from "../padel/ranking.js";
 import { $, escapar, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
 
 montarLayout();
 const cont = $("#ranking");
-const estado = { datos: {}, categoria: null, buscar: (new URLSearchParams(location.search).get("q") || "").slice(0, 60) };
+const qs = new URLSearchParams(location.search);
+const estado = { datos: {}, todas: [], grupo: "C", categoria: null, buscar: (qs.get("q") || "").slice(0, 60) };
+
+/** Grupos: Caballeros (C), Damas (D) y Mixto (M). Las "Suma" van dentro de su grupo. */
+const GRUPOS = [
+  { id: "C", nombre: "Caballeros", icono: "♂" },
+  { id: "D", nombre: "Damas", icono: "♀" },
+  { id: "M", nombre: "Mixto", icono: "⚥" },
+];
+const grupoDe = ramaDe;
+const nombreCategoria = nombreCorto;
 
 (async function iniciar() {
   cargando(cont);
+  let cats = [];
   try {
-    estado.datos = await obtenerRanking();
+    [estado.datos, cats] = await Promise.all([obtenerRanking(), listarCategorias().catch(() => [])]);
   } catch (e) {
     cartelError(cont, e, { titulo: "No se pudo cargar el ranking", reintentar: () => location.reload() });
     return;
   }
-  const cats = Object.keys(estado.datos).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
-  const pedida = new URLSearchParams(location.search).get("cat");
-  // Por defecto, la categoría con más movimiento (más puntos repartidos).
-  const masActiva = [...cats].sort((a, b) => total(b) - total(a))[0] || null;
-  estado.categoria = cats.includes(pedida) ? pedida : masActiva;
+  const orden = new Map(cats.map((c, i) => [c.codigo, c.orden ?? i]));
+  const codigos = new Set([...cats.map((c) => c.codigo), ...Object.keys(estado.datos)]);
+  estado.todas = [...codigos].sort((a, b) => {
+    // Primero las categorías normales (8ª → 3ª), después las sumas (de mayor a menor).
+    if (esSuma(a) !== esSuma(b)) return esSuma(a) ? 1 : -1;
+    const oa = orden.has(a) ? orden.get(a) : 999, ob = orden.has(b) ? orden.get(b) : 999;
+    return oa - ob || a.localeCompare(b, "es", { numeric: true });
+  });
+  const pedida = qs.get("cat");
+  const conDatos = estado.todas.filter((c) => (estado.datos[c] || []).length);
+  const masActiva = [...conDatos].sort((a, b) => total(b) - total(a))[0] || estado.todas[0] || null;
+  estado.categoria = estado.todas.includes(pedida) ? pedida : masActiva;
+  estado.grupo = estado.categoria ? grupoDe(estado.categoria) : "C";
   pintar();
 })();
 
 const total = (c) => (estado.datos[c] || []).reduce((s, j) => s + j.puntos + j.pj / 100, 0);
 const pct = (x) => Math.round(x * 100) + "%";
+const delGrupo = (g) => estado.todas.filter((c) => grupoDe(c) === g);
+
+function chipsCategorias() {
+  const lista = delGrupo(estado.grupo);
+  const normales = lista.filter((c) => !esSuma(c));
+  const sumas = lista.filter(esSuma);
+  const chip = (c) => {
+    const n = (estado.datos[c] || []).length;
+    return `<button class="rk-chip${c === estado.categoria ? " rk-chip--activa" : ""}" data-cat="${escapar(c)}" aria-pressed="${c === estado.categoria}">
+      ${escapar(nombreCategoria(c))}${n ? `<small>${n}</small>` : ""}</button>`;
+  };
+  if (!lista.length) return `<p class="texto-suave">Todavía no hay categorías cargadas para ${escapar(GRUPOS.find((g) => g.id === estado.grupo).nombre)}.</p>`;
+  return `${normales.length ? `<div class="rk-fila"><span class="rk-fila__et">Categorías</span><div class="rk-chips">${normales.map(chip).join("")}</div></div>` : ""}
+    ${sumas.length ? `<div class="rk-fila"><span class="rk-fila__et">Sumas</span><div class="rk-chips">${sumas.map(chip).join("")}</div></div>` : ""}`;
+}
 
 function pintar() {
-  const cats = Object.keys(estado.datos).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
-  if (!cats.length) {
+  if (!estado.todas.length) {
     cont.innerHTML = `<div class="tarjeta vacio">Todavía no hay resultados de torneos. El ranking se arma solo cuando se juegan las finales.</div>${explicacion()}`;
     return;
   }
@@ -40,13 +74,25 @@ function pintar() {
   const q = estado.buscar.trim().toLowerCase();
   const filtrada = q ? lista.filter((j) => j.nombre.toLowerCase().includes(q)) : lista;
   const podio = !q ? lista.filter((j) => j.puntos > 0).slice(0, 3) : [];
+  const titulo = estado.categoria ? nombreLargo(estado.categoria) : "";
   cont.innerHTML = `
-    <div class="subpestanas" id="rk-cats">${cats.map((c) => `<button data-cat="${escapar(c)}" aria-selected="${c === estado.categoria}">${escapar(c)}</button>`).join("")}</div>
+    <div class="rk-grupos" role="tablist" aria-label="Rama">${GRUPOS.map((g) => {
+      const n = delGrupo(g.id).reduce((s, c) => s + (estado.datos[c] || []).length, 0);
+      return `<button role="tab" data-grupo="${g.id}" aria-selected="${g.id === estado.grupo}" class="rk-grupo rk-grupo--${g.id}">
+        <span aria-hidden="true">${g.icono}</span> ${g.nombre}${n ? `<small>${n}</small>` : ""}</button>`;
+    }).join("")}</div>
+    <div class="rk-cats" id="rk-cats">${chipsCategorias()}</div>
+    ${estado.categoria && grupoDe(estado.categoria) === estado.grupo ? `
+    <div class="rk-cabecera">
+      <h2>${escapar(titulo)}</h2>
+      ${esSuma(estado.categoria) ? `<span class="rk-suma-ayuda">La suma de las categorías de la pareja tiene que dar ${escapar(estado.categoria.match(/\d+/)[0])} o más.</span>` : ""}
+    </div>
+    ${lista.length ? `
     <div class="campo" style="margin:10px 0 14px"><input id="rk-buscar" type="search" placeholder="Buscar jugador…" value="${escapar(estado.buscar)}" aria-label="Buscar jugador"></div>
     ${podio.length ? `<div class="podio">${podio.map((j, i) => `<div class="podio__lugar podio__lugar--${i + 1}">
       <span class="podio__medalla">${["🥇", "🥈", "🥉"][j.posicion - 1] || ""}</span><strong>${escapar(j.nombre)}</strong><span class="podio__pts">${j.puntos} pts</span>
       <span class="texto-suave">${j.torneos} torneo${j.torneos === 1 ? "" : "s"} · ${pct(j.efectividad)} efectividad</span></div>`).join("")}</div>` : ""}
-    <div class="tabla-rk" role="table" aria-label="Ranking ${escapar(estado.categoria)}">
+    <div class="tabla-rk" role="table" aria-label="Ranking ${escapar(titulo)}">
       <div class="tabla-rk__fila tabla-rk__cab" role="row"><span>#</span><span>Jugador</span><span>Pts</span><span title="Partidos jugados / ganados">PJ/PG</span><span title="Partidos ganados sobre jugados">Efect.</span></div>
       ${filtrada.map((j) => `<details class="tabla-rk__item"><summary class="tabla-rk__fila" role="row">
           <span class="tabla-rk__pos ${j.posicion <= 3 && j.puntos ? "tabla-rk__pos--podio" : ""}">${j.posicion}</span>
@@ -54,17 +100,30 @@ function pintar() {
           <span class="tabla-rk__pts">${j.puntos}</span><span>${j.pj}/${j.pg}</span><span>${pct(j.efectividad)}</span></summary>
         <div class="tabla-rk__detalle">${j.detalle.length ? j.detalle.map((d) => `<div><span>${escapar(d.torneo)}</span><span>${NOMBRE_INSTANCIA[d.instancia]} · <b>+${d.puntos}</b></span></div>`).join("") : `<span class="texto-suave">Todavía sin puntos: jugó partidos de torneos que no terminaron.</span>`}</div>
       </details>`).join("") || `<div class="vacio">No hay jugadores con ese nombre.</div>`}
-    </div>
+    </div>` : `<div class="tarjeta vacio rk-vacio"><span class="rk-vacio__ico" aria-hidden="true">🏆</span>
+      <strong>Todavía no hay puntos en ${escapar(titulo)}</strong>
+      <span class="texto-suave">El ranking de esta categoría arranca con su primer torneo. ¡Anotate en el próximo!</span>
+      <a class="btn btn--primario" href="torneos.html">Ver torneos</a></div>`}` : `<div class="tarjeta vacio">Elegí una categoría.</div>`}
     ${explicacion()}`;
+  $(".rk-grupos").onclick = (e) => {
+    const b = e.target.closest("[data-grupo]");
+    if (!b || b.dataset.grupo === estado.grupo) return;
+    estado.grupo = b.dataset.grupo;
+    const cats = delGrupo(estado.grupo);
+    estado.categoria = [...cats].sort((a, b2) => total(b2) - total(a))[0] || null;
+    if (estado.categoria && !total(estado.categoria)) estado.categoria = cats[0];
+    actualizarUrl();
+    pintar();
+  };
   $("#rk-cats").onclick = (e) => {
     const b = e.target.closest("[data-cat]");
     if (!b) return;
     estado.categoria = b.dataset.cat;
-    history.replaceState(null, "", `ranking.html?cat=${encodeURIComponent(estado.categoria)}`);
+    actualizarUrl();
     pintar();
   };
   const input = $("#rk-buscar");
-  input.oninput = () => {
+  if (input) input.oninput = () => {
     estado.buscar = input.value;
     const pos = input.selectionStart;
     pintar();
@@ -72,6 +131,10 @@ function pintar() {
     nuevo.focus();
     nuevo.setSelectionRange(pos, pos);
   };
+}
+
+function actualizarUrl() {
+  history.replaceState(null, "", estado.categoria ? `ranking.html?cat=${encodeURIComponent(estado.categoria)}` : "ranking.html");
 }
 
 function explicacion() {
@@ -83,5 +146,8 @@ function explicacion() {
       <div><span>Semifinal</span><b>${P.semifinal}</b></div><div><span>Cuartos</span><b>${P.cuartos}</b></div>
       <div><span>Octavos</span><b>${P.octavos}</b></div><div><span>16avos</span><b>${P.dieciseisavos}</b></div>
       <div><span>Jugó la fase de zonas</span><b>${P.zona}</b></div>
-    </div></details>`;
+    </div>
+    <p class="texto-suave" style="font-size:.9rem;margin-top:12px"><strong>Categorías:</strong> de 8ª (inicial) a 3ª (avanzada), por separado para Caballeros y Damas.
+    <strong>Sumas:</strong> la pareja juega si la suma de sus dos categorías da el número de la Suma o más. Por ejemplo, en Suma 12 pueden jugar 7ª + 5ª o 6ª + 6ª. Cada Suma tiene su propio ranking.</p>
+    </details>`;
 }

@@ -2,7 +2,7 @@
 import { montarLayout } from "../nav.js";
 import { requerirSesion, obtenerPerfil, actualizarPerfil, celularLegible, normalizarCelular } from "../auth.js";
 import { listarCategorias } from "../servicios/torneos.js";
-import { subirImagen } from "../servicios/archivos.js";
+import { elegirYSubirFotoPerfil } from "../servicios/archivos.js";
 import { $, $$, escapar, conBoton, toast, htmlAvatar } from "../ui.js";
 import { HTML_EXITO } from "../animaciones.js";
 import { marcarBienvenidaHecha, omitirBienvenida } from "../bienvenida-estado.js";
@@ -150,10 +150,12 @@ async function subirFoto(e) {
   if (!archivo.type.startsWith("image/")) return toast("Elegí una imagen (JPG, PNG o similar).", "error");
   if (archivo.size > FOTO_MAX_MB * 1024 * 1024) return toast(`La foto pesa demasiado (máximo ${FOTO_MAX_MB} MB).`, "error");
   const btn = $("#bv-foto-btn");
-  btn.textContent = "Subiendo…";
-  $("#bv-foto-vista").classList.add("cargando");
   try {
-    const url = await subirImagen(archivo, `perfiles/${perfil.id}`, { maximo: 512 });
+    const url = await elegirYSubirFotoPerfil(archivo, `perfiles/${perfil.id}`, () => {
+      btn.textContent = "Subiendo…";
+      $("#bv-foto-vista").classList.add("cargando");
+    });
+    if (!url) return;
     await actualizarPerfil({ foto_url: url });
     perfil = await obtenerPerfil();
     toast("¡Qué buena foto!");

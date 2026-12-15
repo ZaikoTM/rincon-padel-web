@@ -15,7 +15,8 @@ import { resultadoTexto, FORMATOS_PARTIDO } from "../padel/resultados.js";
 import { abrirGaleria } from "../componentes/galeria.js";
 import { formatoPesos } from "../padel/tiempo.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
-import { $, $$, escapar, conBoton, cargando, toast } from "../ui.js";
+import { $, $$, escapar, conBoton, cargando, toast, modal } from "../ui.js";
+import { textoInvitacion } from "../componentes/tarjetaTorneo.js";
 import { cartelError } from "../errores.js";
 import { dibujarLlave } from "../componentes/llave.js";
 
@@ -73,16 +74,19 @@ function pintar() {
   const t = ctx.torneo;
   const hayZonas = ctx.zonas.length > 0;
   const hayLlave = ctx.partidos.some((p) => p.fase === "llave");
+  // Fotos, cruces, zonas y llaves siempre a mano: antes de empezar muestran qué va a aparecer ahí.
   const tabs = [
-    ...(S.estadoInscripcion(t, ctx.inscriptos).abierta ? [["inscribirse", "Inscribirse"]] : []),
-    ["inscriptos", `Inscriptos (${ctx.inscriptos.length})`],
-    ...(hayZonas ? [["partidos", "Partidos"], ["grilla", "Grilla"], ["zonas", "Zonas"]] : []),
-    ...(hayLlave ? [["llaves", "Llaves"]] : []),
-    ...(ctx.fotos.length ? [["fotos", `Fotos (${ctx.fotos.length})`]] : []),
-    ["info", "Info"],
+    ...(S.estadoInscripcion(t, ctx.inscriptos).abierta ? [["inscribirse", "✍️ Inscribirse"]] : []),
+    ["inscriptos", `👥 Inscriptos (${ctx.inscriptos.length})`],
+    ["partidos", hayZonas ? "🎾 Cruces y resultados" : "🎾 Cruces"],
+    ...(hayZonas ? [["grilla", "🕒 Horarios"]] : []),
+    ["zonas", "📋 Zonas"],
+    ["llaves", "🏆 Llaves"],
+    ["fotos", `📸 Fotos${ctx.fotos.length ? ` (${ctx.fotos.length})` : ""}`],
+    ["info", "ℹ️ Info"],
   ];
   const pedida = location.hash.slice(1);
-  const activa = tabs.some(([k]) => k === pedida) ? pedida : hayZonas ? "partidos" : tabs[0][0];
+  const activa = tabs.some(([k]) => k === pedida) ? pedida : hayZonas ? "partidos" : hayLlave ? "llaves" : tabs[0][0];
 
   const ins = S.estadoInscripcion(t, ctx.inscriptos);
   cont.innerHTML = `
@@ -96,7 +100,7 @@ function pintar() {
         <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja · ` : ""}${escapar(formato().nombre)}</div>
         ${t.estado === "inscripcion" ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
         ${ctx.partidos.some((p) => p.en_vivo) ? `<div><span class="en-vivo-chip">● Hay partidos en vivo</span></div>` : ""}
-        <div class="acciones-fila"><a class="btn btn--secundario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}">📤 Compartir cruces y horarios</a>
+        <div class="acciones-fila">${ins.abierta ? `<button class="btn btn--primario btn--chico btn-invitar" type="button" id="btn-invitar">📣 Invitar a inscribirse</button>` : ""}<a class="btn btn--secundario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}">📤 Compartir ${hayZonas ? "cruces y horarios" : "en historias"}</a>
           <a class="btn btn--fantasma btn--chico" target="_blank" rel="noopener" href="${escapar(linkGoogleCalendarDias({ titulo: `${t.nombre} · Rincón Pádel`, desde: t.fecha_inicio, hasta: t.fecha_fin || t.fecha_inicio, detalle: `Torneo de pádel en Rincón Pádel. Categorías: ${t.categorias.join(", ")}. Info y horarios: ${CLUB.sitio}/torneo.html?t=${t.slug}`, lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}` }))}">📅 Agregar a Google Calendar</a></div>
       </div>
     </section>
@@ -112,6 +116,7 @@ function pintar() {
     })
   );
   $("#ver-flyer")?.addEventListener("click", () => abrirGaleria([{ src: t.afiche_url, alt: t.nombre }]));
+  $("#btn-invitar")?.addEventListener("click", abrirInvitacion);
   abrir(activa);
 }
 
@@ -121,8 +126,14 @@ function abrir(tab) {
 }
 
 /** Álbum del torneo: fotos y videos subidos desde el panel y de los partidos. */
+const vacioTorneo = (ico, titulo, texto) => `<div class="tarjeta vacio-torneo"><span aria-hidden="true">${ico}</span><strong>${titulo}</strong><p>${texto}</p></div>`;
+
 function fotos() {
   const panel = $("#panel-torneo");
+  if (!ctx.fotos.length) {
+    panel.innerHTML = vacioTorneo("📸", "Las fotos se suben durante el torneo", "Volvé a mirar mientras se juega: acá van a estar las fotos y videos para descargar y compartir.");
+    return;
+  }
   panel.innerHTML = `<p class="texto-suave" style="margin-top:0">Tocá una foto para verla grande, descargarla o compartirla. <a href="galeria.html?album=${encodeURIComponent(ctx.torneo.slug)}">Ver en la galería →</a></p>${htmlMiniaturas(ctx.fotos)}`;
   panel.onclick = (e) => {
     const b = e.target.closest(".galeria-grid [data-i]");
@@ -292,6 +303,10 @@ function enlazarFotos(panel) {
 
 function partidos() {
   const panel = $("#panel-torneo");
+  if (!ctx.partidos.some((p) => !p.bye)) {
+    panel.innerHTML = vacioTorneo("🎾", "Los cruces se publican al cerrar la inscripción", "Cuando se armen las zonas vas a ver acá contra quién jugás, a qué hora, y los resultados en vivo.");
+    return;
+  }
   enlazarFotos(panel);
   const repintar = () => {
     const q = ctx.busqueda.toLowerCase();
@@ -330,6 +345,10 @@ function grilla() {
 /* ---------------- Zonas ---------------- */
 function zonas() {
   const panel = $("#panel-torneo");
+  if (!ctx.zonas.length) {
+    panel.innerHTML = vacioTorneo("📋", "Las zonas todavía no están armadas", "Se arman cuando cierra la inscripción. Vas a ver tu zona, la tabla de posiciones y quién pasa a la llave.");
+    return;
+  }
   const t = ctx.torneo;
   const linea = (p) => `<div class="item__sub">${escapar(nombreEn(p, 1))} vs ${escapar(nombreEn(p, 2))} · ${p.sets ? `<strong class="texto-verde">${resultadoTexto(p.sets)}</strong>` : p.en_vivo ? `<span class="en-vivo-chip">EN VIVO ${escapar(p.marcador_vivo || "")}</span>` : p.inicio ? fechaHoraTexto(p.inicio, p.fin) : "a programar"}</div>`;
   const repintar = () => {
@@ -367,10 +386,74 @@ function zonas() {
 /* ---------------- Llaves ---------------- */
 function llaves() {
   const panel = $("#panel-torneo");
+  if (!ctx.partidos.some((p) => p.fase === "llave")) {
+    panel.innerHTML = vacioTorneo("🏆", "La llave se arma al terminar las zonas", "Acá vas a seguir los cuartos, semis y la final de cada categoría hasta los campeones.");
+    return;
+  }
   const repintar = () => {
     panel.innerHTML = selectorCategoria() + dibujarLlave(S.rondasDeLlave(ctx.partidos, ctx.categoria), nombre);
     enlazarCategoria(repintar);
   };
   if (!ctx.categoria) ctx.categoria = ctx.torneo.categorias[0];
   repintar();
+}
+
+/** "Invitar a inscribirse": comparte el flyer con un texto armado y el link de inscripción. */
+async function abrirInvitacion() {
+  const t = ctx.torneo;
+  const enlace = `${CLUB.sitio || location.origin}/torneo.html?t=${encodeURIComponent(t.slug)}#inscribirse`;
+  const m = modal({
+    titulo: "Invitar a inscribirse",
+    contenido: `
+      <div class="invitar">
+        ${t.afiche_url ? `<img class="invitar__flyer" src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}">` : ""}
+        <label class="invitar__et" for="inv-texto">Mensaje (lo podés editar)</label>
+        <textarea id="inv-texto" rows="7">${escapar(textoInvitacion(t, enlace))}</textarea>
+        <div class="invitar__acciones">
+          <button class="btn btn--primario btn--bloque" type="button" data-inv="compartir">📤 Compartir ${t.afiche_url ? "flyer y mensaje" : "mensaje"}</button>
+          <a class="btn btn--wsp" target="_blank" rel="noopener" data-inv="wa" href="#">WhatsApp</a>
+          <a class="btn btn--secundario" href="compartir.html?t=${encodeURIComponent(t.slug)}&tipo=invitacion">📱 Historia de Instagram</a>
+          ${t.afiche_url ? `<button class="btn btn--fantasma" type="button" data-inv="descargar">⬇ Descargar flyer</button>` : ""}
+          <button class="btn btn--fantasma" type="button" data-inv="copiar">🔗 Copiar link</button>
+        </div>
+      </div>`,
+  });
+  const texto = () => m.nodo.querySelector("#inv-texto").value;
+  const archivoFlyer = async () => {
+    if (!t.afiche_url) return null;
+    const r = await fetch(t.afiche_url, { mode: "cors" });
+    const blob = await r.blob();
+    const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    return new File([blob], `flyer-${t.slug}.${ext}`, { type: blob.type || "image/jpeg" });
+  };
+  m.nodo.onclick = async (e) => {
+    const b = e.target.closest("[data-inv]");
+    if (!b) return;
+    const a = b.dataset.inv;
+    if (a === "wa") { b.href = `https://wa.me/?text=${encodeURIComponent(texto())}`; return; }
+    if (a === "copiar") {
+      try { await navigator.clipboard.writeText(enlace); toast("Link copiado."); } catch { toast(enlace, "info", 6000); }
+      return;
+    }
+    if (a === "descargar") {
+      await conBoton(b, async () => {
+        const f = await archivoFlyer();
+        const url = URL.createObjectURL(f);
+        const el = Object.assign(document.createElement("a"), { href: url, download: f.name });
+        document.body.appendChild(el); el.click(); el.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      });
+      return;
+    }
+    if (a === "compartir") {
+      try {
+        const f = await archivoFlyer().catch(() => null);
+        if (f && navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f], text: texto(), title: t.nombre });
+        if (navigator.share) return await navigator.share({ text: texto(), title: t.nombre });
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+      window.open(`https://wa.me/?text=${encodeURIComponent(texto())}`, "_blank", "noopener");
+    }
+  };
 }

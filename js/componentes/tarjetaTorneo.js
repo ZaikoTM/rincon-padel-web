@@ -1,3 +1,5 @@
+import { nombreLargo } from "../padel/categorias.js";
+import { fechaHoraTexto } from "../padel/mensajes.js";
 /** Tarjeta de torneo (lista de torneos e inicio), estilo PadelCalendar con estética Rincón Pádel. */
 import { escapar } from "../ui.js";
 import { partesDia, formatoPesos } from "../padel/tiempo.js";
@@ -36,3 +38,16 @@ export function tarjetaTorneo(t) {
     </div>
   </article>`;
 }
+
+/** Texto de invitación para acompañar la imagen. */
+export function textoInvitacion(t, enlace) {
+  return [
+    `🎾 ¡Se viene el ${t.nombre} en Rincón Pádel!`,
+    `📅 ${rangoFechas(t)}`,
+    `🏷️ Categorías: ${t.categorias.map(nombreLargo).join(", ")}`,
+    t.precio_inscripcion ? `💵 Inscripción: ${formatoPesos(t.precio_inscripcion)} por pareja` : "",
+    t.cierre_inscripcion ? `⏳ Inscripciones hasta el ${fechaHoraTexto(t.cierre_inscripcion)}` : "",
+    `👉 Anotate acá: ${enlace}`,
+  ].filter(Boolean).join("\n");
+}
+
