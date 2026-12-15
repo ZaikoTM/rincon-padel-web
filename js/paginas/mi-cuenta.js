@@ -3,6 +3,8 @@ import { montarLayout } from "../nav.js";
 import { requerirSesion, obtenerPerfil, actualizarPerfil, salir, cambiarClave, celularLegible, esDemo } from "../auth.js";
 import { misReservas, puedeCancelar, cancelarReserva } from "../servicios/turnos.js";
 import { listarCategorias, historialDe, obtenerRanking } from "../servicios/torneos.js";
+import { miJugador, reclamarJugador, listarJugadoresPublicos, nombreJugador } from "../servicios/jugadores.js";
+import { nombreLargo } from "../padel/categorias.js";
 import { elegirYSubirFotoPerfil } from "../servicios/archivos.js";
 import { NOMBRE_INSTANCIA, nivelJugador, claveJugador } from "../padel/ranking.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
@@ -38,8 +40,10 @@ let ultimoNivel = null;
       toast("Datos guardados.");
     });
   };
-  $("#btn-salir").onclick = async () => {
-    await salir();
+  $("#btn-salir").onclick = async (e) => {
+    e.currentTarget.disabled = true;
+    const { cerrarSesion } = await import("../nav.js");
+    await cerrarSesion();
     location.href = "index.html";
   };
 
@@ -96,6 +100,7 @@ let ultimoNivel = null;
   cargarCategorias(perfil);
   pintarReservas(perfil);
   pintarHistorial(perfil);
+  pintarFicha(perfil);
 })();
 
 function montarAvatarHeader(perfil) {
@@ -310,4 +315,45 @@ async function pintarReservas(perfil) {
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
+}
+
+
+/** Ficha de jugador del club: ver la mía o decir "este soy yo". */
+async function pintarFicha(perfil) {
+  const cont = $("#mi-ficha");
+  if (!cont || perfil.rol === "admin") return;
+  let mio;
+  try { mio = await miJugador(); } catch { return; }
+  const cats = (j) => (j.categorias || []).map((c) => `<span class="chip">${escapar(nombreLargo(c))}</span>`).join(" ");
+  if (mio?.asociado) {
+    cont.innerHTML = `<div class="tarjeta mi-ficha"><span aria-hidden="true">🎾</span><div><strong>Sos ${escapar(nombreJugador(mio.asociado))} en el ranking</strong><div class="chips" style="margin-top:6px">${cats(mio.asociado) || `<span class="texto-suave">Sin categoría todavía</span>`}</div>
+      <small class="texto-suave">Las categorías las actualiza el club cuando ascendés.</small></div></div>`;
+    return;
+  }
+  if (mio?.pendiente) {
+    cont.innerHTML = `<div class="tarjeta mi-ficha"><span aria-hidden="true">⏳</span><div><strong>Pediste ser ${escapar(nombreJugador(mio.pendiente))}</strong><br><small class="texto-suave">El club lo tiene que aprobar. Te avisamos acá cuando esté.</small></div></div>`;
+    return;
+  }
+  const lista = await listarJugadoresPublicos().catch(() => []);
+  const libres = lista.filter((j) => !j.tiene_cuenta && j.activo !== false);
+  if (!libres.length) return;
+  cont.innerHTML = `<details class="tarjeta mi-ficha mi-ficha--buscar"><summary><strong>¿Ya jugaste en el club? Buscate en la lista de jugadores</strong></summary>
+    <p class="texto-suave" style="font-size:.88rem">Así tus torneos, tu categoría y tus puntos quedan en tu cuenta.</p>
+    <div class="campo" style="margin:0 0 8px"><input type="search" id="mf-buscar" placeholder="Escribí tu apellido…" aria-label="Buscar mi nombre"></div>
+    <div id="mf-lista" class="mf-lista"></div></details>`;
+  const pintarLista = (q) => {
+    const t = q.trim().toLowerCase();
+    const r = t.length < 2 ? [] : libres.filter((j) => `${nombreJugador(j)} ${j.apellido} ${j.nombre}`.toLowerCase().includes(t)).slice(0, 8);
+    $("#mf-lista").innerHTML = t.length < 2 ? "" : r.map((j) => `<div class="mf-item"><span><b>${escapar(nombreJugador(j))}</b> ${cats(j)}</span><button class="btn btn--primario btn--chico" data-soy="${j.id}">Soy yo</button></div>`).join("") || `<p class="texto-suave" style="margin:0">No aparecés. Cuando juegues tu primer torneo te sumamos.</p>`;
+  };
+  $("#mf-buscar").oninput = (e) => pintarLista(e.target.value);
+  $("#mf-lista").onclick = (e) => {
+    const b = e.target.closest("[data-soy]");
+    if (!b) return;
+    conBoton(b, async () => {
+      const r = await reclamarJugador(b.dataset.soy);
+      toast(r === "asociado" ? "¡Listo! Tu cuenta quedó asociada." : "Pedido enviado. El club lo va a aprobar.");
+      pintarFicha(perfil);
+    });
+  };
 }

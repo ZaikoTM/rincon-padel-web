@@ -59,3 +59,16 @@ test("nivel: campeón con varios partidos es élite; sin torneos es debutante", 
   assert.equal(n.posicion, 1);
   assert.equal(nivelJugador(lista, "nadie").nivel.id, "debutante");
 });
+
+test("fichas: aparecen con 0 puntos y se unen con la inscripción aunque el nombre esté al revés", () => {
+  const fichas = [
+    { id: "f1", nombre: "Valentín", apellido: "Gimenez", categorias: ["8C"] },
+    { id: "f2", nombre: "Daiana", apellido: "Segovia", categorias: ["8C", "7D"] },
+  ];
+  const r = calcularRanking({ torneos: [], inscripciones: [{ id: "i1", torneo_id: "t", categoria: "8C", jugador1: "Gimenez Valentin", jugador2: "Otro Uno" }], partidos: [], fichas });
+  assert.equal(r["8C"].length, 2);
+  assert.ok(r["8C"].every((j) => j.posicion === null && j.puntos === 0));
+  assert.equal(r["8C"].find((j) => j.id === "f1").nombre, "Valentín Gimenez");
+  assert.equal(r["7D"][0].nombre, "Daiana Segovia");
+  assert.equal(claveJugador("Gimenez Valentín"), claveJugador("valentin gimenez"));
+});

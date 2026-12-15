@@ -18,12 +18,17 @@ export const PUNTOS_POR_DEFECTO = {
   zona: 10, // jugó el torneo y quedó en zonas
 };
 
-/** "José  Pérez " → "jose perez" para reconocer al mismo jugador aunque lo escriban distinto. */
+/**
+ * "José  Pérez " → "jose perez" para reconocer al mismo jugador aunque lo escriban distinto.
+ * Las palabras se ordenan, así "Gimenez Valentín" y "Valentin Gimenez" son el mismo jugador
+ * (igual que public.clave_jugador en Supabase).
+ */
 export function claveJugador(nombre) {
   return String(nombre || "")
-    .normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .toLowerCase().replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
 }
+export const nombreFicha = (j) => `${j.nombre || ""} ${j.apellido || ""}`.replace(/\s+/g, " ").trim();
 
 /** Instancia según cuántos partidos tiene la ronda de la llave (1 = final, 2 = semi…). */
 function instanciaPorTamanio(partidosEnRonda) {
@@ -38,19 +43,24 @@ const ORDEN_INSTANCIA = ["campeon", "finalista", "semifinal", "cuartos", "octavo
 /**
  * @returns {{[categoria:string]: Array<{clave, nombre, puntos, torneos, pj, pg, efectividad, mejor, detalle}>}}
  */
-export function calcularRanking({ torneos = [], inscripciones = [], partidos = [], puntos = PUNTOS_POR_DEFECTO }) {
+export function calcularRanking({ torneos = [], inscripciones = [], partidos = [], puntos = PUNTOS_POR_DEFECTO, fichas = [] }) {
   const pareja = new Map(inscripciones.map((i) => [i.id, i]));
   const torneoPorId = new Map(torneos.map((t) => [t.id, t]));
   const jugadores = new Map(); // `${categoria}|${clave}` → datos
+  // Fichas de jugadores del club: dan el nombre "lindo" y hacen que aparezcan aunque no tengan puntos.
+  const fichaPorId = new Map(fichas.filter((f) => f.activo !== false).map((f) => [f.id, f]));
+  const fichaPorClave = new Map([...fichaPorId.values()].map((f) => [claveJugador(nombreFicha(f)), f]));
 
-  const jugadorDe = (categoria, nombre) => {
-    const clave = claveJugador(nombre);
+  const jugadorDe = (categoria, nombre, fichaId) => {
+    const ficha = (fichaId && fichaPorId.get(fichaId)) || fichaPorClave.get(claveJugador(nombre));
+    const clave = ficha ? claveJugador(nombreFicha(ficha)) : claveJugador(nombre);
     if (!clave) return null;
     const k = categoria + "|" + clave;
-    if (!jugadores.has(k)) jugadores.set(k, { categoria, clave, nombre: String(nombre).trim(), puntos: 0, torneos: 0, pj: 0, pg: 0, mejor: null, detalle: [] });
+    if (!jugadores.has(k)) jugadores.set(k, { categoria, clave, id: ficha?.id || null, nombre: ficha ? nombreFicha(ficha) : String(nombre).trim(), puntos: 0, torneos: 0, pj: 0, pg: 0, mejor: null, detalle: [] });
     return jugadores.get(k);
   };
-  const ambos = (insc) => (insc ? [insc.jugador1, insc.jugador2].map((n) => jugadorDe(insc.categoria, n)).filter(Boolean) : []);
+  const ambos = (insc) => (insc ? [[insc.jugador1, insc.jugador1_id], [insc.jugador2, insc.jugador2_id]].map(([n, id]) => jugadorDe(insc.categoria, n, id)).filter(Boolean) : []);
+  for (const f of fichaPorId.values()) for (const c of f.categorias || []) { const j = jugadorDe(c, nombreFicha(f), f.id); if (j) j.ficha = true; }
 
   // Partidos jugados y ganados (cualquier torneo publicado).
   for (const p of partidos) {
@@ -108,7 +118,7 @@ export function calcularRanking({ torneos = [], inscripciones = [], partidos = [
 
   const porCategoria = {};
   for (const j of jugadores.values()) {
-    if (!j.puntos && !j.pj) continue;
+    if (!j.puntos && !j.pj && !j.ficha) continue;
     j.efectividad = j.pj ? j.pg / j.pj : 0;
     j.detalle.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
     (porCategoria[j.categoria] ||= []).push(j);
@@ -117,6 +127,7 @@ export function calcularRanking({ torneos = [], inscripciones = [], partidos = [
     lista.sort((a, b) => b.puntos - a.puntos || b.efectividad - a.efectividad || b.pg - a.pg || a.nombre.localeCompare(b.nombre));
     let pos = 0, anterior = null;
     lista.forEach((j, i) => {
+      if (!j.puntos && !j.pj) { j.posicion = null; return; } // anotado en la categoría, todavía sin jugar
       const clave = `${j.puntos}|${j.efectividad}|${j.pg}`;
       if (clave !== anterior) pos = i + 1;
       j.posicion = pos;

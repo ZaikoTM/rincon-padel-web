@@ -4,7 +4,7 @@
  * Cada página tiene <div id="header"></div> y <div id="footer"></div> y llama a montarLayout().
  */
 import { CLUB } from "./config.js";
-import { obtenerPerfil, esDemo } from "./auth.js";
+import { obtenerPerfil, esDemo, salir } from "./auth.js";
 import { escapar, toast, htmlAvatar } from "./ui.js";
 import { instalarAvisosGlobales } from "./errores.js";
 import { instalarAnimaciones } from "./animaciones.js";
@@ -108,7 +108,8 @@ export async function montarLayout() {
     const btn = document.getElementById("btn-cuenta");
     if (perfil && btn) {
       btn.href = "mi-cuenta.html";
-      btn.innerHTML = `${htmlAvatar(perfil)}<span class="header__nombre">${escapar(perfil.apodo || perfil.nombre || "Mi cuenta")}</span>`;
+      btn.innerHTML = `${htmlAvatar(perfil)}<span class="header__nombre">${escapar(perfil.apodo || perfil.nombre || "Mi cuenta")}</span><span class="header__flecha" aria-hidden="true">▾</span>`;
+      montarMenuUsuario(btn, perfil);
       if (perfil.rol === "admin") {
         const panel = document.getElementById("btn-panel");
         panel?.classList.remove("oculto");
@@ -121,6 +122,55 @@ export async function montarLayout() {
 
   registrarServiceWorker();
   instalarPWA();
+}
+
+/** Menú del usuario (arriba a la derecha): perfil, reservas, panel y cerrar sesión. */
+function montarMenuUsuario(btn, perfil) {
+  const ico = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const nombre = `${perfil.nombre || ""} ${perfil.apellido || ""}`.trim() || perfil.apodo || "Mi cuenta";
+  const envoltura = document.createElement("div");
+  envoltura.className = "menu-usuario";
+  btn.replaceWith(envoltura);
+  envoltura.appendChild(btn);
+  btn.setAttribute("role", "button");
+  btn.setAttribute("aria-haspopup", "menu");
+  btn.setAttribute("aria-expanded", "false");
+  const menu = document.createElement("div");
+  menu.className = "menu-usuario__caja";
+  menu.setAttribute("role", "menu");
+  menu.hidden = true;
+  menu.innerHTML = `
+    <div class="menu-usuario__quien">${htmlAvatar(perfil)}<span><b>${escapar(nombre)}</b><small>${escapar(perfil.email || (perfil.rol === "admin" ? "Administrador" : "Jugador"))}</small></span></div>
+    <a role="menuitem" href="mi-cuenta.html">${ico('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5"/>')}Mi perfil</a>
+    <a role="menuitem" href="mi-cuenta.html#mis-reservas">${ico('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>')}Mis reservas</a>
+    <a role="menuitem" href="ranking.html?vista=jugadores">${ico('<path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="6" width="3.5" height="14" rx="1"/><rect x="15.5" y="9.5" width="3.5" height="10.5" rx="1"/>')}Ranking y jugadores</a>
+    ${perfil.rol === "admin" ? `<a role="menuitem" href="admin.html">${ico('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>')}Panel del club</a>` : ""}
+    <button type="button" role="menuitem" class="menu-usuario__salir">${ico('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>')}Cerrar sesión</button>`;
+  envoltura.appendChild(menu);
+  const abrir = (si) => {
+    menu.hidden = !si;
+    btn.setAttribute("aria-expanded", String(si));
+    envoltura.classList.toggle("menu-usuario--abierto", si);
+  };
+  btn.addEventListener("click", (e) => { e.preventDefault(); abrir(menu.hidden); });
+  document.addEventListener("click", (e) => { if (!envoltura.contains(e.target)) abrir(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { abrir(false); btn.focus(); } });
+  menu.querySelector(".menu-usuario__salir").addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    b.lastChild.textContent = "Cerrando…";
+    await cerrarSesion();
+    location.href = "index.html";
+  });
+}
+
+/** Cierra la sesión aunque falle la red: borra también la sesión guardada en el navegador. */
+export async function cerrarSesion() {
+  try { await salir(); } catch (e) { console.warn("[RinconPadel] salir", e); }
+  try {
+    for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k);
+    window.google?.accounts?.id?.disableAutoSelect?.();
+  } catch {}
 }
 
 function registrarServiceWorker() {

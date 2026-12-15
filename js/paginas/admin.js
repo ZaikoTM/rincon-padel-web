@@ -57,7 +57,8 @@ function abrir(tab) {
   const consultas = cargar("./admin-consultas.js", "pestañaConsultas");
   const registro = cargar("./admin-consultas.js", "pestañaRegistro");
   const alumnos = cargar("./admin-alumnos.js", "pestañaAlumnos");
-  ({ agenda, consultas, fijos, bloqueos, clases, alumnos, club, caja, estadisticas, config, registro })[tab]();
+  const jugadores = cargar("./admin-jugadores.js", "pestañaJugadores");
+  ({ agenda, consultas, fijos, bloqueos, clases, alumnos, jugadores, club, caja, estadisticas, config, registro })[tab]();
 }
 
 /* =================== AGENDA =================== */

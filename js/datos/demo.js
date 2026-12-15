@@ -355,6 +355,22 @@ export const servidor = {
     return r;
   },
 
+  async reclamarJugador(id) {
+    const s = sesionDemo(); if (!s) throw new Error("Tenés que iniciar sesión");
+    const d = leer(); const lista = d.jugadores || [];
+    if (lista.some((j) => j.perfil_id === s.id)) throw new Error("Tu cuenta ya está asociada a un jugador");
+    const j = lista.find((x) => x.id === id); if (!j) throw new Error("No existe ese jugador");
+    if (j.perfil_id) throw new Error("Ese jugador ya está asociado a otra cuenta. Avisale al club.");
+    const p = (d.perfiles || []).find((x) => x.id === s.id);
+    const igual = j.celular && p?.celular && String(j.celular).slice(-10) === String(p.celular).slice(-10);
+    await repo.actualizar("jugadores", id, igual ? { perfil_id: s.id, solicitud_perfil_id: null } : { solicitud_perfil_id: s.id });
+    return igual ? "asociado" : "pendiente";
+  },
+  async miJugador() {
+    const s = sesionDemo(); const lista = leer().jugadores || [];
+    const corto = (j) => j && { id: j.id, nombre: j.nombre, apellido: j.apellido, categorias: j.categorias };
+    return { asociado: corto(s && lista.find((j) => j.perfil_id === s.id)), pendiente: corto(s && lista.find((j) => j.solicitud_perfil_id === s.id && !j.perfil_id)) };
+  },
   async cancelarMiReserva(id) { await repo.actualizar("reservas", id, { estado: "cancelada", cancelada_en: ahora() }); },
   async inscribir(d) { return repo.insertar("inscripciones", { ...d, pago_confirmado: false, creada_en: ahora() }); },
 

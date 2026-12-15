@@ -83,7 +83,11 @@ export const auth = {
     const { error } = await sb().from("perfiles").update(cambios).eq("id", s.user.id);
     if (error) throw traducir(error);
   },
-  async salir() { await sb().auth.signOut(); },
+  async salir() {
+    // Primero en este navegador (no depende de la red); después, si se puede, en el servidor.
+    const { error } = await sb().auth.signOut({ scope: "local" });
+    if (error) console.warn("[RinconPadel] signOut", error);
+  },
   /** Login / registro con Google. Vuelve a la web ya con la sesión iniciada. */
   async ingresarConGoogle(destino = "mi-cuenta.html") {
     const { error } = await sb().auth.signInWithOAuth({
@@ -126,6 +130,8 @@ export const servidor = {
     return { id, ...d };
   },
   async reservarClase(datos) { return funcion("reservar-clase", datos); },
+  async reclamarJugador(id) { return chequear(await sb().rpc("reclamar_jugador", { p_jugador: id })); },
+  async miJugador() { return chequear(await sb().rpc("mi_jugador")); },
   async confirmarPagoDemo() { throw new Error("Solo disponible en modo demo."); },
   async obtenerReservaPublica(id) {
     return chequear(await sb().rpc("reserva_publica", { p_id: id }));

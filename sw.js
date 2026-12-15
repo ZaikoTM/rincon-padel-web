@@ -4,7 +4,7 @@
  * - Páginas HTML: red primero (siempre lo último), cache si no hay internet.
  * - Supabase / Mercado Pago: nunca se cachean.
  */
-const VERSION = "rp-v14";
+const VERSION = "rp-v16";
 const ESTATICOS = [
   "/", "/index.html", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/ranking.html",
   "/calendario.html", "/galeria.html", "/mi-cuenta.html", "/bienvenida.html", "/offline.html",

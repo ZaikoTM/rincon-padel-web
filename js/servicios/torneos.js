@@ -503,7 +503,8 @@ export async function obtenerRanking() {
     repo.listar("partidos"),
   ]);
   const ids = new Set(torneos.map((t) => t.id));
-  return calcularRanking({ torneos, inscripciones: inscripciones.filter((i) => ids.has(i.torneo_id)), partidos: partidos.filter((p) => ids.has(p.torneo_id)) });
+  const fichas = await import("./jugadores.js").then((m) => m.listarJugadoresPublicos()).catch(() => []);
+  return calcularRanking({ torneos, inscripciones: inscripciones.filter((i) => ids.has(i.torneo_id)), partidos: partidos.filter((p) => ids.has(p.torneo_id)), fichas });
 }
 
 /** Historial de torneos y partidos de un jugador (se reconoce por nombre y apellido). */
