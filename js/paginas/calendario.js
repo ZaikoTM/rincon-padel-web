@@ -7,6 +7,7 @@ import { linkGoogleCalendar, linkGoogleCalendarDias } from "../calendario.js";
 import { hoyAR, etiquetaDia } from "../padel/tiempo.js";
 import { $, escapar, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
+import { servidor } from "../datos/index.js";
 
 montarLayout();
 
@@ -20,6 +21,7 @@ const lugar = `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}`;
 const params = new URLSearchParams(location.search);
 const hoy = hoyAR();
 const estado = {
+  eventos: [],
   anio: Number((params.get("mes") || hoy).slice(0, 4)),
   mes: Number((params.get("mes") || hoy).slice(5, 7)) - 1,
   elegido: params.get("dia") || hoy,
@@ -55,6 +57,9 @@ async function cargar() {
     }));
     estado.partidos = res.flat();
     pintar();
+    // Eventos con nombre público que ocupan la cancha (CPV, torneos externos…).
+    servidor.ocupacion(new Date(Date.now() - 60 * 864e5).toISOString(), new Date(Date.now() + 240 * 864e5).toISOString())
+      .then((o) => { estado.eventos = (o.bloqueos || []).filter((b) => b.etiqueta && !b.torneo_id); pintar(); }).catch(() => {});
     Promise.all([feriados(estado.anio), feriados(estado.anio + 1)]).then((a) => { estado.feriados = new Map(a.flat()); pintar(); });
     pronostico().then((c) => { if (c) { estado.clima = c; pintar(); } });
   } catch (e) {
@@ -62,6 +67,7 @@ async function cargar() {
   }
 }
 
+const eventosDelDia = (f) => estado.eventos.filter((b) => fechaAR(b.inicio) === f);
 const torneosDelDia = (f) => estado.torneos.filter((t) => f >= t.fecha_inicio && f <= (t.fecha_fin || t.fecha_inicio));
 const partidosDelDia = (f) => estado.partidos.filter((p) => fechaAR(p.inicio) === f).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
 
@@ -75,15 +81,15 @@ function pintar() {
   for (let i = 0; i < offset; i++) celdas.push(`<div class="cal__celda cal__celda--vacia" aria-hidden="true"></div>`);
   for (let d = 1; d <= diasMes; d++) {
     const f = `${anio}-${String(mes + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const ts = torneosDelDia(f), ps = partidosDelDia(f);
+    const ts = torneosDelDia(f), ps = partidosDelDia(f), evs = eventosDelDia(f);
     const fer = estado.feriados.get(f);
     const c = estado.clima?.dias.get(f);
     const partes = [ts.length ? `${ts.length} torneo${ts.length > 1 ? "s" : ""}` : "", ps.length ? `${ps.length} partido${ps.length > 1 ? "s" : ""}` : "", fer ? `feriado: ${fer}` : "", c ? `${c.lluvia}% de lluvia` : ""].filter(Boolean);
     celdas.push(`
-      <button class="cal__celda ${f === hoy ? "cal__celda--hoy" : ""} ${f < hoy ? "cal__celda--pasado" : ""} ${fer ? "cal__celda--feriado" : ""} ${ts.length ? "cal__celda--torneo" : ""}" data-f="${f}" aria-pressed="${f === estado.elegido}" aria-label="${escapar(etiquetaDia(f, true))}${partes.length ? ": " + escapar(partes.join(", ")) : ""}">
+      <button class="cal__celda ${f === hoy ? "cal__celda--hoy" : ""} ${f < hoy ? "cal__celda--pasado" : ""} ${fer ? "cal__celda--feriado" : ""} ${ts.length || evs.length ? "cal__celda--torneo" : ""}" data-f="${f}" aria-pressed="${f === estado.elegido}" aria-label="${escapar(etiquetaDia(f, true))}${partes.length ? ": " + escapar(partes.join(", ")) : ""}">
         <span class="cal__num">${d}</span>
         ${c ? `<span class="cal__clima cal__clima--${nivelLluvia(c.lluvia)}">${c.icono}<small>${c.lluvia}%</small></span>` : ""}
-        <span class="cal__marcas">${ts.slice(0, 2).map((t) => `<i class="cal__torneo">${escapar(t.nombre)}</i>`).join("")}${ps.length ? `<i class="cal__partidos">🎾 ${ps.length}</i>` : ""}</span>
+        <span class="cal__marcas">${ts.slice(0, 2).map((t) => `<i class="cal__torneo">${escapar(t.nombre)}</i>`).join("")}${evs.slice(0, 1).map((b) => `<i class="cal__torneo cal__evento">${escapar(b.etiqueta)}</i>`).join("")}${ps.length ? `<i class="cal__partidos">🎾 ${ps.length}</i>` : ""}</span>
       </button>`);
   }
   $("#cal").innerHTML = `<div class="cal__cab">${DIAS.map((d) => `<span>${d}</span>`).join("")}</div><div class="cal__grilla">${celdas.join("")}</div>`;
@@ -92,13 +98,17 @@ function pintar() {
 
 function pintarDia() {
   const f = estado.elegido;
-  const ts = torneosDelDia(f), ps = partidosDelDia(f);
+  const ts = torneosDelDia(f), ps = partidosDelDia(f), evs = eventosDelDia(f);
   const fer = estado.feriados.get(f), c = estado.clima?.dias.get(f);
   const nombre = (id) => (id ? nombrePareja(estado.parejas.get(id)) || "Pareja" : "A definir");
   $("#cal-dia").innerHTML = `
     <h2>${escapar(etiquetaDia(f, true))}</h2>
     ${fer ? `<p class="cal-dia__feriado">🇦🇷 Feriado: ${escapar(fer)}</p>` : ""}
     ${c ? `<p class="cal-dia__clima">${c.icono} ${escapar(c.texto)} · ${c.min}° a ${c.max}° · <strong>${c.lluvia}% de lluvia</strong></p>` : ""}
+    ${evs.map((b) => `
+      <div class="item">
+        <div class="item__principal"><span class="item__titulo">📣 ${escapar(b.etiqueta)}</span><span class="item__sub">Cancha ocupada desde las ${horaAR(b.inicio)} hasta las ${horaAR(b.fin)}</span></div>
+      </div>`).join("")}
     ${ts.map((t) => `
       <div class="item">
         <div class="item__principal"><span class="item__titulo">🏆 ${escapar(t.nombre)}</span><span class="item__sub">${escapar(t.categorias.join(", "))}</span></div>

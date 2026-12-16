@@ -73,6 +73,16 @@ function sumarDiasLocal(fecha, n) {
   return d.toISOString().slice(0, 10);
 }
 
+/** ¿El bloqueo es por un torneo? (vinculado a un torneo o con "torneo"/"copa" en el nombre). */
+export const esTorneo = (b) => !!(b?.torneo_id || /torneo|copa|americano|cpv|liga|super ?8/i.test(b?.etiqueta || ""));
+
+/** Eventos con nombre público del día (torneos, CPV…), para el aviso de Turnos. */
+export async function eventosDelDia(fecha) {
+  const ocupados = await ocupacionDia(fecha);
+  return ocupados.filter((o) => o.tipo === "bloqueo" && o.ref?.etiqueta && o.hasta > 0)
+    .map((o) => ({ nombre: o.ref.etiqueta, torneo: esTorneo(o.ref), torneo_id: o.ref.torneo_id || null, desde: Math.max(o.desde, 0), hasta: o.hasta }));
+}
+
 /** Ocupación de un día (pública, sin datos personales). */
 export async function ocupacionDia(fecha) {
   const datos = await servidor.ocupacion(aISO(fecha, 0), aISO(fecha, FIN_DIA));
@@ -105,7 +115,10 @@ export async function opcionesDelDia(fecha) {
     });
     // Si a esa hora hay una clase, el calendario público dice "Clase" (sin nombres).
     const clase = ocupados.some((o) => o.ref?.tipo === "clase" && o.desde <= h.inicio && h.inicio < o.hasta);
-    return { inicio: h.inicio, libre: opciones.some((o) => o.libre), opciones, clase };
+    // Torneo o evento cargado por el admin con nombre público.
+    const ev = ocupados.find((o) => o.tipo === "bloqueo" && o.ref?.etiqueta && o.desde <= h.inicio && h.inicio < o.hasta);
+    const evento = ev ? { nombre: ev.ref.etiqueta, torneo: esTorneo(ev.ref), desde: ev.desde, hasta: ev.hasta } : null;
+    return { inicio: h.inicio, libre: opciones.some((o) => o.libre), opciones, clase, evento };
   });
 }
 
@@ -218,8 +231,8 @@ export async function modificarReserva(reserva, { fecha, inicio, duracion, nombr
 }
 
 /* Bloqueos */
-export async function crearBloqueo({ fecha, desde, hasta, motivo }) {
-  return repo.insertar("bloqueos", { inicio: aISO(fecha, desde), fin: aISO(fecha, hasta), motivo });
+export async function crearBloqueo({ fecha, desde, hasta, motivo, etiqueta = null, torneo_id = null }) {
+  return repo.insertar("bloqueos", { inicio: aISO(fecha, desde), fin: aISO(fecha, hasta), motivo, etiqueta: etiqueta || null, torneo_id: torneo_id || null });
 }
 export const borrarBloqueo = (id) => repo.borrar("bloqueos", id);
 export const listarBloqueosFuturos = () => repo.listar("bloqueos", { gte: { fin: new Date().toISOString() }, orden: "inicio" });

@@ -151,7 +151,8 @@ function itemAgenda(i) {
   }
   if (i.tipo === "bloqueo") {
     return `<article class="ag-item ag-item--bloqueo">${hora}
-      <div class="ag-cuerpo"><div class="ag-cabeza"><h3>${escapar(i.ref.motivo || "Cancha bloqueada")}</h3><span class="estado estado--bloqueo">Ocupado</span></div>
+      <div class="ag-cuerpo"><div class="ag-cabeza"><h3>${escapar(i.ref.etiqueta || i.ref.motivo || "Cancha bloqueada")}</h3><span class="estado estado--bloqueo">${i.ref.etiqueta ? (i.ref.torneo_id || /torneo|copa|cpv/i.test(i.ref.etiqueta) ? "🏆 Torneo" : "📣 Evento") : "Ocupado"}</span></div>
+        ${i.ref.etiqueta ? `<p class="texto-suave" style="margin:2px 0 0;font-size:.85rem">Se ve en la web${i.ref.motivo && i.ref.motivo !== i.ref.etiqueta ? ` · Nota: ${escapar(i.ref.motivo)}` : ""}</p>` : ""}
         <div class="ag-acciones"><button class="btn btn--fantasma btn--chico" data-liberar-bloqueo="${i.ref.id}">Liberar horario</button></div></div></article>`;
   }
   const r = i.ref;
@@ -278,49 +279,81 @@ async function formReservaManual() {
       await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", notas });
       m.cerrar();
       toast("Turno agendado. Ya figura ocupado en la web.");
+      if (alGuardar) return alGuardar();
       fechaAgenda = estado.fecha;
       agenda();
     });
   };
 }
 
-/** Marcar un rango como ocupado (sin cliente): queda bloqueado en la web como cualquier turno. */
-function formMarcarOcupado() {
+/** Marcar un rango como ocupado (sin cliente): turno vendido, mantenimiento, o un torneo / evento con nombre visible en la web. */
+async function formMarcarOcupado(alGuardar = null) {
   const hoy = hoyAR();
   const base = fechaAgenda < hoy ? hoy : fechaAgenda;
-  const dias = Array.from({ length: 28 }, (_, i) => sumarDias(hoy, i));
+  const dias = Array.from({ length: 60 }, (_, i) => sumarDias(hoy, i));
   const horas = []; for (let x = 480; x <= 1590; x += 30) horas.push(x);
-  const estado = { fecha: dias.includes(base) ? base : hoy };
+  const torneos = (await listarTorneos().catch(() => [])).filter((t) => t.estado !== "finalizado");
+  const estado = { fecha: dias.includes(base) ? base : hoy, tipo: "ocupado", torneo_id: null };
   const m = modal({
     titulo: "Marcar horario ocupado",
     contenido: `<form class="form" id="f-oc">
       <p class="texto-suave" style="margin:0">En la web ese horario aparece ocupado y nadie lo puede reservar.</p>
       <div class="campo"><label>Día</label><div class="dias" id="oc-dias">${dias.map((f) => { const p = partesDia(f); return `<button type="button" class="dia" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${p.corto}<strong>${p.numero}</strong>${p.mes}</button>`; }).join("")}</div></div>
+      <div class="chips"><button type="button" class="chip-btn" data-rango="dia">Todo el día</button><button type="button" class="chip-btn" data-rango="cierre">Hasta el cierre</button></div>
       <div class="fila-2">
         <div class="campo"><label>Desde</label><select name="desde">${horas.slice(0, -1).map((x) => `<option value="${x}" ${x === 1080 ? "selected" : ""}>${minutosAHora(x)}</option>`).join("")}</select></div>
-        <div class="campo"><label>Hasta</label><select name="hasta">${horas.slice(1).map((x) => `<option value="${x}" ${x === 1170 ? "selected" : ""}>${minutosAHora(x)}</option>`).join("")}</select></div>
+        <div class="campo"><label>Hasta</label><select name="hasta">${horas.slice(1).map((x) => `<option value="${x}" ${x === 1170 ? "selected" : ""}>${x === 1590 ? "02:30 (cierre)" : minutosAHora(x)}</option>`).join("")}</select></div>
       </div>
-      <div class="campo"><label>Motivo (solo lo ves vos)</label><input name="motivo" value="Ocupado" required>
-        <div class="chips" style="margin-top:8px">${["Turno vendido", "Mantenimiento", "Lluvia", "Evento", "Uso del club"].map((t) => `<button type="button" class="chip-btn" data-mot="${t}">${t}</button>`).join("")}</div></div>
+      <div class="campo"><label>¿Qué se ve en la web?</label><div class="segmentado" id="oc-tipo">
+        <button type="button" data-t="ocupado" aria-pressed="true">Solo "ocupado"</button>
+        <button type="button" data-t="torneo" aria-pressed="false">🏆 Torneo</button>
+        <button type="button" data-t="evento" aria-pressed="false">📣 Evento</button></div></div>
+      <div id="oc-publico" hidden>
+        ${torneos.length ? `<div class="campo"><label>Torneo del club (opcional)</label><select id="oc-torneo"><option value="">— Otro / externo —</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>` : ""}
+        <div class="campo"><label>Nombre que ve la gente</label><input name="etiqueta" maxlength="90" placeholder="Ej. CPV · Tu Bazar en Línea vs Veremos que sale"></div>
+      </div>
+      <div class="campo"><label>Nota privada (solo la ves vos)</label><input name="motivo" value="Ocupado">
+        <div class="chips" style="margin-top:8px" id="oc-motivos">${["Turno vendido", "Mantenimiento", "Lluvia", "Evento", "Uso del club"].map((t) => `<button type="button" class="chip-btn" data-mot="${t}">${t}</button>`).join("")}</div></div>
       <button class="btn btn--primario btn--bloque" type="submit">Marcar ocupado</button></form>`,
   });
   const f = m.nodo.querySelector("#f-oc");
-  m.nodo.querySelector("#oc-dias").onclick = (e) => { const b = e.target.closest("[data-fecha]"); if (!b) return; estado.fecha = b.dataset.fecha; m.nodo.querySelectorAll("#oc-dias [data-fecha]").forEach((x) => x.setAttribute("aria-pressed", x === b)); };
-  m.nodo.querySelector(".chips").onclick = (e) => { const b = e.target.closest("[data-mot]"); if (b) f.motivo.value = b.dataset.mot; };
+  const $m = (sel) => m.nodo.querySelector(sel);
+  $m("#oc-dias").onclick = (e) => { const b = e.target.closest("[data-fecha]"); if (!b) return; estado.fecha = b.dataset.fecha; m.nodo.querySelectorAll("#oc-dias [data-fecha]").forEach((x) => x.setAttribute("aria-pressed", x === b)); };
+  $m("#oc-motivos").onclick = (e) => { const b = e.target.closest("[data-mot]"); if (b) f.motivo.value = b.dataset.mot; };
+  m.nodo.querySelector("[data-rango]").parentElement.onclick = (e) => {
+    const b = e.target.closest("[data-rango]"); if (!b) return;
+    if (b.dataset.rango === "dia") f.desde.value = "480";
+    f.hasta.value = "1590";
+  };
+  $m("#oc-tipo").onclick = (e) => {
+    const b = e.target.closest("[data-t]"); if (!b) return;
+    estado.tipo = b.dataset.t;
+    m.nodo.querySelectorAll("#oc-tipo [data-t]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    $m("#oc-publico").hidden = estado.tipo === "ocupado";
+    if (estado.tipo !== "ocupado" && (!f.motivo.value || f.motivo.value === "Ocupado")) f.motivo.value = estado.tipo === "torneo" ? "Torneo" : "Evento";
+    if (estado.tipo !== "ocupado") setTimeout(() => f.etiqueta.focus(), 30);
+  };
+  $m("#oc-torneo")?.addEventListener("change", (e) => {
+    estado.torneo_id = e.target.value || null;
+    const t = torneos.find((x) => x.id === estado.torneo_id);
+    if (t) { f.etiqueta.value = t.nombre; f.motivo.value = t.nombre; }
+  });
   setTimeout(() => m.nodo.querySelector(`#oc-dias [data-fecha="${estado.fecha}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }), 50);
   f.onsubmit = (e) => {
     e.preventDefault();
     const desde = Number(f.desde.value), hasta = Number(f.hasta.value);
     if (hasta <= desde) return toast("La hora de fin tiene que ser después del inicio.", "error");
+    const etiqueta = estado.tipo === "ocupado" ? null : f.etiqueta.value.trim();
+    if (estado.tipo !== "ocupado" && !etiqueta) return toast("Poné el nombre que va a ver la gente.", "error");
     conBoton(e.submitter, async () => {
       const pisa = (await T.ocupacionDia(estado.fecha)).filter((o) => o.tipo !== "bloqueo" && o.desde < hasta && desde < o.hasta);
       if (pisa.length) {
         const lista = pisa.map((o) => `${minutosAHora(o.desde)} a ${minutosAHora(o.hasta)}`).join(", ");
         if (!(await confirmar(`Ese rango se cruza con ${pisa.length === 1 ? "un turno ya agendado" : "turnos ya agendados"} (${lista}). Esos turnos no se borran. ¿Marcar ocupado igual?`, { si: "Marcar igual" }))) return;
       }
-      await T.crearBloqueo({ fecha: estado.fecha, desde, hasta, motivo: f.motivo.value.trim() || "Ocupado" });
+      await T.crearBloqueo({ fecha: estado.fecha, desde, hasta, motivo: f.motivo.value.trim() || etiqueta || "Ocupado", etiqueta, torneo_id: estado.tipo === "torneo" ? estado.torneo_id : null });
       m.cerrar();
-      toast(`Listo: ${minutosAHora(desde)} a ${minutosAHora(hasta)} figura ocupado.`);
+      toast(etiqueta ? `Listo: "${etiqueta}" ocupa de ${minutosAHora(desde)} a ${minutosAHora(hasta)}.` : `Listo: ${minutosAHora(desde)} a ${minutosAHora(hasta)} figura ocupado.`);
       fechaAgenda = estado.fecha;
       agenda();
     });
@@ -434,37 +467,14 @@ async function formFijo(f = {}, alGuardar = null) {
 /* =================== BLOQUEOS =================== */
 async function bloqueos() {
   panel.innerHTML = `<div class="seccion__titulo"><h2>Bloqueos de cancha</h2><button class="btn btn--primario btn--chico" id="bl-nuevo">+ Bloquear horario</button></div>
-    <p class="texto-suave">Para mantenimiento, lluvia, clases o eventos. Los torneos bloquean la cancha automáticamente al programar el fixture.</p>
+    <p class="texto-suave">Para torneos, eventos (ej. CPV), mantenimiento o lluvia. Los marcados como Torneo o Evento muestran su nombre en la web (🌐).</p>
     <div id="bl-lista" class="lista"></div>`;
-  $("#bl-nuevo").onclick = () => {
-    const m = modal({
-      titulo: "Bloquear horario",
-      contenido: `<form class="form" id="f-bl">
-        <div class="campo"><label>Fecha</label><input type="date" name="fecha" value="${fechaAgenda}" required></div>
-        <div class="fila-2"><div class="campo"><label>Desde</label><input type="time" name="desde" value="08:00" required></div>
-        <div class="campo"><label>Hasta</label><input type="time" name="hasta" value="12:00" required></div></div>
-        <div class="campo"><label>Motivo</label><input name="motivo" required placeholder="Ej. Mantenimiento"></div>
-        <button class="btn btn--primario btn--bloque" type="submit">Bloquear</button></form>`,
-    });
-    const f = m.nodo.querySelector("#f-bl");
-    f.onsubmit = (e) => {
-      e.preventDefault();
-      const d = datosFormulario(f);
-      let desde = horaAMinutos(d.desde), hasta = horaAMinutos(d.hasta);
-      if (desde < 480) desde += 1440;
-      if (hasta <= desde) hasta += 1440;
-      conBoton(e.submitter, async () => {
-        await T.crearBloqueo({ fecha: d.fecha, desde, hasta, motivo: d.motivo });
-        m.cerrar();
-        bloqueos();
-      });
-    };
-  };
+  $("#bl-nuevo").onclick = () => formMarcarOcupado(() => bloqueos());
   const cont = $("#bl-lista");
   cargando(cont);
   const lista = await T.listarBloqueosFuturos();
   cont.innerHTML = lista.length
-    ? lista.map((b) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(b.inicio, b.fin))}</span><span class="item__sub">${escapar(b.motivo || "")}</span></div>
+    ? lista.map((b) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(b.inicio, b.fin))}</span><span class="item__sub">${b.etiqueta ? `🌐 ${escapar(b.etiqueta)}${b.motivo && b.motivo !== b.etiqueta ? " · " + escapar(b.motivo) : ""}` : escapar(b.motivo || "")}</span></div>
       <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-borrar="${b.id}">Quitar</button></div></div>`).join("")
     : `<div class="tarjeta vacio">No hay bloqueos próximos.</div>`;
   cont.onclick = async (e) => {

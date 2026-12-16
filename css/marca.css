@@ -1780,3 +1780,13 @@ main > .turnos-cab { margin-bottom: 12px; }
 .cr-vista { display: grid; place-items: center; padding: 10px; border-radius: 14px; background: #0b0b0b; border: 1px solid #222; }
 .cr-vista canvas { width: min(100%, 300px); height: auto; aspect-ratio: 9 / 16; border-radius: 12px; box-shadow: var(--sombra); }
 .cr-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* Torneos y eventos en Turnos */
+.horario--evento { border-color: rgba(64, 160, 255, .5) !important; background: rgba(64, 160, 255, .1) !important; color: #a9d4ff; cursor: default; }
+.horario--evento small { color: rgba(169, 212, 255, .85); }
+.evento-dia { display: flex; gap: 12px; align-items: center; padding: 12px 14px; margin: 0 0 12px; border-radius: 14px; border: 1px solid rgba(64, 160, 255, .45); background: linear-gradient(90deg, rgba(64, 160, 255, .14), rgba(64, 160, 255, .03)); }
+.evento-dia--torneo { border-color: rgba(91, 227, 58, .5); background: linear-gradient(90deg, rgba(91, 227, 58, .14), rgba(91, 227, 58, .03)); }
+.evento-dia__ico { font-size: 1.5rem; }
+.evento-dia b { display: block; }
+.evento-dia small { color: var(--texto-suave); }
+.leyenda .ley-evento { border-color: rgba(64, 160, 255, .6); background: rgba(64, 160, 255, .15); }

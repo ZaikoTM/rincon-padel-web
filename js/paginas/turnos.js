@@ -114,11 +114,14 @@ async function pintarHorarios() {
       return "solo " + ok.map((o) => duracionTexto(o.minutos)).join(" o ");
     };
     cont.innerHTML = `
+      ${eventosHtml(horarios)}
       <p class="texto-suave" style="margin-top:0">${libres ? `${libres} horario${libres > 1 ? "s" : ""} para empezar a jugar` : "Día completo"}</p>
       <div class="horarios">${horarios
         .map((h) =>
           h.libre
             ? `<button class="horario horario--libre ${h.opciones.every((o) => o.libre) ? "" : "horario--parcial"} ${esLiberado(h.inicio) ? "horario--liberado" : ""}" data-inicio="${h.inicio}">${minutosAHora(h.inicio)}<small>${esLiberado(h.inicio) ? "¡Se liberó!" : etiqueta(h)}</small></button>`
+            : h.evento
+              ? `<div class="horario horario--evento" aria-label="${minutosAHora(h.inicio)} ocupado por ${escapar(h.evento.nombre)}" title="${escapar(h.evento.nombre)}">${minutosAHora(h.inicio)}<small>${h.evento.torneo ? "🏆 Torneo" : "Evento"}</small></div>`
             : h.clase
               ? `<div class="horario horario--clase" aria-label="${minutosAHora(h.inicio)} clase">${minutosAHora(h.inicio)}<small>Clase</small></div>`
               : `<div class="horario" aria-label="${minutosAHora(h.inicio)} ocupado">${minutosAHora(h.inicio)}<small>ocupado</small></div>`
@@ -264,3 +267,12 @@ async function abrirAlerta() {
   };
 }
 
+/** Aviso arriba de los horarios cuando la cancha está ocupada por un torneo o evento. */
+function eventosHtml(horarios) {
+  const vistos = new Map();
+  for (const h of horarios) if (h.evento && !vistos.has(h.evento.nombre + h.evento.desde)) vistos.set(h.evento.nombre + h.evento.desde, h.evento);
+  return [...vistos.values()].map((ev) => `<div class="evento-dia${ev.torneo ? " evento-dia--torneo" : ""}">
+      <span class="evento-dia__ico" aria-hidden="true">${ev.torneo ? "🏆" : "📣"}</span>
+      <span><b>${escapar(ev.nombre)}</b><small>Cancha ocupada de ${minutosAHora(Math.max(ev.desde, 0) % 1440)} a ${ev.hasta >= 1590 ? "cierre" : minutosAHora(ev.hasta % 1440)}${ev.torneo ? " · ¡Vení a alentar!" : ""}</small></span>
+    </div>`).join("");
+}
