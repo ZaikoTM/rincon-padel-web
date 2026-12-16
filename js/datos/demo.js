@@ -300,6 +300,37 @@ export const servidor = {
     };
   },
 
+  /** Jugadores disponibles (demo): mismas reglas básicas que la función de Supabase. */
+  async listarDisponibles(desdeFecha) {
+    return (leer().disponibles || []).filter((a) => !a.oculto && a.fecha >= desdeFecha)
+      .map(({ codigo, huella, oculto, ...pub }) => pub);
+  },
+  async publicarDisponible(x) {
+    const d = leer();
+    const lista = (d.disponibles ||= []);
+    const nombre = String(x.nombre || "").trim().replace(/\s+/g, " ");
+    if (nombre.length < 2 || nombre.length > 60) throw new Error("Poné tu nombre (2 a 60 letras).");
+    if (/(https?:\/\/|www\.)/i.test(nombre + " " + (x.nota || ""))) throw new Error("No se pueden poner links.");
+    if (!/^549\d{10}$/.test(x.celular || "")) throw new Error("Revisá el WhatsApp (código de área + número).");
+    if (!(x.hasta - x.desde >= 60)) throw new Error("El rango horario tiene que ser de al menos 1 hora, entre las 08:00 y el cierre.");
+    const hace1h = new Date(Date.now() - 3600e3).toISOString();
+    if (lista.filter((a) => a.huella === x.dispositivo && a.creado_en > hace1h).length >= 3) throw new Error("Publicaste muchos avisos seguidos. Probá más tarde.");
+    if (lista.some((a) => a.celular === x.celular && a.fecha === x.fecha && a.desde < x.hasta && x.desde < a.hasta && !a.oculto)) throw new Error("Ya tenés un aviso ese día en ese horario.");
+    const codigo = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const fila = { id: uid(), nombre, fecha: x.fecha, desde: x.desde, hasta: x.hasta, categoria: x.categoria, posicion: x.posicion, celular: x.celular, busca: x.busca || "pareja", nota: x.nota || null, codigo, huella: x.dispositivo, oculto: false, creado_en: ahora() };
+    lista.push(fila);
+    escribir(d);
+    return { id: fila.id, codigo };
+  },
+  async borrarDisponible(id, codigo) {
+    const d = leer();
+    const a = (d.disponibles || []).find((x) => x.id === id);
+    if (!a || a.codigo !== String(codigo || "").trim().toUpperCase()) throw new Error("El código no coincide con ese aviso.");
+    d.disponibles = d.disponibles.filter((x) => x.id !== id);
+    escribir(d);
+    return true;
+  },
+
   /** Crea la reserva pendiente de pago y devuelve a dónde ir a pagar. */
   async crearReserva({ inicio, fin, duracion_min, nombre, celular, perfil_id }) {
     const d = leer();

@@ -18,6 +18,7 @@ const I = {
   caja: svg('<rect x="3" y="6.5" width="18" height="12" rx="2.5"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6.5 10v5M17.5 10v5"/>'),
   estadisticas: ICONOS.ranking,
   config: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>'),
+  disponibles: svg('<circle cx="9" cy="7.5" r="3"/><path d="M3.5 19c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><path d="M17.5 6v6M14.5 9h6"/>'),
   registro: svg('<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5h4M9 11h6M9 14h6M9 17h4"/>'),
   mas: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
 };
@@ -28,6 +29,7 @@ export const GRUPOS = [
     { tab: "fijos", texto: "Turnos fijos", ayuda: "Los de todas las semanas" },
     { tab: "bloqueos", texto: "Bloqueos", ayuda: "Horarios cerrados" },
     { tab: "consultas", texto: "Consultas", ayuda: "Mensajes y eventos" },
+    { tab: "disponibles", texto: "Quiero jugar", ayuda: "Avisos de jugadores disponibles" },
   ] },
   { titulo: "Clases", items: [
     { tab: "clases", texto: "Clases", ayuda: "Clases programadas" },

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jugadores disponibles · Rincón Pádel</title>
+  <meta name="description" content="¿Querés jugar y no tenés compañero? Encontrá jugadores disponibles en Villaguay y armá tu turno en Rincón Pádel.">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="canonical" href="https://rinconpadel.com.ar/disponibles.html">
+  <meta property="og:url" content="https://rinconpadel.com.ar/disponibles.html">
+  <meta property="og:title" content="Jugadores disponibles · Rincón Pádel">
+  <meta property="og:description" content="¿Querés jugar y no tenés compañero? Encontrá jugadores disponibles en Villaguay y armá tu turno en Rincón Pádel.">
+  <meta property="og:image" content="https://rinconpadel.com.ar/assets/og-rinconpadel.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Rincón Pádel">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/marca.css">
+</head>
+<body>
+  <div id="header"></div>
+  <main class="contenedor" id="contenido">
+
+    <section class="disp-hero">
+      <div>
+        <h1 class="titulo-pagina">Jugadores disponibles</h1>
+        <p class="disp-hero__sub">¿Querés jugar y no tenés compañero? <strong>Acá podés conseguir.</strong></p>
+        <p class="texto-suave">Publicá cuándo podés jugar o mirá quién está libre. Se escriben por WhatsApp, arman el partido y reservan la cancha.</p>
+        <button class="btn btn--primario" type="button" id="btn-quiero-jugar">🙋 Quiero jugar</button>
+      </div>
+      <ol class="disp-pasos" aria-label="Cómo funciona">
+        <li><b>1</b><span><strong>Publicá tu horario</strong>Día, desde qué hora hasta qué hora, tu categoría y posición.</span></li>
+        <li><b>2</b><span><strong>Arreglen por WhatsApp</strong>Te escriben o escribís a quien te sirva.</span></li>
+        <li><b>3</b><span><strong>Reserven la cancha</strong>Con un toque vas al turno de ese horario.</span></li>
+      </ol>
+    </section>
+
+    <div class="tarjeta disp-filtros" role="group" aria-label="Filtrar jugadores">
+      <div class="dias" id="disp-dias" role="group" aria-label="Día"></div>
+      <div class="disp-filtros__fila">
+        <label class="campo campo--inline"><span>Categoría</span><select id="disp-cat"><option value="">Todas</option></select></label>
+        <label class="campo campo--inline"><span>Posición</span><select id="disp-pos"><option value="">Todas</option><option value="drive">Drive</option><option value="reves">Revés</option><option value="cualquiera">Cualquier lado</option></select></label>
+      </div>
+    </div>
+
+    <div id="disp-lista" aria-live="polite"></div>
+    <p class="texto-suave disp-pie">Los avisos se borran solos cuando pasa el horario. ¿Ya conseguiste? <button type="button" class="btn-link" id="btn-borrar-codigo">Borrá tu aviso con el código</button>.</p>
+
+  </main>
+  <div id="footer"></div>
+  <script defer src="js/vendor/supabase.js"></script>
+  <script type="module" src="js/paginas/disponibles.js"></script>
+</body>
+</html>

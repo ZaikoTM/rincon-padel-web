@@ -132,6 +132,17 @@ export const servidor = {
   async reservarClase(datos) { return funcion("reservar-clase", datos); },
   async reclamarJugador(id) { return chequear(await sb().rpc("reclamar_jugador", { p_jugador: id })); },
   async miJugador() { return chequear(await sb().rpc("mi_jugador")); },
+  /** Jugadores disponibles (vista pública, sin código ni datos internos). */
+  async listarDisponibles(desdeFecha) {
+    return chequear(await sb().from("disponibles_publicos").select("*").gte("fecha", desdeFecha).order("fecha").order("desde"));
+  },
+  async publicarDisponible(d) {
+    return chequear(await sb().rpc("publicar_disponible", {
+      p_nombre: d.nombre, p_fecha: d.fecha, p_desde: d.desde, p_hasta: d.hasta, p_categoria: d.categoria,
+      p_posicion: d.posicion, p_celular: d.celular, p_busca: d.busca, p_nota: d.nota || null, p_dispositivo: d.dispositivo || null,
+    }));
+  },
+  async borrarDisponible(id, codigo) { return chequear(await sb().rpc("borrar_disponible", { p_id: id, p_codigo: codigo })); },
   async confirmarPagoDemo() { throw new Error("Solo disponible en modo demo."); },
   async obtenerReservaPublica(id) {
     return chequear(await sb().rpc("reserva_publica", { p_id: id }));

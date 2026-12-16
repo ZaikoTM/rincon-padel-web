@@ -13,6 +13,7 @@ import { necesitaBienvenida } from "./bienvenida-estado.js";
 
 const PESTANAS = [
   { href: "turnos.html", texto: "Turnos" },
+  { href: "disponibles.html", texto: "Quiero jugar" },
   { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
   { href: "ranking.html", texto: "Ranking" },
   { href: "clases.html", texto: "Clases" },
@@ -27,7 +28,7 @@ export { ICONOS };
 
 const BARRA = [
   { href: "index.html", texto: "Inicio", icono: "inicio" },
-  { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html"] },
+  { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "disponibles.html"] },
   { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
   { href: "clases.html", texto: "Clases", icono: "clases" },
   { href: "ranking.html", texto: "Ranking", icono: "ranking" },
