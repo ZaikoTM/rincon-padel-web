@@ -817,7 +817,9 @@ async function clases() {
       <div class="seccion__titulo"><h2>Profes y horarios para reservar online</h2><button class="btn btn--primario btn--chico" id="pr-nuevo">+ Profe</button></div>
       <p class="texto-suave">Horarios semanales que los alumnos pueden reservar en la página Clases (solo si la cancha está libre).</p>
       <div id="pr-lista" class="lista"></div>
-    </section>`;
+    </section>
+    <section class="seccion" id="fc-seccion"></section>`;
+  import("./admin-fotos-clases.js").then((m) => m.seccionFotosClases($("#fc-seccion"))).catch((e) => console.warn(e));
   $("#pr-nuevo").onclick = () => formProfe();
   $("#cl-cargar").onclick = () => formCargarClases();
   pintarClasesProgramadas();

@@ -1,7 +1,8 @@
 /**
  * RINCÓN PÁDEL — componentes/recortarFoto.js
- * Editor de foto de perfil: mover (arrastrar), zoom (barra, rueda o pellizco) y recorte circular.
- * Devuelve un Blob JPEG cuadrado (512×512) o null si se cancela.
+ * Editor de fotos: mover (arrastrar), zoom (barra, rueda o pellizco) y recorte.
+ * Por defecto: foto de perfil circular, Blob JPEG 512×512. Con { aspecto, ancho } recorta rectangular
+ * (ej. aspecto 16/9, ancho 1600 → 1600×900). Devuelve null si se cancela.
  */
 import { modal } from "../ui.js";
 
@@ -17,7 +18,7 @@ function abrirImagen(archivo) {
   });
 }
 
-export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {}) {
+export async function recortarFoto(archivo, { titulo = "Ajustá tu foto", aspecto = 1, ancho = SALIDA, redondo = aspecto === 1, textoListo = "Usar esta foto" } = {}) {
   if (!archivo || !archivo.type?.startsWith("image/")) throw new Error("Elegí una imagen (JPG, PNG o similar).");
   const { img, url } = await abrirImagen(archivo);
 
@@ -27,9 +28,9 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
     nodo.className = "recorte";
     nodo.innerHTML = `
       <p class="texto-suave recorte__ayuda">Arrastrá para mover y usá la barra (o pellizcá) para acercar.</p>
-      <div class="recorte__area" tabindex="0" aria-label="Vista de la foto. Flechas para mover, más y menos para zoom.">
+      <div class="recorte__area${redondo ? "" : " recorte__area--rect"}" style="aspect-ratio:${aspecto}" tabindex="0" aria-label="Vista de la foto. Flechas para mover, más y menos para zoom.">
         <canvas class="recorte__lienzo"></canvas>
-        <div class="recorte__mascara" aria-hidden="true"></div>
+        <div class="recorte__mascara${redondo ? "" : " recorte__mascara--rect"}" aria-hidden="true"></div>
       </div>
       <div class="recorte__zoom">
         <button type="button" class="recorte__z" data-z="-1" aria-label="Alejar">−</button>
@@ -42,7 +43,7 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
       </div>
       <div class="acciones-fila">
         <button type="button" class="btn btn--fantasma" data-cancelar>Cancelar</button>
-        <button type="button" class="btn btn--primario" data-listo>Usar esta foto</button>
+        <button type="button" class="btn btn--primario" data-listo>${textoListo}</button>
       </div>`;
     const m = modal({
       titulo,
@@ -56,18 +57,19 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
     const ctx = lienzo.getContext("2d");
     const barra = nodo.querySelector('input[type="range"]');
     const est = { zoom: 1, x: 0, y: 0, giro: 0 }; // x,y: desplazamiento del centro en px del área
-    let lado = 300;
+    let lado = 300; // ancho del área en px
+    const altoArea = () => lado / aspecto;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
     const anchoImg = () => (est.giro % 180 ? img.naturalHeight : img.naturalWidth);
     const altoImg = () => (est.giro % 180 ? img.naturalWidth : img.naturalHeight);
-    // Escala base: la imagen cubre el círculo (lado del área) con zoom 1.
-    const base = () => lado / Math.min(anchoImg(), altoImg());
+    // Escala base: la imagen cubre toda el área con zoom 1.
+    const base = () => Math.max(lado / anchoImg(), altoArea() / altoImg());
 
     function limitar() {
       const s = base() * est.zoom;
       const mx = Math.max(0, (anchoImg() * s - lado) / 2);
-      const my = Math.max(0, (altoImg() * s - lado) / 2);
+      const my = Math.max(0, (altoImg() * s - altoArea()) / 2);
       est.x = Math.max(-mx, Math.min(mx, est.x));
       est.y = Math.max(-my, Math.min(my, est.y));
     }
@@ -75,10 +77,11 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
     function dibujar(c, L) {
       const k = L / lado;
       const s = base() * est.zoom * k;
+      const A = L / aspecto;
       c.save();
       c.fillStyle = "#111";
-      c.fillRect(0, 0, L, L);
-      c.translate(L / 2 + est.x * k, L / 2 + est.y * k);
+      c.fillRect(0, 0, L, A);
+      c.translate(L / 2 + est.x * k, A / 2 + est.y * k);
       c.rotate((est.giro * Math.PI) / 180);
       c.drawImage(img, (-img.naturalWidth * s) / 2, (-img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s);
       c.restore();
@@ -93,7 +96,8 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
 
     function medir() {
       lado = Math.round(area.getBoundingClientRect().width) || 300;
-      lienzo.width = lienzo.height = Math.round(lado * dpr);
+      lienzo.width = Math.round(lado * dpr);
+      lienzo.height = Math.round((lado / aspecto) * dpr);
       pintar();
     }
 
@@ -128,7 +132,7 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
         const [a, b] = [...punteros.values()];
         const r = area.getBoundingClientRect();
         const cx = (a.x + b.x) / 2 - r.left - lado / 2;
-        const cy = (a.y + b.y) / 2 - r.top - lado / 2;
+        const cy = (a.y + b.y) / 2 - r.top - altoArea() / 2;
         zoomEn(pinza.z * (Math.hypot(a.x - b.x, a.y - b.y) / pinza.d), cx, cy);
       } else if (punteros.size === 1) {
         est.x += act.x - prev.x;
@@ -146,7 +150,7 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
     area.addEventListener("wheel", (e) => {
       e.preventDefault();
       const r = area.getBoundingClientRect();
-      zoomEn(est.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), e.clientX - r.left - lado / 2, e.clientY - r.top - lado / 2);
+      zoomEn(est.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), e.clientX - r.left - lado / 2, e.clientY - r.top - altoArea() / 2);
     }, { passive: false });
     area.addEventListener("keydown", (e) => {
       const paso = 12;
@@ -162,8 +166,9 @@ export async function recortarFoto(archivo, { titulo = "Ajustá tu foto" } = {})
     nodo.querySelector("[data-cancelar]").onclick = () => m.cerrar();
     nodo.querySelector("[data-listo]").onclick = () => {
       const c = document.createElement("canvas");
-      c.width = c.height = SALIDA;
-      dibujar(c.getContext("2d"), SALIDA);
+      c.width = ancho;
+      c.height = Math.round(ancho / aspecto);
+      dibujar(c.getContext("2d"), ancho);
       c.toBlob((blob) => { listo = true; m.cerrar(); resolve(blob); }, "image/jpeg", 0.86);
     };
 

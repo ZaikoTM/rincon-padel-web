@@ -6,6 +6,8 @@ import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible 
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, diaSemana } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
+import { montarCarrusel } from "../componentes/carrusel.js";
+import { listarFotosClases } from "../servicios/fotosClases.js";
 
 montarLayout();
 const DIAS_VISIBLES = 14;
@@ -169,3 +171,22 @@ async function abrirReserva(profe, clase) {
     });
   };
 }
+
+/* Carrusel de fotos: la del Profe con sus alumnos queda primera; después las que sube el admin. */
+(async () => {
+  const nodo = document.getElementById("carrusel-clases");
+  if (!nodo) return;
+  const car = montarCarrusel(nodo);
+  try {
+    const fotos = await listarFotosClases();
+    if (!fotos.length) return;
+    nodo.querySelector(".carrusel__pista").insertAdjacentHTML("beforeend", fotos.map((f) => `
+      <figure class="carrusel__slide" aria-roledescription="foto">
+        <img src="${escapar(f.url)}" alt="${escapar(f.pie || "Clases en Rincón Pádel")}" loading="lazy" width="1600" height="900">
+        ${f.pie ? `<figcaption>${escapar(f.pie)}</figcaption>` : ""}
+      </figure>`).join(""));
+    car.actualizar();
+  } catch (e) {
+    console.warn("fotos de clases", e);
+  }
+})();
