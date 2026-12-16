@@ -1222,6 +1222,12 @@ update public.torneos
  where slug = 'torneo-principiantes-libres-diciembre-2026-12-20'
    and precio_inscripcion = 50000;
 
+-- >>>>>>>>>> supabase/migrations/20261216030000_flyer_cpv_logo.sql
+-- Flyer del CPV (sáb 19/12) con el logo del CPV arriba en lugar del de Rincón Pádel.
+update public.bloqueos
+   set imagen_url = '/assets/eventos/cpv-2026-12-19-v2.webp'
+ where imagen_url = '/assets/eventos/cpv-2026-12-19.webp';
+
 -- >>>>>>>>>> supabase/herramientas/perfiles-usuarios-existentes.sql
 -- ============================================================
 -- RINCÓN PÁDEL — Crear el perfil de los usuarios que ya existían en el proyecto viejo
