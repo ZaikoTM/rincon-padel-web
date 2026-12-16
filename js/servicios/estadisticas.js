@@ -118,7 +118,7 @@ export async function calcularEstadisticas(desde, hasta) {
   const torneosRes = ts.map((t) => {
     const ins = inscripciones.filter((i) => i.torneo_id === t.id);
     const conf = ins.filter((i) => i.pago_confirmado).length;
-    return { nombre: t.nombre, parejas: ins.length, confirmadas: conf, recaudado: conf * Number(t.precio_inscripcion || 0) };
+    return { nombre: t.nombre, parejas: ins.length, confirmadas: conf, recaudado: conf * 2 * Number(t.precio_inscripcion || 0) };
   });
 
   return {

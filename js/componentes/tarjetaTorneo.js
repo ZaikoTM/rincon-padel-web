@@ -31,7 +31,7 @@ export function tarjetaTorneo(t) {
       <div><span class="estado estado--${t.estado}">${ESTADOS_TORNEO[t.estado] || t.estado}</span></div>
       <h3 style="margin:0"><a href="${url}" style="color:inherit">${escapar(t.nombre)}</a></h3>
       <div class="chips">${(t.categorias || []).map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
-      <div class="texto-suave" style="font-size:.9rem">${rangoFechas(t)}${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja` : ""}${t.formato_partido === "americano4" ? " · Americano a 4 games" : ""}</div>
+      <div class="texto-suave" style="font-size:.9rem">${rangoFechas(t)}${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador` : ""}${t.formato_partido === "americano4" ? " · Americano a 4 games" : ""}</div>
       <div class="chips">
         ${t.estado === "inscripcion" && !(t.cierre_inscripcion && new Date(t.cierre_inscripcion) < new Date()) ? `<a class="btn btn--primario btn--chico" href="${url}#inscribirse">Inscribirse</a><a class="btn btn--fantasma btn--chico" href="${url}#inscriptos">Ver inscriptos</a>` : `<a class="btn btn--secundario btn--chico" href="${url}">Ver torneo / resultados</a>`}
       </div>
@@ -45,7 +45,7 @@ export function textoInvitacion(t, enlace) {
     `🎾 ¡Se viene el ${t.nombre} en Rincón Pádel!`,
     `📅 ${rangoFechas(t)}`,
     `🏷️ Categorías: ${t.categorias.map(nombreLargo).join(", ")}`,
-    t.precio_inscripcion ? `💵 Inscripción: ${formatoPesos(t.precio_inscripcion)} por pareja` : "",
+    t.precio_inscripcion ? `💵 Inscripción: ${formatoPesos(t.precio_inscripcion)} por jugador` : "",
     t.cierre_inscripcion ? `⏳ Inscripciones hasta el ${fechaHoraTexto(t.cierre_inscripcion)}` : "",
     `👉 Anotate acá: ${enlace}`,
   ].filter(Boolean).join("\n");

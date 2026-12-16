@@ -97,7 +97,7 @@ function pintar() {
         <h1 style="margin:0;font-size:clamp(1.5rem,5vw,2.2rem)">${escapar(t.nombre)}</h1>
         <div class="texto-suave">${rangoFechas(t)} · Rincón Pádel</div>
         <div class="chips">${t.categorias.map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
-        <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja · ` : ""}${escapar(formato().nombre)}</div>
+        <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador · ` : ""}${escapar(formato().nombre)}</div>
         ${t.estado === "inscripcion" ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
         ${ctx.partidos.some((p) => p.en_vivo) ? `<div><span class="en-vivo-chip">● Hay partidos en vivo</span></div>` : ""}
         <div class="acciones-fila">${ins.abierta ? `<button class="btn btn--primario btn--chico btn-invitar" type="button" id="btn-invitar">📣 Invitar a inscribirse</button>` : ""}<a class="btn btn--secundario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}">📤 Compartir ${hayZonas ? "cruces y horarios" : "en historias"}</a>
@@ -161,7 +161,7 @@ function info() {
   const t = ctx.torneo;
   $("#panel-torneo").innerHTML = `<div class="tarjeta" style="display:grid;gap:10px">
     <p style="white-space:pre-line;margin:0">${escapar(t.descripcion || "Sin descripción.")}</p>
-    ${t.precio_inscripcion ? `<div>Inscripción: <strong>${formatoPesos(t.precio_inscripcion)}</strong> por pareja</div>` : ""}
+    ${t.precio_inscripcion ? `<div>Inscripción: <strong>${formatoPesos(t.precio_inscripcion)}</strong> por jugador</div>` : ""}
     <div class="texto-suave">Partidos: ${escapar(formato().nombre)}. Duración estimada ${t.duracion_partido_min || 75} min.</div>
     <div class="texto-suave">${t.formato_zonas === "todos" ? "Zonas: todos contra todos, pasan los 2 primeros." : `Zonas de 4: 1º vs 4º y 2º vs 3º, después ganadores vs ganadores y perdedores vs perdedores. Pasan 3${t.ventaja_primero === false ? "" : " (el 1º arranca la llave una ronda más adelante)"}. Zonas de 3: todos contra todos, pasan 2.`}</div>
     ${t.limite_parejas ? `<div>Cupo: <strong>${t.limite_parejas}</strong> parejas por categoría</div>` : ""}
@@ -216,7 +216,7 @@ async function inscribirse() {
     } else {
       cuerpo = `<h3>¿Cuándo pueden jugar?</h3>
         <div class="campo"><label>Disponibilidad / restricciones horarias</label><textarea name="disp" rows="3" placeholder="Ej. viernes después de las 20, sábado todo el día">${escapar(datos.disponibilidad)}</textarea></div>
-        <div class="aviso">Revisá que esté todo bien: <strong>${escapar(datos.jugador1)}</strong> y <strong>${escapar(datos.jugador2)}</strong> en categoría <strong>${escapar(datos.categoria)}</strong>${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja (se abona al club)` : ""}</div>`;
+        <div class="aviso">Revisá que esté todo bien: <strong>${escapar(datos.jugador1)}</strong> y <strong>${escapar(datos.jugador2)}</strong> en categoría <strong>${escapar(datos.categoria)}</strong>${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador (se abona al club)` : ""}</div>`;
     }
     panel.innerHTML = `<form class="tarjeta form" id="f-insc">${barra}${cuerpo}
       <div class="acciones-fila" style="justify-content:space-between">

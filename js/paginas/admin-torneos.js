@@ -50,7 +50,7 @@ function formTorneo(t = null) {
       </div>
       <div class="campo"><label>Categorías (separadas por coma)</label><input name="categorias" required value="${escapar((t?.categorias || ["7C", "6C", "7D"]).join(", "))}"></div>
       <div class="fila-2">
-        <div class="campo"><label>Inscripción por pareja ($)</label><input type="number" name="precio_inscripcion" min="0" step="1000" value="${t?.precio_inscripcion ?? 30000}"></div>
+        <div class="campo"><label>Inscripción por jugador ($)</label><input type="number" name="precio_inscripcion" min="0" step="1000" value="${t?.precio_inscripcion ?? 15000}"></div>
         <div class="campo"><label>Cupo por categoría (parejas)</label><input type="number" name="limite_parejas" min="0" step="1" value="${t?.limite_parejas || ""}" placeholder="Sin límite"></div>
       </div>
       <div class="fila-2">

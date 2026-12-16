@@ -416,7 +416,7 @@ function dibujarInvitacion(c, W, H, M) {
   // Datos
   const datos = [
     ["📅", rangoFechas(t)],
-    ...(t.precio_inscripcion ? [["💵", `Inscripción ${formatoPesos(t.precio_inscripcion)} por pareja`]] : []),
+    ...(t.precio_inscripcion ? [["💵", `Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador`]] : []),
     ...(t.cierre_inscripcion ? [["⏳", `Cierra el ${fechaHoraTexto(t.cierre_inscripcion)}`]] : []),
   ];
   for (const [ico, txt] of datos) {

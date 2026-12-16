@@ -7,7 +7,7 @@
  */
 import { aISO, hoyAR, sumarDias, diaSemana } from "../padel/tiempo.js";
 
-const CLAVE = "rp-demo-v6";
+const CLAVE = "rp-demo-v7";
 const CLAVE_SESION = "rp-demo-sesion";
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now());
@@ -38,7 +38,7 @@ function torneoAmericanoDemo(hoy) {
   ];
   const torneo = {
     id, slug: "americano-demo", nombre: "Americano de Verano (demo)", descripcion: "Torneo americano de ejemplo: partidos a 4 games, zonas de ganadores y perdedores, resultados en vivo y fotos.",
-    fecha_inicio: hoy, fecha_fin: sumarDias(hoy, 1), estado: "en_curso", precio_inscripcion: 20000, categorias: ["6C"], afiche_url: "",
+    fecha_inicio: hoy, fecha_fin: sumarDias(hoy, 1), estado: "en_curso", precio_inscripcion: 10000, categorias: ["6C"], afiche_url: "",
     duracion_partido_min: 45, es_puntuable: true, formato_partido: "americano4", formato_zonas: "gp", ventaja_primero: true, limite_parejas: 8, cierre_inscripcion: null, creado_en: ahora(),
   };
   return { torneo, inscripciones, zonas, partidos };
@@ -109,7 +109,7 @@ function semilla() {
     torneos: [
       {
         id: torneoId, slug: "open-demo", nombre: "Open Rincón Pádel (demo)", descripcion: "Torneo de ejemplo para probar la web. Premios para campeones y finalistas.",
-        fecha_inicio: sumarDias(hoy, 5), fecha_fin: sumarDias(hoy, 7), estado: "inscripcion", precio_inscripcion: 30000,
+        fecha_inicio: sumarDias(hoy, 5), fecha_fin: sumarDias(hoy, 7), estado: "inscripcion", precio_inscripcion: 15000,
         categorias: ["7C", "6C", "7D"], afiche_url: "", duracion_partido_min: 75, es_puntuable: true, creado_en: ahora(),
         formato_partido: "tradicional", formato_zonas: "gp", ventaja_primero: true, limite_parejas: 16,
         cierre_inscripcion: aISO(sumarDias(hoy, 4), 20 * 60),
