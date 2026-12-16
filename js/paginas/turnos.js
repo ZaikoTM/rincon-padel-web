@@ -132,8 +132,11 @@ async function pintarHorarios() {
         <p>${libres ? "¿No está el horario que querés?" : "¿Querías jugar este día?"} Te avisamos por WhatsApp si se libera.</p>
         <button class="btn btn--secundario btn--chico" type="button" id="btn-alerta">Avisame si se libera</button>
       </div>`;
+    pintarCruces(estado.fecha);
     cont.onclick = (e) => {
       if (e.target.closest("#btn-alerta")) return abrirAlerta();
+      const ev = e.target.closest("[data-evento]");
+      if (ev) return abrirEvento(eventosVisibles[Number(ev.dataset.evento)]);
       const b = e.target.closest("[data-inicio]");
       if (b) abrirReserva(Number(b.dataset.inicio));
     };
@@ -268,11 +271,49 @@ async function abrirAlerta() {
 }
 
 /** Aviso arriba de los horarios cuando la cancha está ocupada por un torneo o evento. */
+let eventosVisibles = [];
 function eventosHtml(horarios) {
   const vistos = new Map();
   for (const h of horarios) if (h.evento && !vistos.has(h.evento.nombre + h.evento.desde)) vistos.set(h.evento.nombre + h.evento.desde, h.evento);
-  return [...vistos.values()].map((ev) => `<div class="evento-dia${ev.torneo ? " evento-dia--torneo" : ""}">
-      <span class="evento-dia__ico" aria-hidden="true">${ev.torneo ? "🏆" : "📣"}</span>
-      <span><b>${escapar(ev.nombre)}</b><small>Cancha ocupada de ${minutosAHora(Math.max(ev.desde, 0) % 1440)} a ${ev.hasta >= 1590 ? "cierre" : minutosAHora(ev.hasta % 1440)}${ev.torneo ? " · ¡Vení a alentar!" : ""}</small></span>
+  eventosVisibles = [...vistos.values()];
+  return eventosVisibles.map((ev, i) => `<div class="evento-dia${ev.torneo ? " evento-dia--torneo" : ""}">
+      ${ev.imagen_url ? `<button type="button" class="evento-dia__flyer" data-evento="${i}" aria-label="Ver flyer de ${escapar(ev.nombre)}"><img src="${escapar(ev.imagen_url)}" alt="" loading="lazy"></button>` : `<span class="evento-dia__ico" aria-hidden="true">${ev.torneo ? "🏆" : "📣"}</span>`}
+      <span class="evento-dia__texto"><b>${escapar(ev.nombre)}</b><small>Cancha ocupada de ${minutosAHora(Math.max(ev.desde, 0) % 1440)} a ${ev.hasta >= 1590 ? "cierre" : minutosAHora(ev.hasta % 1440)}${ev.torneo ? " · ¡Vení a alentar!" : ""}</small>
+        ${ev.imagen_url || ev.detalle ? `<button type="button" class="btn btn--secundario btn--chico" data-evento="${i}">Ver flyer y equipos</button>` : ""}
+        ${ev.torneo_id ? `<span class="evento-dia__cruces" data-cruces="${escapar(ev.torneo_id)}"></span>` : ""}
+      </span>
     </div>`).join("");
+}
+
+/** Modal con el flyer y el detalle (equipos, jugadores) de un evento. */
+function abrirEvento(ev) {
+  modal({
+    titulo: ev.nombre,
+    contenido: `${ev.imagen_url ? `<img class="evento-flyer" src="${escapar(ev.imagen_url)}" alt="Flyer: ${escapar(ev.nombre)}">` : ""}
+      ${ev.detalle ? `<div class="evento-detalle">${escapar(ev.detalle)}</div>` : ""}
+      <p class="texto-suave">Cancha ocupada de ${minutosAHora(Math.max(ev.desde, 0) % 1440)} a ${ev.hasta >= 1590 ? "cierre" : minutosAHora(ev.hasta % 1440)}. ¡Vení a alentar!</p>`,
+  });
+}
+
+/** Cruces del día de un torneo (quién juega contra quién y a qué hora). */
+async function pintarCruces(fecha) {
+  const nodos = document.querySelectorAll("[data-cruces]");
+  if (!nodos.length) return;
+  const { listarPartidos, listarInscriptos, nombrePareja, lugarVacio, obtenerTorneoPorId } = await import("../servicios/torneos.js");
+  for (const nodo of nodos) {
+    try {
+      const id = nodo.dataset.cruces;
+      const [partidos, inscriptos, torneo] = await Promise.all([listarPartidos(id), listarInscriptos(id), obtenerTorneoPorId(id).catch(() => null)]);
+      const parejas = new Map(inscriptos.map((i) => [i.id, i]));
+      const fechaAR = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+      const hora = (iso) => new Date(iso).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
+      const del = partidos.filter((p) => p.inicio && fechaAR(p.inicio) === fecha && !p.bye).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
+      const link = torneo?.slug ? `<a href="torneo.html?t=${encodeURIComponent(torneo.slug)}">Ver torneo →</a>` : "";
+      if (!del.length) { nodo.innerHTML = `<small class="texto-suave">Los cruces y horarios se publican cuando se arme el fixture. ${link}</small>`; continue; }
+      const nom = (p, k) => (p["pareja" + k] ? nombrePareja(parejas.get(p["pareja" + k])) || "Pareja" : lugarVacio(p, k));
+      nodo.innerHTML = `<b class="evento-dia__sub">Cruces del día</b><ul class="cruces">${del.map((p) => `<li><time>${hora(p.inicio)}</time><span>${escapar(nom(p, 1))} <i>vs</i> ${escapar(nom(p, 2))}</span>${p.categoria ? `<small>${escapar(p.categoria)}</small>` : ""}</li>`).join("")}</ul>${link}`;
+    } catch (e) {
+      console.warn("cruces", e);
+    }
+  }
 }

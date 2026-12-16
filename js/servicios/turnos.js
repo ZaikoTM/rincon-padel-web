@@ -117,7 +117,7 @@ export async function opcionesDelDia(fecha) {
     const clase = ocupados.some((o) => o.ref?.tipo === "clase" && o.desde <= h.inicio && h.inicio < o.hasta);
     // Torneo o evento cargado por el admin con nombre público.
     const ev = ocupados.find((o) => o.tipo === "bloqueo" && o.ref?.etiqueta && o.desde <= h.inicio && h.inicio < o.hasta);
-    const evento = ev ? { nombre: ev.ref.etiqueta, torneo: esTorneo(ev.ref), desde: ev.desde, hasta: ev.hasta } : null;
+    const evento = ev ? { id: ev.ref.id, nombre: ev.ref.etiqueta, torneo: esTorneo(ev.ref), torneo_id: ev.ref.torneo_id || null, imagen_url: ev.ref.imagen_url || null, detalle: ev.ref.detalle || "", desde: ev.desde, hasta: ev.hasta } : null;
     return { inicio: h.inicio, libre: opciones.some((o) => o.libre), opciones, clase, evento };
   });
 }
@@ -231,8 +231,8 @@ export async function modificarReserva(reserva, { fecha, inicio, duracion, nombr
 }
 
 /* Bloqueos */
-export async function crearBloqueo({ fecha, desde, hasta, motivo, etiqueta = null, torneo_id = null }) {
-  return repo.insertar("bloqueos", { inicio: aISO(fecha, desde), fin: aISO(fecha, hasta), motivo, etiqueta: etiqueta || null, torneo_id: torneo_id || null });
+export async function crearBloqueo({ fecha, desde, hasta, motivo, etiqueta = null, torneo_id = null, imagen_url = null, detalle = null }) {
+  return repo.insertar("bloqueos", { inicio: aISO(fecha, desde), fin: aISO(fecha, hasta), motivo, etiqueta: etiqueta || null, torneo_id: torneo_id || null, imagen_url: imagen_url || null, detalle: detalle || null });
 }
 export const borrarBloqueo = (id) => repo.borrar("bloqueos", id);
 export const listarBloqueosFuturos = () => repo.listar("bloqueos", { gte: { fin: new Date().toISOString() }, orden: "inicio" });

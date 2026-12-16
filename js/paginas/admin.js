@@ -152,7 +152,7 @@ function itemAgenda(i) {
   if (i.tipo === "bloqueo") {
     return `<article class="ag-item ag-item--bloqueo">${hora}
       <div class="ag-cuerpo"><div class="ag-cabeza"><h3>${escapar(i.ref.etiqueta || i.ref.motivo || "Cancha bloqueada")}</h3><span class="estado estado--bloqueo">${i.ref.etiqueta ? (i.ref.torneo_id || /torneo|copa|cpv/i.test(i.ref.etiqueta) ? "🏆 Torneo" : "📣 Evento") : "Ocupado"}</span></div>
-        ${i.ref.etiqueta ? `<p class="texto-suave" style="margin:2px 0 0;font-size:.85rem">Se ve en la web${i.ref.motivo && i.ref.motivo !== i.ref.etiqueta ? ` · Nota: ${escapar(i.ref.motivo)}` : ""}</p>` : ""}
+        ${i.ref.etiqueta ? `<p class="texto-suave" style="margin:2px 0 0;font-size:.85rem">Se ve en la web${i.ref.imagen_url ? " · 🖼️ con flyer" : ""}${i.ref.motivo && i.ref.motivo !== i.ref.etiqueta ? ` · Nota: ${escapar(i.ref.motivo)}` : ""}</p>` : ""}
         <div class="ag-acciones"><button class="btn btn--fantasma btn--chico" data-liberar-bloqueo="${i.ref.id}">Liberar horario</button></div></div></article>`;
   }
   const r = i.ref;
@@ -311,6 +311,8 @@ async function formMarcarOcupado(alGuardar = null) {
       <div id="oc-publico" hidden>
         ${torneos.length ? `<div class="campo"><label>Torneo del club (opcional)</label><select id="oc-torneo"><option value="">— Otro / externo —</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>` : ""}
         <div class="campo"><label>Nombre que ve la gente</label><input name="etiqueta" maxlength="90" placeholder="Ej. CPV · Tu Bazar en Línea vs Veremos que sale"></div>
+        <div class="campo"><label>Flyer (opcional)</label><input type="file" name="flyer" accept="image/*"><small class="texto-suave">Se ve en Turnos y en el Calendario al tocar "Ver flyer y equipos".</small></div>
+        <div class="campo"><label>Equipos / jugadores (opcional, se ve en la web)</label><textarea name="detalle" rows="4" maxlength="1500" placeholder="Ej. VEREMOS QUE SALE&#10;5ª López&#10;…"></textarea></div>
       </div>
       <div class="campo"><label>Nota privada (solo la ves vos)</label><input name="motivo" value="Ocupado">
         <div class="chips" style="margin-top:8px" id="oc-motivos">${["Turno vendido", "Mantenimiento", "Lluvia", "Evento", "Uso del club"].map((t) => `<button type="button" class="chip-btn" data-mot="${t}">${t}</button>`).join("")}</div></div>
@@ -351,7 +353,14 @@ async function formMarcarOcupado(alGuardar = null) {
         const lista = pisa.map((o) => `${minutosAHora(o.desde)} a ${minutosAHora(o.hasta)}`).join(", ");
         if (!(await confirmar(`Ese rango se cruza con ${pisa.length === 1 ? "un turno ya agendado" : "turnos ya agendados"} (${lista}). Esos turnos no se borran. ¿Marcar ocupado igual?`, { si: "Marcar igual" }))) return;
       }
-      await T.crearBloqueo({ fecha: estado.fecha, desde, hasta, motivo: f.motivo.value.trim() || etiqueta || "Ocupado", etiqueta, torneo_id: estado.tipo === "torneo" ? estado.torneo_id : null });
+      let imagen_url = null;
+      const archivo = estado.tipo !== "ocupado" && f.flyer?.files?.[0];
+      if (archivo) {
+        const { subirImagen } = await import("../servicios/archivos.js");
+        imagen_url = await subirImagen(archivo, "eventos", { maximo: 1600 });
+      }
+      const detalle = estado.tipo === "ocupado" ? null : f.detalle.value.trim() || null;
+      await T.crearBloqueo({ fecha: estado.fecha, desde, hasta, motivo: f.motivo.value.trim() || etiqueta || "Ocupado", etiqueta, torneo_id: estado.tipo === "torneo" ? estado.torneo_id : null, imagen_url, detalle });
       m.cerrar();
       toast(etiqueta ? `Listo: "${etiqueta}" ocupa de ${minutosAHora(desde)} a ${minutosAHora(hasta)}.` : `Listo: ${minutosAHora(desde)} a ${minutosAHora(hasta)} figura ocupado.`);
       fechaAgenda = estado.fecha;
@@ -474,7 +483,7 @@ async function bloqueos() {
   cargando(cont);
   const lista = await T.listarBloqueosFuturos();
   cont.innerHTML = lista.length
-    ? lista.map((b) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(b.inicio, b.fin))}</span><span class="item__sub">${b.etiqueta ? `🌐 ${escapar(b.etiqueta)}${b.motivo && b.motivo !== b.etiqueta ? " · " + escapar(b.motivo) : ""}` : escapar(b.motivo || "")}</span></div>
+    ? lista.map((b) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(b.inicio, b.fin))}</span><span class="item__sub">${b.etiqueta ? `🌐 ${escapar(b.etiqueta)}${b.imagen_url ? " 🖼️" : ""}${b.motivo && b.motivo !== b.etiqueta ? " · " + escapar(b.motivo) : ""}` : escapar(b.motivo || "")}</span></div>
       <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-borrar="${b.id}">Quitar</button></div></div>`).join("")
     : `<div class="tarjeta vacio">No hay bloqueos próximos.</div>`;
   cont.onclick = async (e) => {

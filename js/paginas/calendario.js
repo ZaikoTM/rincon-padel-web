@@ -1,11 +1,11 @@
 /** Calendario mensual: torneos, partidos con horario, feriados y clima (próximos 16 días). */
 import { montarLayout } from "../nav.js";
 import { CLUB } from "../config.js";
-import { listarTorneos, listarPartidos, listarInscriptos, nombrePareja } from "../servicios/torneos.js";
+import { listarTorneos, listarPartidos, listarInscriptos, nombrePareja, lugarVacio } from "../servicios/torneos.js";
 import { pronostico, nivelLluvia } from "../clima.js";
 import { linkGoogleCalendar, linkGoogleCalendarDias } from "../calendario.js";
 import { hoyAR, etiquetaDia } from "../padel/tiempo.js";
-import { $, escapar, cargando } from "../ui.js";
+import { $, escapar, cargando, modal } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { servidor } from "../datos/index.js";
 
@@ -100,14 +100,16 @@ function pintarDia() {
   const f = estado.elegido;
   const ts = torneosDelDia(f), ps = partidosDelDia(f), evs = eventosDelDia(f);
   const fer = estado.feriados.get(f), c = estado.clima?.dias.get(f);
-  const nombre = (id) => (id ? nombrePareja(estado.parejas.get(id)) || "Pareja" : "A definir");
+  const nombre = (id, p, k) => (id ? nombrePareja(estado.parejas.get(id)) || "Pareja" : p ? lugarVacio(p, k) : "A definir");
   $("#cal-dia").innerHTML = `
     <h2>${escapar(etiquetaDia(f, true))}</h2>
     ${fer ? `<p class="cal-dia__feriado">🇦🇷 Feriado: ${escapar(fer)}</p>` : ""}
     ${c ? `<p class="cal-dia__clima">${c.icono} ${escapar(c.texto)} · ${c.min}° a ${c.max}° · <strong>${c.lluvia}% de lluvia</strong></p>` : ""}
     ${evs.map((b) => `
       <div class="item">
+        ${b.imagen_url ? `<button type="button" class="evento-dia__flyer" data-flyer="${escapar(b.id)}" aria-label="Ver flyer de ${escapar(b.etiqueta)}"><img src="${escapar(b.imagen_url)}" alt="" loading="lazy"></button>` : ""}
         <div class="item__principal"><span class="item__titulo">📣 ${escapar(b.etiqueta)}</span><span class="item__sub">Cancha ocupada desde las ${horaAR(b.inicio)} hasta las ${horaAR(b.fin)}</span></div>
+        ${b.imagen_url || b.detalle ? `<div class="item__acciones"><button type="button" class="btn btn--secundario btn--chico" data-flyer="${escapar(b.id)}">Ver flyer y equipos</button></div>` : ""}
       </div>`).join("")}
     ${ts.map((t) => `
       <div class="item">
@@ -119,13 +121,23 @@ function pintarDia() {
       </div>`).join("")}
     ${ps.length ? `<h3 class="historial__sub">Partidos</h3>${ps.map((p) => `
       <div class="item">
-        <div class="item__principal"><span class="item__titulo">${escapar(horaAR(p.inicio))} · ${escapar(nombre(p.pareja1))} vs ${escapar(nombre(p.pareja2))}</span>
+        <div class="item__principal"><span class="item__titulo">${escapar(horaAR(p.inicio))} · ${escapar(nombre(p.pareja1, p, 1))} vs ${escapar(nombre(p.pareja2, p, 2))}</span>
         <span class="item__sub">${escapar(p.torneo.nombre)} · ${escapar(p.categoria)} · ${p.fase === "zona" ? "Zona" : escapar(p.ronda_nombre || "Llave")}</span></div>
         <div class="item__acciones"><a class="btn btn--fantasma btn--chico" target="_blank" rel="noopener" aria-label="Agregar partido a Google Calendar" href="${escapar(linkGoogleCalendar({ titulo: `Pádel: ${nombre(p.pareja1)} vs ${nombre(p.pareja2)}`, inicio: p.inicio, fin: p.fin || new Date(new Date(p.inicio).getTime() + 75 * 60000).toISOString(), detalle: `${p.torneo.nombre} · ${p.categoria}`, lugar }))}">📅</a></div>
       </div>`).join("")}` : ""}
-    ${!ts.length && !ps.length ? `<p class="texto-suave">No hay torneos ni partidos este día. <a href="turnos.html?fecha=${f}">Reservá un turno →</a></p>` : ""}`;
+    ${!ts.length && !ps.length && !evs.length ? `<p class="texto-suave">No hay torneos ni partidos este día. <a href="turnos.html?fecha=${f}">Reservá un turno →</a></p>` : ""}`;
 }
 
+$("#cal-dia").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-flyer]");
+  if (!b) return;
+  const ev = estado.eventos.find((x) => String(x.id) === b.dataset.flyer);
+  if (!ev) return;
+  modal({
+    titulo: ev.etiqueta,
+    contenido: `${ev.imagen_url ? `<img class="evento-flyer" src="${escapar(ev.imagen_url)}" alt="Flyer: ${escapar(ev.etiqueta)}">` : ""}${ev.detalle ? `<div class="evento-detalle">${escapar(ev.detalle)}</div>` : ""}<p class="texto-suave">Cancha ocupada desde las ${horaAR(ev.inicio)} hasta las ${horaAR(ev.fin)}. ¡Vení a alentar!</p>`,
+  });
+});
 $("#cal-ant").onclick = () => mover(-1);
 $("#cal-sig").onclick = () => mover(1);
 $("#cal-hoy").onclick = () => { estado.anio = Number(hoy.slice(0, 4)); estado.mes = Number(hoy.slice(5, 7)) - 1; estado.elegido = hoy; pintar(); };
