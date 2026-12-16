@@ -128,15 +128,17 @@ function pintarDia() {
     ${!ts.length && !ps.length && !evs.length ? `<p class="texto-suave">No hay torneos ni partidos este día. <a href="turnos.html?fecha=${f}">Reservá un turno →</a></p>` : ""}`;
 }
 
-$("#cal-dia").addEventListener("click", (e) => {
+$("#cal-dia").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-flyer]");
   if (!b) return;
   const ev = estado.eventos.find((x) => String(x.id) === b.dataset.flyer);
   if (!ev) return;
-  modal({
+  const fl = ev.imagen_url ? await import("../componentes/compartirFlyer.js") : null;
+  const m = modal({
     titulo: ev.etiqueta,
-    contenido: `${ev.imagen_url ? `<img class="evento-flyer" src="${escapar(ev.imagen_url)}" alt="Flyer: ${escapar(ev.etiqueta)}">` : ""}${ev.detalle ? `<div class="evento-detalle">${escapar(ev.detalle)}</div>` : ""}<p class="texto-suave">Cancha ocupada desde las ${horaAR(ev.inicio)} hasta las ${horaAR(ev.fin)}. ¡Vení a alentar!</p>`,
+    contenido: `${ev.imagen_url ? `<img class="evento-flyer" src="${escapar(ev.imagen_url)}" alt="Flyer: ${escapar(ev.etiqueta)}">${fl.BOTONES_FLYER}` : ""}${ev.detalle ? `<div class="evento-detalle">${escapar(ev.detalle)}</div>` : ""}<p class="texto-suave">Cancha ocupada desde las ${horaAR(ev.inicio)} hasta las ${horaAR(ev.fin)}. ¡Vení a alentar!</p>`,
   });
+  if (fl) fl.conectarBotonesFlyer(m.nodo, { url: ev.imagen_url, nombre: ev.etiqueta, texto: `${ev.etiqueta} · Rincón Pádel, Villaguay` });
 });
 $("#cal-ant").onclick = () => mover(-1);
 $("#cal-sig").onclick = () => mover(1);

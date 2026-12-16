@@ -135,6 +135,8 @@ async function pintarHorarios() {
     pintarCruces(estado.fecha);
     cont.onclick = (e) => {
       if (e.target.closest("#btn-alerta")) return abrirAlerta();
+      const ce = e.target.closest("[data-compartir-evento]");
+      if (ce) return compartirEvento(ce, eventosVisibles[Number(ce.dataset.compartirEvento)]);
       const ev = e.target.closest("[data-evento]");
       if (ev) return abrirEvento(eventosVisibles[Number(ev.dataset.evento)]);
       const b = e.target.closest("[data-inicio]");
@@ -279,20 +281,38 @@ function eventosHtml(horarios) {
   return eventosVisibles.map((ev, i) => `<div class="evento-dia${ev.torneo ? " evento-dia--torneo" : ""}">
       ${ev.imagen_url ? `<button type="button" class="evento-dia__flyer" data-evento="${i}" aria-label="Ver flyer de ${escapar(ev.nombre)}"><img src="${escapar(ev.imagen_url)}" alt="" loading="lazy"></button>` : `<span class="evento-dia__ico" aria-hidden="true">${ev.torneo ? "🏆" : "📣"}</span>`}
       <span class="evento-dia__texto"><b>${escapar(ev.nombre)}</b><small>Cancha ocupada de ${minutosAHora(Math.max(ev.desde, 0) % 1440)} a ${ev.hasta >= 1590 ? "cierre" : minutosAHora(ev.hasta % 1440)}${ev.torneo ? " · ¡Vení a alentar!" : ""}</small>
-        ${ev.imagen_url || ev.detalle ? `<button type="button" class="btn btn--secundario btn--chico" data-evento="${i}">Ver flyer y equipos</button>` : ""}
+        ${ev.imagen_url || ev.detalle ? `<span class="evento-dia__botones"><button type="button" class="btn btn--secundario btn--chico" data-evento="${i}">Ver flyer y equipos</button>${ev.imagen_url ? `<button type="button" class="btn btn--primario btn--chico" data-compartir-evento="${i}">📲 Compartir</button>` : ""}</span>` : ""}
         ${ev.torneo_id ? `<span class="evento-dia__cruces" data-cruces="${escapar(ev.torneo_id)}"></span>` : ""}
       </span>
     </div>`).join("");
 }
 
+/** Compartir el flyer directo desde el aviso (historia 1080×1920). */
+async function compartirEvento(boton, ev) {
+  const original = boton.textContent;
+  boton.disabled = true; boton.textContent = "Preparando…";
+  try {
+    const { compartirFlyer } = await import("../componentes/compartirFlyer.js");
+    await compartirFlyer({ url: ev.imagen_url, nombre: ev.nombre, texto: `${ev.nombre} · Rincón Pádel, Villaguay` });
+  } catch (e) {
+    console.warn(e);
+    const { toast } = await import("../ui.js");
+    toast("No pudimos preparar el flyer. Probá de nuevo.", "error");
+  } finally {
+    boton.disabled = false; boton.textContent = original;
+  }
+}
+
 /** Modal con el flyer y el detalle (equipos, jugadores) de un evento. */
-function abrirEvento(ev) {
-  modal({
+async function abrirEvento(ev) {
+  const fl = ev.imagen_url ? await import("../componentes/compartirFlyer.js") : null;
+  const m = modal({
     titulo: ev.nombre,
-    contenido: `${ev.imagen_url ? `<img class="evento-flyer" src="${escapar(ev.imagen_url)}" alt="Flyer: ${escapar(ev.nombre)}">` : ""}
+    contenido: `${ev.imagen_url ? `<img class="evento-flyer" src="${escapar(ev.imagen_url)}" alt="Flyer: ${escapar(ev.nombre)}">${fl.BOTONES_FLYER}` : ""}
       ${ev.detalle ? `<div class="evento-detalle">${escapar(ev.detalle)}</div>` : ""}
       <p class="texto-suave">Cancha ocupada de ${minutosAHora(Math.max(ev.desde, 0) % 1440)} a ${ev.hasta >= 1590 ? "cierre" : minutosAHora(ev.hasta % 1440)}. ¡Vení a alentar!</p>`,
   });
+  if (fl) fl.conectarBotonesFlyer(m.nodo, { url: ev.imagen_url, nombre: ev.nombre, texto: `${ev.nombre} · Rincón Pádel, Villaguay` });
 }
 
 /** Cruces del día de un torneo (quién juega contra quién y a qué hora). */
