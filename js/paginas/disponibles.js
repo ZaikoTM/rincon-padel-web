@@ -230,6 +230,7 @@ async function borrarConCodigo(idInicial = "", codigoInicial = "") {
 }
 
 $("#btn-quiero-jugar").onclick = abrirFormulario;
+$("#btn-compartir-disp").onclick = () => import("../componentes/compartirDisponibles.js").then((m) => m.abrirCompartirDisponibles());
 $("#btn-borrar-codigo").onclick = () => borrarConCodigo();
 
 async function cargar() {

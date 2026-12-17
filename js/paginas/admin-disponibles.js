@@ -14,7 +14,7 @@ export async function pestañaDisponibles(panel) {
     const lista = (await listarTodosAdmin()).sort((a, b) => (a.fecha === b.fecha ? a.desde - b.desde : a.fecha < b.fecha ? -1 : 1));
     const activos = lista.filter((a) => vigente(a));
     panel.innerHTML = `
-      <section class="seccion" style="margin-top:0"><div class="seccion__titulo"><h2>Quiero jugar</h2><a class="btn btn--fantasma btn--chico" href="disponibles.html" target="_blank" rel="noopener">Ver la página →</a></div>
+      <section class="seccion" style="margin-top:0"><div class="seccion__titulo"><h2>Quiero jugar</h2><div class="chips"><button class="btn btn--primario btn--chico" type="button" id="ad-compartir">📲 Compartir en Instagram</button><a class="btn btn--fantasma btn--chico" href="disponibles.html" target="_blank" rel="noopener">Ver la página →</a></div></div>
         <p class="texto-suave" style="margin-top:-6px;font-size:.88rem">Avisos de jugadores que buscan con quién jugar. Se borran solos cuando pasa el horario. Si alguno es spam o tiene algo inapropiado, ocultalo o borralo.</p>
         <div class="lista">${activos.length ? activos.map((a) => `
           <div class="item ${a.oculto ? "item--apagado" : ""}">
@@ -29,6 +29,7 @@ export async function pestañaDisponibles(panel) {
           </div>`).join("") : `<div class="vacio">No hay avisos activos.</div>`}</div>
       </section>`;
     panel.onclick = async (e) => {
+      if (e.target.closest("#ad-compartir")) return import("../componentes/compartirDisponibles.js").then((m) => m.abrirCompartirDisponibles());
       const o = e.target.closest("[data-ocultar]");
       if (o) return conBoton(o, async () => { await ocultarAviso(o.dataset.ocultar, o.dataset.v === "1"); toast(o.dataset.v === "1" ? "Aviso oculto." : "Aviso visible de nuevo."); pestañaDisponibles(panel); });
       const b = e.target.closest("[data-borrar]");

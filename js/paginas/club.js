@@ -4,7 +4,8 @@ import { CLUB } from "../config.js";
 import { SERVICIOS, REGLAS, FAQ, CONTACTOS, RESENAS } from "../club-info.js";
 import { obtenerPerfil, celularLegible } from "../auth.js";
 import { enviarConsultaEvento } from "../servicios/consultas.js";
-import { $, escapar, conBoton, datosFormulario } from "../ui.js";
+import { $, escapar, conBoton, datosFormulario, modal, toast, confirmar } from "../ui.js";
+import { listarAprobadas, miResena, guardarResena, borrarResena, promedio, estrellasTexto } from "../servicios/resenas.js";
 import { HTML_EXITO } from "../animaciones.js";
 import { hoyAR } from "../padel/tiempo.js";
 
@@ -40,9 +41,75 @@ if ("IntersectionObserver" in window) {
   io.observe(contMapa);
 } else cargarMapa();
 
-// Reseñas
+// Reseñas: las de la web (aprobadas por el admin) + link a Google.
 $("#btn-resena").href = RESENAS.link;
-$("#btn-ver-resenas").href = RESENAS.link;
+const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" });
+let mia = null;
+
+async function pintarResenas() {
+  const cont = $("#lista-resenas");
+  try {
+    const [lista, perfil] = await Promise.all([listarAprobadas(), obtenerPerfil().catch(() => null)]);
+    mia = perfil ? await miResena(perfil.id).catch(() => null) : null;
+    const p = promedio(lista);
+    if (p) $("#resenas-resumen").innerHTML = `<span class="resenas-promedio"><span class="resena__estrellas" aria-hidden="true">${estrellasTexto(p)}</span> ${p.toFixed(1).replace(".", ",")} de 5</span> · ${lista.length} ${lista.length === 1 ? "reseña" : "reseñas"} de jugadores`;
+    $("#btn-mi-resena").textContent = mia ? "✏️ Editar mi reseña" : "✍️ Escribir mi reseña";
+    const aviso = mia && mia.estado !== "aprobada"
+      ? `<div class="aviso" style="grid-column:1/-1">${mia.estado === "pendiente" ? "⏳ Tu reseña está en revisión: la vas a ver acá cuando la aprueben." : "Tu reseña no se publicó. Podés editarla y mandarla de nuevo."}</div>`
+      : "";
+    cont.innerHTML = aviso + lista.map((r) => `
+      <article class="resena ${mia && r.id === mia.id ? "resena--mia" : ""}">
+        <div class="resena__cab"><b>${escapar(r.nombre)}</b><span class="resena__estrellas" aria-label="${r.estrellas} de 5 estrellas">${estrellasTexto(r.estrellas)}</span></div>
+        <p>${escapar(r.texto)}</p>
+        <small>${fechaCorta(r.creado_en)}</small>
+        ${r.respuesta ? `<div class="resena__respuesta"><b>Rincón Pádel:</b> ${escapar(r.respuesta)}</div>` : ""}
+      </article>`).join("");
+  } catch (e) {
+    console.warn("reseñas", e);
+  }
+}
+
+$("#btn-mi-resena").onclick = async () => {
+  const perfil = await obtenerPerfil().catch(() => null);
+  if (!perfil) {
+    location.href = "login.html?volver=" + encodeURIComponent("club.html?resena=1");
+    return;
+  }
+  let estrellas = mia?.estrellas || 0;
+  const m = modal({
+    titulo: mia ? "Editar mi reseña" : "Mi reseña de Rincón Pádel",
+    contenido: `<form class="form" id="f-resena">
+      <div class="campo"><label>¿Cuántas estrellas?</label>
+        <div class="estrellas-elegir" role="radiogroup" aria-label="Estrellas">${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" data-n="${n}" aria-checked="${n <= estrellas}" aria-label="${n} estrella${n > 1 ? "s" : ""}">★</button>`).join("")}</div></div>
+      <div class="campo"><label for="r-texto">Tu opinión</label><textarea id="r-texto" rows="4" maxlength="500" placeholder="¿Qué te gustó? ¿Qué mejorarías?">${escapar(mia?.texto || "")}</textarea><small class="texto-suave">Se publica con tu nombre y la inicial del apellido, después de que el club la revise.</small></div>
+      <button class="btn btn--primario btn--bloque" type="submit">${mia ? "Guardar cambios" : "Enviar reseña"}</button>
+      ${mia ? `<button class="btn btn--fantasma btn--bloque" type="button" id="r-borrar" style="margin-top:8px">Borrar mi reseña</button>` : ""}
+    </form>`,
+  });
+  const f = m.nodo.querySelector("#f-resena");
+  const marcar = () => f.querySelectorAll("[data-n]").forEach((b) => b.setAttribute("aria-checked", Number(b.dataset.n) <= estrellas));
+  f.querySelector(".estrellas-elegir").onclick = (e) => { const b = e.target.closest("[data-n]"); if (b) { estrellas = Number(b.dataset.n); marcar(); } };
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    conBoton(e.submitter, async () => {
+      await guardarResena(perfil, { estrellas, texto: f.querySelector("#r-texto").value }, mia);
+      m.cerrar();
+      toast("¡Gracias! Tu reseña se publica cuando el club la revise.");
+      pintarResenas();
+    });
+  };
+  f.querySelector("#r-borrar")?.addEventListener("click", async (e) => {
+    if (!(await confirmar("¿Borrar tu reseña?", { si: "Borrar", peligro: true }))) return;
+    await conBoton(e.target, async () => { await borrarResena(mia.id); m.cerrar(); toast("Reseña borrada."); pintarResenas(); });
+  });
+};
+pintarResenas().then(() => {
+  if (new URLSearchParams(location.search).has("resena")) {
+    history.replaceState(null, "", "club.html#resenas");
+    document.getElementById("resenas")?.scrollIntoView({ block: "start" });
+    $("#btn-mi-resena").click();
+  }
+});
 
 // Preguntas frecuentes
 function pintarFaq(filtro = "") {

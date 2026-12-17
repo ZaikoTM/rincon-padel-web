@@ -69,13 +69,14 @@
         <div class="resenas__estrellas" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
         <div>
           <h2>¿Jugaste en Rincón Pádel?</h2>
-          <p class="texto-suave">Contanos qué te pareció. Tu reseña en Google ayuda a que más gente de Villaguay conozca el club.</p>
+          <p class="texto-suave" id="resenas-resumen">Contanos qué te pareció. Tu opinión ayuda a que más gente de Villaguay conozca el club.</p>
         </div>
         <div class="resenas__acciones">
-          <a class="btn btn--primario" id="btn-resena" href="#" target="_blank" rel="noopener">Dejar mi reseña en Google</a>
-          <a class="btn btn--fantasma" id="btn-ver-resenas" href="#" target="_blank" rel="noopener">Ver reseñas</a>
+          <button class="btn btn--primario" type="button" id="btn-mi-resena">✍️ Escribir mi reseña</button>
+          <a class="btn btn--fantasma" id="btn-resena" href="#" target="_blank" rel="noopener">Dejarla también en Google</a>
         </div>
       </div>
+      <div id="lista-resenas" class="resenas-lista" aria-live="polite"></div>
     </section>
 
     <section class="seccion" id="eventos">
