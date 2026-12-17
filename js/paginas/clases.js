@@ -8,15 +8,17 @@ import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { montarCarrusel } from "../componentes/carrusel.js";
 import { listarFotosClases } from "../servicios/fotosClases.js";
+import { listarPreciosClases, GRUPOS } from "../servicios/preciosClases.js";
 
 montarLayout();
 const DIAS_VISIBLES = 14;
-const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR(), agenda: {} };
+const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR(), agenda: {}, precios: [] };
 const agendadas = (f) => (estado.agenda[f] || []).filter((c) => f !== hoyAR() || c.fin > minutosAhora());
 const minutosAhora = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Argentina/Buenos_Aires" })); return d.getHours() * 60 + d.getMinutes(); };
 
 (async function iniciar() {
   cargando($("#profes"));
+  pintarPrecios();
   try {
     [estado.profes, estado.horarios] = await Promise.all([listarProfes(), listarHorariosClase()]);
     if (!estado.profes.length) {
@@ -62,7 +64,7 @@ function pintarProfes() {
           <h2 style="margin:0">${escapar(p.nombre)}</h2>
           ${p.descripcion ? `<p class="texto-suave" style="margin:0">${escapar(p.descripcion)}</p>` : ""}
           <div class="chips">
-            ${p.precio_clase ? `<span class="chip">${formatoPesos(p.precio_clase)} por clase</span>` : ""}
+            ${p.precio_clase && !estado.precios.length ? `<span class="chip">${formatoPesos(p.precio_clase)} por clase</span>` : ""}
             <span class="chip">Se paga al profe</span>
           </div>
           ${p.whatsapp ? `<div><a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(p.whatsapp)}?text=${msg}" target="_blank" rel="noopener">Consultas por WhatsApp · ${celularLegible(p.whatsapp)}</a></div>` : ""}
@@ -148,7 +150,7 @@ async function abrirReserva(profe, clase) {
     contenido: `<div class="tarjeta tarjeta--destacada" style="margin-bottom:14px">
         <div style="font:800 1.2rem var(--fuente-titulos)">${escapar(etiquetaDia(clase.fecha, true))}</div>
         <div class="texto-verde" style="font:800 1.5rem var(--fuente-titulos)">${minutosAHora(clase.inicio)} – ${minutosAHora(clase.fin)}</div>
-        <div class="texto-suave">${profe.precio_clase ? `${formatoPesos(profe.precio_clase)} · ` : ""}se paga directamente al profe</div>
+        <div class="texto-suave">${resumenPrecio(profe)}se paga directamente al profe</div>
       </div>
       <form class="form" id="f-clase">
         <div class="campo"><label>Nombre y apellido</label><input name="nombre" required value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
@@ -190,3 +192,36 @@ async function abrirReserva(profe, clase) {
     console.warn("fotos de clases", e);
   }
 })();
+
+/** Precios de las clases (los edita el admin en Panel → Clases). */
+async function pintarPrecios() {
+  const sec = $("#precios-clases");
+  try {
+    estado.precios = await listarPreciosClases();
+  } catch (e) {
+    console.warn(e);
+    estado.precios = [];
+  }
+  if (!estado.precios.length) return sec.classList.add("oculto");
+  $("#precios-clases-lista").innerHTML = Object.entries(GRUPOS).map(([g, titulo]) => {
+    const lista = estado.precios.filter((p) => p.grupo === g);
+    if (!lista.length) return "";
+    return `<div class="tarjeta precios-clases__grupo">
+      <h3>${titulo}</h3>
+      <ul>${lista.map((p) => `<li class="${p.detalle ? "precio-clase--destacado" : ""}">
+        <div><b>${escapar(p.nombre)}</b>${p.detalle ? `<small>${escapar(p.detalle)}</small>` : ""}</div>
+        <div class="precio-clase__valor"><strong>${formatoPesos(p.precio)}</strong>${p.unidad ? `<small>${escapar(p.unidad)}</small>` : ""}</div>
+      </li>`).join("")}</ul></div>`;
+  }).join("");
+  sec.classList.remove("oculto");
+  if (estado.profes.length) pintarProfes();
+}
+
+function resumenPrecio(profe) {
+  const adultos = estado.precios.filter((p) => p.grupo === "adultos");
+  if (adultos.length) {
+    const max = Math.max(...adultos.map((p) => p.precio)), min = Math.min(...adultos.map((p) => p.precio));
+    return `${min === max ? formatoPesos(max) : `Adultos ${formatoPesos(min)} a ${formatoPesos(max)} por persona`} · `;
+  }
+  return profe.precio_clase ? `${formatoPesos(profe.precio_clase)} · ` : "";
+}

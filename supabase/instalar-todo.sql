@@ -1415,6 +1415,104 @@ create policy "resenas: borrar" on public.resenas for delete to authenticated us
 grant select on public.resenas to anon, authenticated;
 grant insert, update, delete on public.resenas to authenticated;
 
+-- >>>>>>>>>> supabase/migrations/20261217010000_precios_clases.sql
+-- Precios de las clases (se muestran en la página Clases; el admin los edita en Panel → Clases).
+create table if not exists public.precios_clases (
+  id uuid primary key default gen_random_uuid(),
+  grupo text not null default 'adultos' check (grupo in ('adultos','ninos')),
+  nombre text not null check (char_length(nombre) between 1 and 60),
+  precio integer not null check (precio >= 0),
+  unidad text check (unidad is null or char_length(unidad) <= 40),
+  detalle text check (detalle is null or char_length(detalle) <= 120),
+  orden int not null default 0,
+  activo boolean not null default true,
+  creado_en timestamptz not null default now()
+);
+alter table public.precios_clases enable row level security;
+drop policy if exists "precios_clases: lectura" on public.precios_clases;
+create policy "precios_clases: lectura" on public.precios_clases for select using (activo or public.es_admin());
+drop policy if exists "precios_clases: admin" on public.precios_clases;
+create policy "precios_clases: admin" on public.precios_clases for all to authenticated using (public.es_admin()) with check (public.es_admin());
+grant select on public.precios_clases to anon, authenticated;
+grant insert, update, delete on public.precios_clases to authenticated;
+
+insert into public.precios_clases (grupo, nombre, precio, unidad, detalle, orden)
+select * from (values
+  ('adultos','Individual',15000,'por clase',null,1),
+  ('adultos','2 personas',12000,'c/u por clase',null,2),
+  ('adultos','3 personas',8000,'c/u por clase',null,3),
+  ('ninos','Clase',7500,'por clase',null,4),
+  ('ninos','Pack mensual',50000,'por mes','8 clases en el mes garantizadas',5)
+) v(grupo, nombre, precio, unidad, detalle, orden)
+where not exists (select 1 from public.precios_clases);
+
+-- >>>>>>>>>> supabase/migrations/20261217020000_mover_mi_reserva.sql
+-- El jugador cambia el día u horario de su turno (misma duración; la seña pagada pasa al nuevo horario).
+-- Se puede con la misma anticipación que para cancelar (config_club.horas_cancelacion, hoy 24 h).
+create or replace function public.mover_mi_reserva(p_id uuid, p_inicio timestamptz) returns public.reservas
+language plpgsql security definer set search_path = public as $$
+declare r reservas; c config_club; v_fin timestamptz; hora_local time; antes text;
+begin
+  select * into r from reservas where id = p_id for update;
+  select * into c from config_club where id = 1;
+  if r is null or r.perfil_id is distinct from auth.uid() then raise exception 'Reserva no encontrada'; end if;
+  if r.tipo <> 'turno' then raise exception 'Las clases se cambian hablando con el profe.'; end if;
+  if r.estado <> 'confirmada' then raise exception 'La reserva no está confirmada'; end if;
+  if r.inicio - now() < make_interval(hours => c.horas_cancelacion) then
+    raise exception 'Solo se puede cambiar con % h de anticipación. Escribile al club.', c.horas_cancelacion;
+  end if;
+  if p_inicio < now() + interval '1 hour' then raise exception 'Elegí un horario que no haya pasado.'; end if;
+  if p_inicio > now() + interval '30 days' then raise exception 'Podés pasarlo hasta 30 días para adelante.'; end if;
+  hora_local := (p_inicio at time zone 'America/Argentina/Buenos_Aires')::time;
+  if extract(minute from hora_local)::int % c.paso_min <> 0
+     or (hora_local < c.primer_inicio and hora_local > c.ultimo_inicio) then
+    raise exception 'Horario fuera del rango del club';
+  end if;
+  v_fin := p_inicio + make_interval(mins => r.duracion_min);
+  if exists (select 1 from bloqueos where tstzrange(inicio, fin) && tstzrange(p_inicio, v_fin)) or public.choca_con_fijo(p_inicio, v_fin) then
+    raise exception 'Ese horario está ocupado. Elegí otro.';
+  end if;
+  antes := to_char(r.inicio at time zone 'America/Argentina/Buenos_Aires', 'DD/MM HH24:MI');
+  begin
+    update reservas set inicio = p_inicio, fin = v_fin where id = p_id returning * into r;
+  exception when exclusion_violation then
+    raise exception 'Ese horario se acaba de ocupar. Elegí otro.';
+  end;
+  insert into public.notificaciones (tipo, titulo, detalle, enlace)
+  values ('reserva', 'Turno cambiado', r.nombre || ' · ' || antes || ' → ' || to_char(p_inicio at time zone 'America/Argentina/Buenos_Aires', 'DD/MM HH24:MI'), 'admin.html#agenda');
+  return r;
+end $$;
+revoke execute on function public.mover_mi_reserva(uuid, timestamptz) from public, anon;
+grant execute on function public.mover_mi_reserva(uuid, timestamptz) to authenticated;
+
+-- >>>>>>>>>> supabase/migrations/20261217030000_push_novedades.sql
+-- Avisos push de novedades para jugadores (con permiso): torneos nuevos, horarios liberados, eventos.
+-- La misma tabla de los administradores, con dos marcas: admin (avisos de reservas) y novedades (avisos del club).
+alter table public.push_suscripciones add column if not exists admin boolean not null default true;
+alter table public.push_suscripciones add column if not exists novedades boolean not null default false;
+alter table public.push_suscripciones alter column perfil_id drop not null;
+create index if not exists push_novedades_idx on public.push_suscripciones (novedades) where novedades;
+-- El alta/baja la sigue haciendo la función "push" (service role). Nadie lee la tabla desde la web salvo el admin.
+
+-- >>>>>>>>>> supabase/migrations/20261217040000_perfil_publico.sql
+-- Perfil público del jugador (en Ranking → Jugadores). El jugador elige qué se muestra; el celular NUNCA es público.
+alter table public.perfiles add column if not exists perfil_publico boolean not null default true;  -- foto, posición, apodo y "sobre mí"
+alter table public.perfiles add column if not exists publico_redes boolean not null default false; -- Instagram y Facebook
+
+-- La vista pública suma datos del perfil SOLO si la ficha está asociada a una cuenta y el jugador lo permite.
+drop view if exists public.jugadores_publicos;
+create view public.jugadores_publicos with (security_invoker = false) as
+  select j.id, j.nombre, j.apellido, j.categorias, (j.perfil_id is not null) as tiene_cuenta, j.activo,
+         case when p.perfil_publico then p.foto_url end as foto_url,
+         case when p.perfil_publico then p.posicion end as posicion,
+         case when p.perfil_publico then p.apodo end as apodo,
+         case when p.perfil_publico then p.sobre_mi end as sobre_mi,
+         case when p.perfil_publico and p.publico_redes then p.instagram end as instagram,
+         case when p.perfil_publico and p.publico_redes then p.facebook end as facebook
+  from public.jugadores j
+  left join public.perfiles p on p.id = j.perfil_id;
+grant select on public.jugadores_publicos to anon, authenticated;
+
 -- >>>>>>>>>> supabase/herramientas/perfiles-usuarios-existentes.sql
 -- ============================================================
 -- RINCÓN PÁDEL — Crear el perfil de los usuarios que ya existían en el proyecto viejo

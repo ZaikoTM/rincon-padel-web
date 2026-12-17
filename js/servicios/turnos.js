@@ -143,6 +143,23 @@ export async function misReservas(perfil) {
 
 export const HORAS_CANCELACION = 24;
 
+/** Horarios libres de un día para que el jugador pase su turno (su propio turno no cuenta como ocupado). */
+export async function horariosParaMiCambio(fecha, reserva) {
+  const reglas = await obtenerReglas();
+  const ocupados = await ocupacionDia(fecha);
+  const propio = { desde: minutosDesde(fecha, reserva.inicio), hasta: minutosDesde(fecha, reserva.fin) };
+  const otros = ocupados.filter((o) => o.ref?.id !== reserva.id && !(o.tipo === "reserva" && o.desde === propio.desde && o.hasta === propio.hasta));
+  const m = minimoParaFecha(fecha);
+  const minimo = m == null ? null : m + 59; // la base pide al menos 1 h de margen
+  return calcularHorarios({ duracion: reserva.duracion_min, ocupados: otros, reglas, minimoInicio: minimo });
+}
+
+/** El jugador cambia el día u horario de su turno (misma duración; la seña pasa al nuevo horario). */
+export async function moverMiReserva(reserva, fecha, inicio) {
+  if (!puedeCancelar(reserva)) throw new Error(`Solo se puede cambiar con ${HORAS_CANCELACION} h de anticipación. Escribile al club.`);
+  return servidor.moverMiReserva(reserva.id, aISO(fecha, inicio), aISO(fecha, inicio + reserva.duracion_min));
+}
+
 export function puedeCancelar(reserva) {
   if (reserva.estado !== "confirmada") return false;
   return new Date(reserva.inicio).getTime() - Date.now() >= HORAS_CANCELACION * 3600 * 1000;

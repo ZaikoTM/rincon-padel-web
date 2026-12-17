@@ -50,7 +50,51 @@ export async function desactivarPush() {
   const sub = reg && (await reg.pushManager.getSubscription());
   if (!sub) return;
   await servidor.push("desuscribir", { endpoint: sub.endpoint }).catch(() => {});
-  await sub.unsubscribe();
+  if (localStorage.getItem("rp-novedades") !== sub.endpoint) await sub.unsubscribe(); // si también recibe novedades, se mantiene
 }
 
 export const probarPush = () => servidor.push("probar");
+
+/* ---------- Novedades para jugadores (torneos nuevos, horarios liberados, eventos) ---------- */
+const CLAVE_NOV = "rp-novedades";
+
+/** "activo" | "inactivo" | "bloqueado" | "no-soportado" | "instalar-ios" */
+export async function estadoNovedades() {
+  if (esIOS() && !esApp()) return "instalar-ios";
+  if (!pushSoportado()) return "no-soportado";
+  if (Notification.permission === "denied") return "bloqueado";
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg && (await reg.pushManager.getSubscription());
+  return sub && Notification.permission === "granted" && localStorage.getItem(CLAVE_NOV) === sub.endpoint ? "activo" : "inactivo";
+}
+
+export async function activarNovedades() {
+  if (esDemo) throw new Error("Los avisos funcionan en la web real, no en la demo.");
+  if (esIOS() && !esApp()) throw new Error("En iPhone primero instalá la web: Compartir → Agregar a inicio, y activalos desde ahí.");
+  if (!pushSoportado()) throw new Error("Este navegador no permite avisos. Probá con Chrome.");
+  const permiso = await Notification.requestPermission();
+  if (permiso !== "granted") throw new Error("No diste permiso. Si lo bloqueaste, habilitalo en los ajustes del navegador para este sitio.");
+  const reg = await registro();
+  await navigator.serviceWorker.ready;
+  const { clave } = await servidor.push("clave");
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(clave) });
+  const dispositivo = `${esIOS() ? "iPhone" : /android/i.test(navigator.userAgent) ? "Android" : "Compu"} · ${new Date().toLocaleDateString("es-AR")}`;
+  await servidor.push("novedades_alta", { suscripcion: sub.toJSON(), dispositivo });
+  localStorage.setItem(CLAVE_NOV, sub.endpoint);
+}
+
+export async function desactivarNovedades() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg && (await reg.pushManager.getSubscription());
+  localStorage.removeItem(CLAVE_NOV);
+  if (!sub) return;
+  await servidor.push("novedades_baja", { endpoint: sub.endpoint }).catch(() => {});
+  // Si el mismo dispositivo recibe avisos de admin, la suscripción del navegador se mantiene.
+  const { esAdmin } = await import("./auth.js").then((m) => ({ esAdmin: m.esAdmin })).catch(() => ({}));
+  const admin = esAdmin ? await esAdmin().catch(() => false) : false;
+  if (!admin) await sub.unsubscribe();
+}
+
+export const enviarNovedad = (datos) => servidor.push("enviar_novedad", datos);
+export const contarNovedades = () => servidor.push("contar_novedades");

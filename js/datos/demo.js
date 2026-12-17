@@ -403,6 +403,7 @@ export const servidor = {
     return { asociado: corto(s && lista.find((j) => j.perfil_id === s.id)), pendiente: corto(s && lista.find((j) => j.solicitud_perfil_id === s.id && !j.perfil_id)) };
   },
   async cancelarMiReserva(id) { await repo.actualizar("reservas", id, { estado: "cancelada", cancelada_en: ahora() }); },
+  async moverMiReserva(id, inicio, fin) { return repo.actualizar("reservas", id, { inicio, fin }); },
   async inscribir(d) { return repo.insertar("inscripciones", { ...d, pago_confirmado: false, creada_en: ahora() }); },
 
   /** Reserva de clase: ocupa la cancha, sin seña online (se paga al profe). */

@@ -1,0 +1,70 @@
+# Copia de seguridad automática de la base de datos de Supabase.
+# Corre todos los días a las 03:00 (hora Argentina) y también a mano desde GitHub → Actions → "Respaldo diario" → Run workflow.
+# La copia queda CIFRADA (nadie la puede abrir sin RESPALDO_CLAVE) como artefacto del workflow durante 30 días.
+#
+# Secretos que hay que cargar en GitHub → Settings → Secrets and variables → Actions:
+#   SUPABASE_DB_URL  → Supabase → Connect → "Session pooler" (postgresql://postgres.xxxx:[CLAVE]@aws-...pooler.supabase.com:5432/postgres)
+#   RESPALDO_CLAVE   → una frase larga que solo vos sepas (sin ella no se puede restaurar). Guardala en un lugar seguro.
+# Cómo restaurar: docs/12-respaldos.md
+name: Respaldo diario
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC = 03:00 en Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Revisar secretos
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          CLAVE: ${{ secrets.RESPALDO_CLAVE }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$CLAVE" ]; then
+            echo "::error::Faltan los secretos SUPABASE_DB_URL y/o RESPALDO_CLAVE (ver docs/12-respaldos.md)."
+            exit 1
+          fi
+
+      - name: Instalar pg_dump 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Exportar y cifrar
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          CLAVE: ${{ secrets.RESPALDO_CLAVE }}
+        run: |
+          set -euo pipefail
+          FECHA=$(TZ=America/Argentina/Buenos_Aires date +%Y-%m-%d_%H%M)
+          echo "FECHA=$FECHA" >> "$GITHUB_ENV"
+          mkdir -p salida
+          # public = datos del club; auth = cuentas de usuarios; storage = lista de archivos (las fotos en sí quedan en Supabase Storage).
+          /usr/lib/postgresql/17/bin/pg_dump "$DB" -Fc --no-owner --no-privileges -n public -n auth -n storage -f respaldo.dump
+          ls -lh respaldo.dump
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$CLAVE" --symmetric --cipher-algo AES256 \
+            -o "salida/rinconpadel-$FECHA.dump.gpg" respaldo.dump
+          rm -f respaldo.dump
+
+      - name: Guardar copia (30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-rinconpadel-${{ env.FECHA }}
+          path: salida/
+          retention-days: 30
+          if-no-files-found: error

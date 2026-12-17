@@ -48,6 +48,7 @@ export async function pestañaInformes(panel) {
           <label class="inf-mes"><span class="sr-only">Mes</span><input type="month" id="inf-mes" value="${mes}" max="${hoy.slice(0, 7)}"></label>
           <button class="btn btn--fantasma btn--chico" id="inf-csv" type="button">⬇️ Descargar CSV</button>
           <button class="btn btn--primario btn--chico" id="inf-imprimir" type="button">🖨️ Imprimir / PDF</button>
+          <button class="btn btn--fantasma btn--chico" id="inf-respaldo" type="button" title="Todas las tablas del club en un archivo .json">💾 Descargar copia de los datos</button>
         </div></div>
       <p class="texto-suave informe__ayuda" style="margin-top:-6px;font-size:.88rem">Resumen del mes comparado con el anterior. El CSV trae todos los turnos y clases del mes (se abre con Excel o Google Sheets). Para guardarlo en PDF, tocá Imprimir y elegí "Guardar como PDF".</p>
       <div id="inf-cuerpo"></div>
@@ -137,6 +138,7 @@ export async function pestañaInformes(panel) {
     window.print();
     setTimeout(fin, 1500);
   };
+  panel.querySelector("#inf-respaldo").onclick = (e) => descargarRespaldo(e.currentTarget);
   panel.querySelector("#inf-csv").onclick = () => {
     if (!datos) return;
     const cols = ["Fecha", "Hora", "Duración (min)", "Tipo", "Nombre", "Celular", "Estado", "Canal", "Precio", "Seña", "Seña pagada", "Saldo cobrado"];
@@ -158,4 +160,32 @@ export async function pestañaInformes(panel) {
     toast(`Descargado: ${filas.length} turnos y clases de ${nombreMes(mes)}.`);
   };
   pintar();
+}
+
+/* ---------- Copia manual de todos los datos (además de la automática diaria de GitHub) ---------- */
+const TABLAS_RESPALDO = ["config_club", "tarifas", "encargados", "reservas", "turnos_fijos", "bloqueos", "torneos", "categorias", "inscripciones", "zonas", "partidos",
+  "jugadores", "perfiles", "profesores", "horarios_clase", "precios_clases", "fotos_clases", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas",
+  "consultas", "alertas_turno", "avisos", "publicaciones", "resenas", "disponibles"];
+
+async function descargarRespaldo(boton) {
+  const original = boton.textContent;
+  boton.disabled = true;
+  const copia = { club: "Rincón Pádel", creado: new Date().toISOString(), tablas: {}, errores: {} };
+  try {
+    for (const [i, t] of TABLAS_RESPALDO.entries()) {
+      boton.textContent = `Copiando ${i + 1}/${TABLAS_RESPALDO.length}…`;
+      try { copia.tablas[t] = await repo.listar(t, {}); } catch (e) { copia.errores[t] = e.message || String(e); }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 1)], { type: "application/json" }));
+    a.download = `rincon-padel-copia-${hoyAR()}.json`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const total = Object.values(copia.tablas).reduce((s, l) => s + l.length, 0);
+    toast(`Copia descargada: ${total} registros. Guardala en un lugar privado (tiene celulares).`);
+  } catch (e) {
+    toast(e.message || "No se pudo hacer la copia.", "error");
+  } finally {
+    boton.disabled = false; boton.textContent = original;
+  }
 }

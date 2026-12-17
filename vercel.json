@@ -81,6 +81,66 @@
       ],
       "destination": "https://rinconpadel.com.ar/:path*",
       "permanent": true
+    },
+    {
+      "source": "/r",
+      "destination": "/turnos.html",
+      "permanent": false
+    },
+    {
+      "source": "/reservar",
+      "destination": "/turnos.html",
+      "permanent": false
+    },
+    {
+      "source": "/turnos",
+      "destination": "/turnos.html",
+      "permanent": false
+    },
+    {
+      "source": "/j",
+      "destination": "/disponibles.html",
+      "permanent": false
+    },
+    {
+      "source": "/jugar",
+      "destination": "/disponibles.html",
+      "permanent": false
+    },
+    {
+      "source": "/t",
+      "destination": "/torneos.html",
+      "permanent": false
+    },
+    {
+      "source": "/torneos",
+      "destination": "/torneos.html",
+      "permanent": false
+    },
+    {
+      "source": "/c",
+      "destination": "/clases.html",
+      "permanent": false
+    },
+    {
+      "source": "/clases",
+      "destination": "/clases.html",
+      "permanent": false
+    },
+    {
+      "source": "/club",
+      "destination": "/club.html",
+      "permanent": false
+    },
+    {
+      "source": "/ranking",
+      "destination": "/ranking.html",
+      "permanent": false
+    },
+    {
+      "source": "/jugadores",
+      "destination": "/ranking.html?vista=jugadores",
+      "permanent": false
     }
   ]
 }

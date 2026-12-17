@@ -27,6 +27,7 @@ export function abrirGaleria(fotos, inicio = 0) {
       <div class="visor__acciones">
         <button type="button" class="btn btn--fantasma btn--chico" data-desc>⬇ Descargar</button>
         <button type="button" class="btn btn--primario btn--chico" data-comp>📤 Compartir</button>
+        <button type="button" class="btn btn--secundario btn--chico" data-marco>📲 Historia con marco</button>
       </div></figure>
     <button class="visor__nav visor__nav--sig" aria-label="Siguiente">›</button>`;
   const medio = d.querySelector(".visor__medio"), cap = d.querySelector("figcaption");
@@ -36,6 +37,7 @@ export function abrirGaleria(fotos, inicio = 0) {
       ? `<video src="${escapar(f.src)}" controls playsinline preload="metadata"></video>`
       : `<img src="${escapar(f.src)}" alt="${escapar(f.alt || "")}">`;
     cap.innerHTML = `${escapar(f.alt || "")} <span>${i + 1} / ${fotos.length}</span>`;
+    d.querySelector("[data-marco]").hidden = esVideo(f);
   };
   const mover = (n) => { i = (i + n + fotos.length) % fotos.length; mostrar(); };
   const cerrar = () => { d.close(); d.remove(); };
@@ -68,6 +70,17 @@ export function abrirGaleria(fotos, inicio = 0) {
     } catch {
       window.open(f.src, "_blank", "noopener");
     } finally { b.disabled = false; }
+  };
+  d.querySelector("[data-marco]").onclick = async (e) => {
+    const b = e.currentTarget, f = fotos[i], original = b.textContent;
+    b.disabled = true; b.textContent = "Armando historia…";
+    try {
+      const { compartirConMarco } = await import("./marcoHistoria.js");
+      await compartirConMarco(f.src, { titulo: f.torneo || "", nombreArchivo: nombreArchivo(f, i).replace(/\.\w+$/, "-historia.jpg") });
+    } catch (err) {
+      console.warn(err);
+      toast("No pudimos armar la historia. Probá de nuevo.", "error");
+    } finally { b.disabled = false; b.textContent = original; }
   };
   d.querySelector("[data-comp]").onclick = async (e) => {
     const b = e.currentTarget;

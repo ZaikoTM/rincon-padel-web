@@ -58,6 +58,7 @@ export async function montarLayout() {
             <span class="marca__nombre">RINCÓN <span>PÁDEL</span></span>
           </a>
           <div class="header__derecha">
+            <button class="header__instalar" type="button" data-instalar hidden aria-label="Instalar la app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>App</span></button>
             <a class="header__ig" href="${CLUB.instagram}" target="_blank" rel="noopener" aria-label="Instagram de Rincón Pádel">${ICONOS.instagram}</a>
             <a class="header__panel oculto" id="btn-panel" href="admin.html">Panel</a>
             <a class="header__cuenta" id="btn-cuenta" href="login.html">Ingresar</a>
@@ -123,6 +124,8 @@ export async function montarLayout() {
 
   registrarServiceWorker();
   instalarPWA();
+  const nov = document.querySelectorAll("[data-novedades]");
+  if (nov.length) import("./componentes/avisoNovedades.js").then((m) => nov.forEach((n) => m.montarNovedades(n))).catch(() => {});
 }
 
 /** Menú del usuario (arriba a la derecha): perfil, reservas, panel y cerrar sesión. */

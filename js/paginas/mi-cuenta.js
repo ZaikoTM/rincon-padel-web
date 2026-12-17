@@ -1,17 +1,19 @@
 /** Mi cuenta: perfil del jugador (foto, redes, categoría), reservas e historial de torneos. */
 import { montarLayout } from "../nav.js";
 import { requerirSesion, obtenerPerfil, actualizarPerfil, salir, cambiarClave, celularLegible, esDemo } from "../auth.js";
-import { misReservas, puedeCancelar, cancelarReserva } from "../servicios/turnos.js";
+import { misReservas, puedeCancelar, cancelarReserva, horariosParaMiCambio, moverMiReserva, diaDeTurno } from "../servicios/turnos.js";
 import { listarCategorias, historialDe, obtenerRanking } from "../servicios/torneos.js";
 import { miJugador, reclamarJugador, listarJugadoresPublicos, nombreJugador } from "../servicios/jugadores.js";
 import { nombreLargo } from "../padel/categorias.js";
 import { elegirYSubirFotoPerfil } from "../servicios/archivos.js";
 import { NOMBRE_INSTANCIA, nivelJugador, claveJugador } from "../padel/ranking.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
-import { formatoPesos, duracionTexto } from "../padel/tiempo.js";
-import { $, escapar, conBoton, toast, confirmar, cargando, datosFormulario, htmlAvatar } from "../ui.js";
+import { formatoPesos, duracionTexto, hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
+import { $, escapar, conBoton, toast, confirmar, cargando, datosFormulario, htmlAvatar, modal } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { animarContadores } from "../animaciones.js";
+import { estadisticasTorneos, estadisticasReservas } from "../padel/estadisticasJugador.js";
+import { repo } from "../datos/index.js";
 
 montarLayout();
 
@@ -32,7 +34,7 @@ let ultimoNivel = null;
   f.onsubmit = (e) => {
     e.preventDefault();
     conBoton(e.submitter, async () => {
-      await actualizarPerfil(datosFormulario(f));
+      await actualizarPerfil({ ...datosFormulario(f), perfil_publico: f.perfil_publico.checked, publico_redes: f.publico_redes.checked });
       perfil = await obtenerPerfil();
       pintarCabecera(perfil);
       llenarFormulario(perfil);
@@ -165,6 +167,8 @@ function llenarFormulario(perfil) {
   f.facebook.value = perfil.facebook || "";
   f.posicion.value = perfil.posicion || "";
   f.sobre_mi.value = perfil.sobre_mi || "";
+  f.perfil_publico.checked = perfil.perfil_publico !== false;
+  f.publico_redes.checked = perfil.publico_redes === true;
   f.categoria.value = perfil.categoria || "";
   $("#pf-email").value = perfil.email || "";
   $("#falta-celular").innerHTML = perfil.celular ? "" : `
@@ -198,6 +202,7 @@ async function pintarHistorial(perfil) {
     ultimoNivel = nivel;
     pintarCabecera(perfil, h, nivel);
     pintarCategoria(lista, nivel, cat);
+    pintarEstadisticas(perfil, h);
     if (!h.torneos.length) {
       cont.innerHTML = `<div class="tarjeta vacio">Todavía no jugaste torneos con el nombre <strong>${escapar(nombreCompleto(perfil))}</strong>. <a href="torneos.html">Mirá los próximos torneos</a>.</div>`;
       return;
@@ -217,6 +222,7 @@ async function pintarHistorial(perfil) {
     const mas = $("#hist-mas");
     if (mas) mas.onclick = () => { $("#hist-jugados").innerHTML = jugados.map(itemPartido).join(""); mas.remove(); };
   } catch (e) {
+    pintarEstadisticas(perfil, null);
     cartelError(cont, e, { titulo: "No pudimos cargar tu historial", reintentar: () => pintarHistorial(perfil) });
   }
 }
@@ -295,12 +301,15 @@ async function pintarReservas(perfil) {
           <div class="item__acciones">
             <span class="estado estado--${r.estado}">${ESTADOS[r.estado] || r.estado}</span>
             ${r.estado === "pendiente_pago" ? `<a class="btn btn--primario btn--chico" href="reserva.html?id=${r.id}">Pagar</a>` : ""}
+            ${futura && puedeCancelar(r) && (r.tipo || "turno") === "turno" ? `<button class="btn btn--secundario btn--chico" data-mover="${r.id}">Cambiar horario</button>` : ""}
             ${futura && puedeCancelar(r) ? `<button class="btn btn--fantasma btn--chico" data-cancelar="${r.id}">Cancelar</button>` : ""}
           </div>
         </div>`;
       })
       .join("");
     cont.onclick = async (e) => {
+      const bm = e.target.closest("[data-mover]");
+      if (bm) return abrirCambioHorario(lista.find((x) => x.id === bm.dataset.mover), () => pintarReservas(perfil));
       const b = e.target.closest("[data-cancelar]");
       if (!b) return;
       const r = lista.find((x) => x.id === b.dataset.cancelar);
@@ -356,4 +365,94 @@ async function pintarFicha(perfil) {
       pintarFicha(perfil);
     });
   };
+}
+
+/* ---------- Mis estadísticas: turnos, clases y torneos ---------- */
+const DIAS = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
+
+async function pintarEstadisticas(perfil, historial) {
+  const cont = $("#mis-estadisticas");
+  if (!cont) return;
+  const reservas = await repo.listar("reservas", { eq: { perfil_id: perfil.id }, orden: "inicio", desc: true, limite: 500 }).catch(() => []);
+  const r = estadisticasReservas(reservas);
+  const t = estadisticasTorneos(historial || { torneos: [], partidos: [] });
+  const caja = (titulo, valor, sub = "") => `<div class="stat-jugador"><dt>${titulo}</dt><dd>${valor}</dd>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  const nombres = (lista) => lista.map((x) => `${escapar(x.nombre)} <span class="texto-suave">(${x.veces})</span>`).join("<br>");
+  const racha = t.racha ? `${t.racha.cantidad} ${t.racha.tipo === "ganados" ? (t.racha.cantidad === 1 ? "ganado" : "ganados") : (t.racha.cantidad === 1 ? "perdido" : "perdidos")}` : "—";
+  cont.innerHTML = `
+    <h3 class="historial__sub">En la cancha</h3>
+    <dl class="stats-jugador">
+      ${caja("Turnos jugados", r.turnos)}
+      ${caja("Horas de pádel", String(r.horas).replace(".", ","))}
+      ${caja("Clases tomadas", r.clases)}
+      ${caja("Próximas reservas", r.proximos)}
+    </dl>
+    ${r.turnos ? `<p class="texto-suave stats-jugador__nota">Jugás más los <strong>${DIAS[r.diaFavorito]}</strong>${r.horaFavorita ? `, sobre todo a las <strong>${r.horaFavorita}</strong>` : ""}.</p>` : `<p class="texto-suave stats-jugador__nota">Cuando juegues tus turnos reservados con tu cuenta, acá vas a ver tus horas en la cancha. <a href="turnos.html">Reservar</a></p>`}
+    <h3 class="historial__sub">En torneos</h3>
+    ${t.pj || t.torneos ? `
+    <dl class="stats-jugador">
+      ${caja("Partidos", t.pj, `${t.pg} G · ${t.pp} P`)}
+      ${caja("Efectividad", `${t.efectividad}%`)}
+      ${caja("Sets", `${t.setsG}-${t.setsP}`, "ganados-perdidos")}
+      ${caja("Games", `${t.gamesG}-${t.gamesP}`, "sin super tie-break")}
+      ${caja("Racha actual", racha, t.mejorRacha ? `mejor racha: ${t.mejorRacha} ganados` : "")}
+      ${caja("Puntos ranking", t.puntos, `${t.torneos} ${t.torneos === 1 ? "torneo" : "torneos"}`)}
+    </dl>
+    ${t.ultimos.length ? `<div class="stats-ultimos" aria-label="Últimos partidos, del más viejo al más nuevo">Últimos partidos: ${t.ultimos.map((x) => `<span class="stats-ultimos__${x === "G" ? "g" : "p"}" title="${x === "G" ? "Ganado" : "Perdido"}">${x}</span>`).join("")}</div>` : ""}
+    <div class="stats-listas">
+      ${t.companeros.length ? `<div class="tarjeta"><h4>Compañeros más frecuentes</h4><p>${nombres(t.companeros)}</p></div>` : ""}
+      ${t.rivales.length ? `<div class="tarjeta"><h4>Rivales más enfrentados</h4><p>${nombres(t.rivales)}</p></div>` : ""}
+      ${t.mejorResultado ? `<div class="tarjeta"><h4>Mejor resultado</h4><p>${escapar(NOMBRE_INSTANCIA[t.mejorResultado.instancia] || t.mejorResultado.instancia)} · ${escapar(t.mejorResultado.torneo?.nombre ?? t.mejorResultado.torneo)}${t.mejorResultado.puntos ? ` <span class="texto-suave">(${t.mejorResultado.puntos} pts)</span>` : ""}</p></div>` : ""}
+    </div>` : `<p class="texto-suave stats-jugador__nota">Cuando juegues un torneo del club con tu nombre y apellido, acá vas a ver tus partidos, sets, racha y compañeros. <a href="torneos.html">Ver torneos</a></p>`}`;
+}
+
+/* ---------- Cambiar el horario de un turno (hasta 24 h antes; la seña pasa al nuevo horario) ---------- */
+function abrirCambioHorario(reserva, alTerminar) {
+  if (!reserva) return;
+  let fecha = diaDeTurno(reserva.inicio);
+  if (fecha < hoyAR()) fecha = hoyAR();
+  const dias = Array.from({ length: 14 }, (_, i) => sumarDias(hoyAR(), i));
+  const m = modal({
+    titulo: "Cambiar horario",
+    contenido: `<p class="texto-suave" style="margin-top:0">Turno actual: <strong>${escapar(fechaHoraTexto(reserva.inicio, reserva.fin))}</strong> · ${duracionTexto(reserva.duracion_min)}. Elegí otro día y horario libre: la seña ${reserva.sena_pagada ? "que pagaste " : ""}pasa al nuevo turno.</p>
+      <div class="dias" id="cm-dias" role="group" aria-label="Día">${dias.map((f) => { const p = partesDia(f); return `<button type="button" class="dia" data-fecha="${f}" aria-pressed="${f === fecha}">${p.corto}<strong>${p.numero}</strong>${p.mes}</button>`; }).join("")}</div>
+      <h3 id="cm-titulo" style="margin:14px 0 8px"></h3>
+      <div id="cm-horarios"></div>`,
+  });
+  const nodo = m.nodo;
+  async function pintar() {
+    const cont = nodo.querySelector("#cm-horarios");
+    nodo.querySelector("#cm-titulo").textContent = etiquetaDia(fecha, true);
+    cargando(cont, "Buscando horarios…");
+    try {
+      const hs = (await horariosParaMiCambio(fecha, reserva)).filter((h) => h.libre);
+      cont.innerHTML = hs.length
+        ? `<div class="horarios">${hs.map((h) => `<button type="button" class="horario horario--libre" data-inicio="${h.inicio}">${minutosAHora(h.inicio)}<small>a ${minutosAHora(h.inicio + reserva.duracion_min)}</small></button>`).join("")}</div>`
+        : `<div class="tarjeta vacio">No hay horarios libres de ${duracionTexto(reserva.duracion_min)} este día. Probá otro.</div>`;
+    } catch (e) {
+      cartelError(cont, e, { titulo: "No pudimos cargar los horarios", reintentar: pintar });
+    }
+  }
+  nodo.querySelector("#cm-dias").onclick = (e) => {
+    const b = e.target.closest("[data-fecha]");
+    if (!b) return;
+    fecha = b.dataset.fecha;
+    nodo.querySelectorAll("#cm-dias .dia").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    pintar();
+  };
+  nodo.querySelector("#cm-horarios").onclick = async (e) => {
+    const b = e.target.closest("[data-inicio]");
+    if (!b) return;
+    const inicio = Number(b.dataset.inicio);
+    const ok = await confirmar(`¿Pasar tu turno al ${etiquetaDia(fecha, true)} a las ${minutosAHora(inicio)}?`, { si: "Sí, cambiar" });
+    if (!ok) return;
+    await conBoton(b, async () => {
+      await moverMiReserva(reserva, fecha, inicio);
+      m.cerrar();
+      toast("¡Listo! Tu turno cambió de horario.");
+      alTerminar();
+    });
+  };
+  nodo.querySelector('#cm-dias [aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+  pintar();
 }

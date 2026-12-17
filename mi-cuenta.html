@@ -41,12 +41,19 @@
       <p class="texto-suave" style="font-size:.85rem; margin-top:10px">Los turnos fijos se cancelan con 24 h de anticipación. La seña solo se devuelve si no se puede jugar por lluvia o mal clima.</p>
     </section>
 
+    <section class="seccion" aria-labelledby="tit-estadisticas">
+      <div class="seccion__titulo"><h2 id="tit-estadisticas">Mis estadísticas</h2></div>
+      <div id="mis-estadisticas"></div>
+    </section>
+
     <section class="seccion">
       <div class="seccion__titulo"><h2>Mi historial</h2><a class="btn btn--fantasma btn--chico" href="ranking.html">Ver ranking</a></div>
       <div id="mi-ficha"></div>
       <div id="mi-historial"></div>
       <div id="mi-categoria"></div>
     </section>
+
+    <div data-novedades></div>
 
     <section class="seccion">
       <h2>Mis datos</h2>
@@ -73,6 +80,12 @@
           <div class="campo"><label for="pf-fb">Facebook</label><input id="pf-fb" name="facebook" placeholder="Usuario o link" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
         </div>
         <div class="campo"><label for="pf-sobre">Sobre vos <span class="texto-suave">(opcional)</span></label><textarea id="pf-sobre" name="sobre_mi" rows="2" maxlength="300" placeholder="Ej.: Juego desde 2019, busco pareja para torneos de 7ma."></textarea></div>
+        <fieldset class="campo pf-publico">
+          <legend>Tu perfil público <span class="texto-suave">(en Ranking → Jugadores)</span></legend>
+          <label class="check"><input type="checkbox" name="perfil_publico" id="pf-publico"> Mostrar mi foto, posición, apodo y "sobre vos"</label>
+          <label class="check"><input type="checkbox" name="publico_redes" id="pf-redes"> Mostrar también mi Instagram y Facebook</label>
+          <small class="texto-suave">Tu celular y tu email nunca se muestran. Tus torneos, partidos y puntos siempre se ven en el ranking.</small>
+        </fieldset>
         <div class="campo"><label for="pf-email">Email</label><input id="pf-email" disabled></div>
         <p class="texto-suave" style="font-size:.82rem; margin:0">Tu historial de torneos se arma con tu nombre y apellido: usá los mismos con los que te anotás.</p>
         <div class="acciones-fila" style="justify-content:space-between">

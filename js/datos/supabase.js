@@ -122,6 +122,7 @@ export const servidor = {
   /** Edge Function: valida, retiene el horario y crea el pago de Mercado Pago. */
   async crearReserva(datos) { return funcion("crear-reserva", datos); },
   async cancelarMiReserva(id) { chequear(await sb().rpc("cancelar_mi_reserva", { p_id: id })); },
+  async moverMiReserva(id, inicioISO) { return chequear(await sb().rpc("mover_mi_reserva", { p_id: id, p_inicio: inicioISO })); },
   async inscribir(d) {
     const id = chequear(await sb().rpc("inscribir_pareja", {
       p_torneo: d.torneo_id, p_categoria: d.categoria, p_jugador1: d.jugador1, p_celular1: d.celular1,

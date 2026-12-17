@@ -26,11 +26,25 @@ async function enviarA(s: any, aviso: Aviso) {
 /** Manda el aviso a todos los dispositivos de administradores. Devuelve cuántos salieron bien. */
 export async function avisarPorPush(aviso: Aviso, soloPerfil?: string): Promise<{ ok: number; error: number }> {
   if (!pushListo()) return { ok: 0, error: 0 };
-  let q = admin.from("push_suscripciones").select("*");
+  let q = admin.from("push_suscripciones").select("*").eq("admin", true);
   if (soloPerfil) q = q.eq("perfil_id", soloPerfil);
   const { data: subs } = await q;
+  return enviarATodas(subs ?? [], aviso);
+}
+
+/** Novedad del club a todos los que activaron "Avisos de novedades" (o solo a un endpoint, para la bienvenida). */
+export async function avisarNovedad(aviso: Aviso, soloEndpoint?: string): Promise<{ ok: number; error: number }> {
+  if (!pushListo()) return { ok: 0, error: 0 };
+  let q = admin.from("push_suscripciones").select("*").eq("novedades", true);
+  if (soloEndpoint) q = q.eq("endpoint", soloEndpoint);
+  const { data: subs } = await q;
+  return enviarATodas(subs ?? [], aviso);
+}
+
+// deno-lint-ignore no-explicit-any
+async function enviarATodas(subs: any[], aviso: Aviso): Promise<{ ok: number; error: number }> {
   let ok = 0, error = 0;
-  for (const s of subs ?? []) {
+  for (const s of subs) {
     try {
       await enviarA(s, aviso);
       ok++;

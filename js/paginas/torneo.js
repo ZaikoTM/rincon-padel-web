@@ -37,7 +37,8 @@ const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/
       cont.innerHTML = `<div class="tarjeta vacio">No encontramos el torneo. <a href="torneos.html">Ver torneos</a></div>`;
       return;
     }
-    document.title = `${ctx.torneo.nombre} · Rincón Pádel`;
+    document.title = `${ctx.torneo.nombre} · Torneo de pádel en Villaguay · Rincón Pádel`;
+    datosParaGoogle(ctx.torneo);
     await recargar();
     pintar();
   } catch (e) {
@@ -297,7 +298,7 @@ function enlazarFotos(panel) {
     const b = e.target.closest("[data-fotos]");
     if (!b) return;
     const p = ctx.partidos.find((x) => x.id === b.dataset.fotos);
-    abrirGaleria((p.fotos || []).map((src) => ({ src, alt: `${nombreEn(p, 1)} vs ${nombreEn(p, 2)}` })), Number(b.dataset.i));
+    abrirGaleria((p.fotos || []).map((src) => ({ src, alt: `${nombreEn(p, 1)} vs ${nombreEn(p, 2)}`, torneo: ctx.torneo?.nombre })), Number(b.dataset.i));
   });
 }
 
@@ -456,4 +457,25 @@ async function abrirInvitacion() {
       window.open(`https://wa.me/?text=${encodeURIComponent(texto())}`, "_blank", "noopener");
     }
   };
+}
+
+/** Datos estructurados (SportsEvent) para que Google muestre el torneo como evento. */
+function datosParaGoogle(t) {
+  try {
+    const url = `https://rinconpadel.com.ar/torneo.html?t=${encodeURIComponent(t.slug)}`;
+    const desc = (t.descripcion || `Torneo de pádel ${t.categorias?.join(", ") || ""} en Rincón Pádel, Villaguay, Entre Ríos.`).slice(0, 300);
+    document.querySelector('meta[name="description"]')?.setAttribute("content", desc);
+    const ld = {
+      "@context": "https://schema.org", "@type": "SportsEvent", name: t.nombre, url, description: desc, sport: "Padel",
+      startDate: t.fecha_inicio, endDate: t.fecha_fin || t.fecha_inicio,
+      eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      image: [t.afiche_url ? new URL(t.afiche_url, location.href).href : "https://rinconpadel.com.ar/assets/og-rinconpadel.jpg"],
+      location: { "@type": "SportsActivityLocation", name: "Rincón Pádel", address: { "@type": "PostalAddress", streetAddress: "Buenos Aires y Cinto", addressLocality: "Villaguay", addressRegion: "Entre Ríos", addressCountry: "AR" } },
+      organizer: { "@type": "Organization", name: "Rincón Pádel", url: "https://rinconpadel.com.ar/" },
+      ...(t.precio_inscripcion ? { offers: { "@type": "Offer", price: t.precio_inscripcion, priceCurrency: "ARS", url, availability: t.estado === "inscripcion" ? "https://schema.org/InStock" : "https://schema.org/SoldOut" } } : {}),
+    };
+    const s = document.createElement("script");
+    s.type = "application/ld+json"; s.textContent = JSON.stringify(ld);
+    document.head.append(s);
+  } catch (e) { console.warn(e); }
 }

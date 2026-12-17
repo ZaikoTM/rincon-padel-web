@@ -1952,3 +1952,76 @@ main > .turnos-cab { margin-bottom: 12px; }
   body.imprimiendo-informe .inf-bloque, body.imprimiendo-informe .inf-kpi { break-inside: avoid; }
 }
 .disp-hero__botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; } .disp-hero__botones .btn { margin-top: 0; }
+
+/* ---------- Precios de las clases ---------- */
+.precios-clases { margin: 18px 0 4px; }
+.precios-clases h2 { margin: 0 0 10px; }
+.precios-clases__grupos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.precios-clases__grupo h3 { margin: 0 0 8px; color: var(--verde, #5be33a); font-size: 1.05rem; text-transform: uppercase; letter-spacing: .04em; }
+.precios-clases__grupo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.precios-clases__grupo li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.precios-clases__grupo li:first-child { border-top: 0; }
+.precios-clases__grupo li small { display: block; color: var(--texto-suave, #a3a3a3); font-size: .82rem; }
+.precio-clase__valor { text-align: right; white-space: nowrap; }
+.precio-clase__valor strong { font: 800 1.25rem var(--fuente-titulos); }
+.precio-clase--destacado { background: rgba(91,227,58,.07); border-radius: 10px; padding: 10px !important; border-top: 0 !important; margin-top: 4px; }
+.pc-item--oculto { opacity: .55; }
+.pc-precio { color: var(--verde, #5be33a); font-weight: 800; }
+
+/* ---------- Mis estadísticas (Mi cuenta) ---------- */
+.stats-jugador { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.stat-jugador { padding: 12px 10px; border-radius: 14px; background: #121212; border: 1px solid rgba(255,255,255,.08); text-align: center; }
+.stat-jugador dt { font-size: .7rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.stat-jugador dd { margin: 4px 0 0; font: 900 1.45rem var(--fuente-titulos); color: var(--verde); }
+.stat-jugador small { display: block; color: var(--texto-suave); font-size: .75rem; margin-top: 2px; }
+.stats-jugador__nota { font-size: .88rem; margin: 10px 0 0; }
+.stats-ultimos { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 0; font-size: .85rem; color: var(--texto-suave); }
+.stats-ultimos span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-weight: 900; font-size: .8rem; }
+.stats-ultimos__g { background: var(--verde); color: #0a0a0a; }
+.stats-ultimos__p { background: #3a1414; color: #ff8a8a; border: 1px solid #5a2020; }
+.stats-listas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
+.stats-listas .tarjeta { padding: 12px 14px; }
+.stats-listas h4 { margin: 0 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-suave); }
+.stats-listas p { margin: 0; line-height: 1.6; }
+@media (max-width: 420px) { .stats-jugador { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Perfil público: opciones en Mi cuenta ---------- */
+.pf-publico { border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
+.pf-publico legend { font-weight: 700; padding: 0 6px; }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: .95rem; }
+.check input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--verde); }
+
+/* ---------- Perfil público del jugador ---------- */
+.perfil-pub { display: grid; gap: 14px; }
+.perfil-pub__cab { display: flex; gap: 14px; align-items: center; }
+.perfil-pub__foto { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--verde); box-shadow: 0 0 14px rgba(91,227,58,.35); }
+.perfil-pub__foto--ini { display: grid; place-items: center; background: #151515; font: 900 1.8rem var(--fuente-titulos); color: var(--verde); }
+.perfil-pub__nombre { margin: 0; font-size: 1.3rem; }
+.perfil-pub__sobre { margin: 0; color: #ddd; line-height: 1.5; }
+.perfil-pub__torneos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.perfil-pub__torneos li { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: #121212; }
+.rk-jug { cursor: pointer; }
+.rk-jug:hover, .rk-jug:focus-visible { border-color: rgba(91,227,58,.5); }
+.rk-jug__av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.tabla-rk__perfil { margin-top: 8px; }
+
+/* ---------- Botón "App" del encabezado (instalar) ---------- */
+.header__instalar { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--verde); background: var(--verde-tenue); color: var(--verde); font: 800 .8rem var(--fuente-titulos); cursor: pointer; }
+.header__instalar svg { width: 16px; height: 16px; }
+.header__instalar:hover { background: var(--verde); color: #0a0a0a; }
+.header__instalar[hidden] { display: none; }
+.es-app .header__instalar { display: none; }
+
+/* ---------- Avisos de novedades (push para jugadores) ---------- */
+.novedades { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 16px 0; border-color: rgba(91,227,58,.35); }
+.novedades div { display: grid; gap: 4px; flex: 1 1 240px; }
+.novedades span { color: var(--texto-suave); font-size: .9rem; }
+.novedades--activo { border-color: rgba(255,255,255,.08); }
+
+/* ---------- Panel → Avisos y QR ---------- */
+.qr-grilla { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.qr-item { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.qr-item__qr { width: 160px; height: 160px; border-radius: 12px; background: #fff; }
+.qr-item__info { display: grid; gap: 4px; }
+.qr-item__info code { color: var(--verde); font-size: .9rem; word-break: break-all; }
+#nv-plantillas .chip { cursor: pointer; border: 1px solid rgba(255,255,255,.12); }

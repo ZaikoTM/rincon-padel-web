@@ -6,7 +6,8 @@ import { obtenerRanking, listarCategorias } from "../servicios/torneos.js";
 import { listarJugadoresPublicos, nombreJugador } from "../servicios/jugadores.js";
 import { ramaDe, esSuma, nombreCorto, nombreLargo } from "../padel/categorias.js";
 import { PUNTOS_POR_DEFECTO, NOMBRE_INSTANCIA } from "../padel/ranking.js";
-import { $, escapar, cargando } from "../ui.js";
+import { $, escapar, cargando, urlImagenSegura } from "../ui.js";
+import { abrirPerfilJugador, buscarFicha } from "../componentes/perfilJugador.js";
 import { cartelError } from "../errores.js";
 
 montarLayout();
@@ -46,6 +47,9 @@ const nombreCategoria = nombreCorto;
   estado.categoria = estado.todas.includes(pedida) ? pedida : masActiva;
   estado.grupo = estado.categoria ? grupoDe(estado.categoria) : "C";
   pintar();
+  const pedido = qs.get("j");
+  const jPedido = pedido && estado.jugadores.find((x) => x.id === pedido);
+  if (jPedido) verPerfil(jPedido);
 })();
 
 const total = (c) => (estado.datos[c] || []).reduce((s, j) => s + j.puntos + j.pj / 100, 0);
@@ -101,7 +105,7 @@ function pintar() {
           <span class="tabla-rk__pos ${j.posicion && j.posicion <= 3 && j.puntos ? "tabla-rk__pos--podio" : ""}">${j.posicion ?? "–"}</span>
           <span class="tabla-rk__nombre">${escapar(j.nombre)}${j.mejor ? `<small>Mejor: ${NOMBRE_INSTANCIA[j.mejor]}</small>` : ""}</span>
           <span class="tabla-rk__pts">${j.puntos}</span><span>${j.pj}/${j.pg}</span><span>${pct(j.efectividad)}</span></summary>
-        <div class="tabla-rk__detalle">${j.detalle.length ? j.detalle.map((d) => `<div><span>${escapar(d.torneo)}</span><span>${NOMBRE_INSTANCIA[d.instancia]} · <b>+${d.puntos}</b></span></div>`).join("") : `<span class="texto-suave">${j.pj ? "Todavía sin puntos: jugó partidos de torneos que no terminaron." : "Anotado en la categoría. Suma puntos desde su primer torneo."}</span>`}</div>
+        <div class="tabla-rk__detalle">${buscarFicha(estado.jugadores, j.nombre) ? `<button type="button" class="btn btn--fantasma btn--chico tabla-rk__perfil" data-perfil="${escapar(j.nombre)}">👤 Ver perfil</button>` : ""}${j.detalle.length ? j.detalle.map((d) => `<div><span>${escapar(d.torneo)}</span><span>${NOMBRE_INSTANCIA[d.instancia]} · <b>+${d.puntos}</b></span></div>`).join("") : `<span class="texto-suave">${j.pj ? "Todavía sin puntos: jugó partidos de torneos que no terminaron." : "Anotado en la categoría. Suma puntos desde su primer torneo."}</span>`}</div>
       </details>`).join("") || `<div class="vacio">No hay jugadores con ese nombre.</div>`}
     </div>` : `<div class="tarjeta vacio rk-vacio"><span class="rk-vacio__ico" aria-hidden="true">🏆</span>
       <strong>Todavía no hay puntos en ${escapar(titulo)}</strong>
@@ -126,6 +130,11 @@ function pintar() {
     actualizarUrl();
     pintar();
   };
+  cont.querySelector(".tabla-rk")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-perfil]");
+    const j = b && buscarFicha(estado.jugadores, b.dataset.perfil);
+    if (j) verPerfil(j);
+  });
   const input = $("#rk-buscar");
   if (input) input.oninput = () => {
     estado.buscar = input.value;
@@ -171,8 +180,8 @@ function pintarJugadores() {
       <div class="campo" style="margin:0"><input id="rk-buscar-j" type="search" placeholder="Buscar jugador…" value="${escapar(estado.buscarJ)}" aria-label="Buscar jugador"></div>
     </div>
     ${activos.length ? `<p class="texto-suave rk-jug-total">${lista.length} jugador${lista.length === 1 ? "" : "es"}</p>
-    <div class="rk-jugadores">${lista.map((j) => `<div class="rk-jug">
-        <span class="rk-jug__av" aria-hidden="true">${escapar(((j.nombre || "")[0] || "") + ((j.apellido || "")[0] || "")).toUpperCase()}</span>
+    <div class="rk-jugadores">${lista.map((j) => `<div class="rk-jug" data-jug="${escapar(j.id)}" role="button" tabindex="0" aria-label="Ver perfil de ${escapar(nombreJugador(j))}">
+        <span class="rk-jug__av" aria-hidden="true">${urlImagenSegura(j.foto_url) ? `<img src="${escapar(urlImagenSegura(j.foto_url))}" alt="" loading="lazy">` : escapar(((j.nombre || "")[0] || "") + ((j.apellido || "")[0] || "")).toUpperCase()}</span>
         <span class="rk-jug__info"><strong>${escapar(nombreJugador(j))}${j.tiene_cuenta ? ` <span class="rk-jug__ok" title="Tiene cuenta en la web">✓</span>` : ""}</strong>
           <span class="rk-jug__cats">${(j.categorias || []).map((c) => `<a class="chip rk-jug__cat rk-jug__cat--${grupoDe(c)}" href="ranking.html?cat=${encodeURIComponent(c)}">${escapar(nombreLargo(c))}${puntosDe(j, c) ? ` · ${puntosDe(j, c)} pts` : ""}</a>`).join("") || `<span class="texto-suave">Sin categoría</span>`}</span></span>
       </div>`).join("") || `<div class="vacio">No hay jugadores con ese nombre.</div>`}</div>` : `<div class="tarjeta vacio">Todavía no hay jugadores cargados.</div>`}`;
@@ -180,9 +189,16 @@ function pintarJugadores() {
   cont.querySelector(".rk-jug-barra .rk-chips").onclick = (e) => { const b = e.target.closest("[data-rama]"); if (b) { estado.rama = b.dataset.rama; pintar(); } };
   const input = $("#rk-buscar-j");
   input.oninput = () => { estado.buscarJ = input.value; const pos = input.selectionStart; pintar(); const n = $("#rk-buscar-j"); n.focus(); n.setSelectionRange(pos, pos); };
-  cont.querySelector(".rk-jugadores")?.addEventListener("click", (e) => {
+  const lj = cont.querySelector(".rk-jugadores");
+  lj?.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-jug]")) { e.preventDefault(); e.target.click(); } });
+  lj?.addEventListener("click", (e) => {
     const a = e.target.closest("a[href*='cat=']");
-    if (!a) return;
+    if (!a) {
+      const card = e.target.closest("[data-jug]");
+      const j = card && estado.jugadores.find((x) => x.id === card.dataset.jug);
+      if (j) verPerfil(j);
+      return;
+    }
     e.preventDefault();
     estado.vista = "ranking";
     estado.categoria = new URL(a.href).searchParams.get("cat");
@@ -206,4 +222,11 @@ function explicacion() {
     <p class="texto-suave" style="font-size:.9rem;margin-top:12px"><strong>Categorías:</strong> de 8ª (inicial) a 3ª (avanzada), por separado para Caballeros y Damas.
     <strong>Sumas:</strong> la pareja juega si la suma de sus dos categorías da el número de la Suma o más. Por ejemplo, en Suma 12 pueden jugar 7ª + 5ª o 6ª + 6ª. Cada Suma tiene su propio ranking.</p>
     </details>`;
+}
+
+function verPerfil(j) {
+  history.replaceState(null, "", `ranking.html?vista=jugadores&j=${encodeURIComponent(j.id)}`);
+  const m = abrirPerfilJugador(j, { ranking: estado.datos });
+  const alCerrar = () => actualizarUrl();
+  m.nodo.closest("dialog")?.addEventListener("close", alCerrar, { once: true });
 }

@@ -11,3 +11,6 @@ verify_jwt = false
 [functions.notificar-encargados]
 verify_jwt = true
 
+
+[functions.push]
+verify_jwt = false   # los jugadores activan las novedades sin cuenta; las acciones de admin se validan adentro

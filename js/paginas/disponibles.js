@@ -8,6 +8,8 @@ import { normalizarCelular, celularLegible } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, toast, confirmar, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
+import { listarJugadoresPublicos } from "../servicios/jugadores.js";
+import { abrirPerfilJugador, buscarFicha } from "../componentes/perfilJugador.js";
 import {
   POSICIONES, BUSCA, CATEGORIAS_DISPONIBLES, nombreCategoria, listarDisponibles, publicarDisponible,
   borrarDisponible, misAvisos, linkBorrar, linkWhatsApp,
@@ -18,7 +20,8 @@ montarLayout();
 const DIAS = 14;
 const APERTURA = 480, CIERRE = 1590;
 const params = new URLSearchParams(location.search);
-const estado = { avisos: [], dia: "", cat: "", pos: "" };
+const estado = { avisos: [], dia: "", cat: "", pos: "", jugadores: [] };
+listarJugadoresPublicos().then((l) => { estado.jugadores = l; if (estado.avisos.length) pintarLista(); }).catch(() => {});
 
 /* Opciones de hora cada 30 min (después de medianoche se muestra "00:30 (madrugada)"). */
 const horas = (desde, hasta) => {
@@ -81,6 +84,7 @@ function tarjeta(a, mios) {
         ? `<button type="button" class="btn btn--fantasma btn--chico" data-borrar="${a.id}">🗑️ Borrar mi aviso</button><button type="button" class="btn btn--fantasma btn--chico" data-codigo="${a.id}">🔑 Ver código</button>`
         : `<a class="btn btn--primario btn--chico" href="${escapar(linkWhatsApp(a, diaTexto(a.fecha).toLowerCase()))}" target="_blank" rel="noopener">💬 WhatsApp</a>`}
       ${puedeReservar ? `<a class="btn btn--secundario btn--chico" href="turnos.html?fecha=${a.fecha}&hora=${inicio}">🎾 Reservar turno</a>` : ""}
+      ${buscarFicha(estado.jugadores, a.nombre) ? `<button type="button" class="btn btn--fantasma btn--chico" data-perfil="${escapar(a.nombre)}">👤 Ver perfil</button>` : ""}
     </div>
   </article>`;
 }
@@ -109,6 +113,8 @@ function pintarLista() {
 }
 
 $("#disp-lista").addEventListener("click", async (e) => {
+  const bp = e.target.closest("[data-perfil]");
+  if (bp) { const j = buscarFicha(estado.jugadores, bp.dataset.perfil); if (j) abrirPerfilJugador(j); return; }
   if (e.target.closest("[data-quiero]")) return abrirFormulario();
   const bo = e.target.closest("[data-borrar]");
   if (bo) {

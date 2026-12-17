@@ -61,7 +61,8 @@ function abrir(tab) {
   const disponibles = cargar("./admin-disponibles.js", "pestañaDisponibles");
   const resenas = cargar("./admin-resenas.js", "pestañaResenas");
   const informes = cargar("./admin-informes.js", "pestañaInformes");
-  ({ agenda, consultas, disponibles, resenas, informes, fijos, bloqueos, clases, alumnos, jugadores, club, caja, estadisticas, config, registro })[tab]();
+  const difusion = cargar("./admin-difusion.js", "pestañaDifusion");
+  ({ agenda, consultas, disponibles, resenas, informes, difusion, fijos, bloqueos, clases, alumnos, jugadores, club, caja, estadisticas, config, registro })[tab]();
 }
 
 /* =================== AGENDA =================== */
@@ -820,7 +821,9 @@ async function clases() {
       <p class="texto-suave">Horarios semanales que los alumnos pueden reservar en la página Clases (solo si la cancha está libre).</p>
       <div id="pr-lista" class="lista"></div>
     </section>
+    <section class="seccion" id="pc-seccion"></section>
     <section class="seccion" id="fc-seccion"></section>`;
+  import("./admin-precios-clases.js").then((m) => m.seccionPreciosClases($("#pc-seccion"))).catch((e) => console.warn(e));
   import("./admin-fotos-clases.js").then((m) => m.seccionFotosClases($("#fc-seccion"))).catch((e) => console.warn(e));
   $("#pr-nuevo").onclick = () => formProfe();
   $("#cl-cargar").onclick = () => formCargarClases();

@@ -96,6 +96,8 @@ export async function actualizarPerfil(datos) {
   }
   if ("sobre_mi" in datos) cambios.sobre_mi = String(datos.sobre_mi || "").trim().slice(0, 300) || null;
   if ("foto_url" in datos) cambios.foto_url = datos.foto_url || null;
+  if ("perfil_publico" in datos) cambios.perfil_publico = datos.perfil_publico === true || datos.perfil_publico === "on";
+  if ("publico_redes" in datos) cambios.publico_redes = datos.publico_redes === true || datos.publico_redes === "on";
   if (("nombre" in cambios && !cambios.nombre) || ("apellido" in cambios && !cambios.apellido)) throw new Error("Completá nombre y apellido.");
   await authBackend.actualizarPerfil(cambios);
   cachePerfil = undefined;

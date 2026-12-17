@@ -1,5 +1,5 @@
 /**
- * App instalable: botón "Instalar app" en el pie, cartel discreto desde la 2ª visita
+ * App instalable: botón "App" en el encabezado y "Instalar app" en el pie, cartel desde la 1ª visita (a los pocos segundos)
  * y guía para iPhone (Safari no tiene botón automático).
  */
 import { modal, toast } from "./ui.js";
@@ -26,7 +26,7 @@ export function instalarPWA() {
     e.preventDefault();
     eventoInstalar = e;
     mostrarBotones();
-    if (visitas >= 2 && !rechazadoHace(14)) mostrarCartel();
+    programarCartel(visitas);
   });
   window.addEventListener("appinstalled", () => {
     eventoInstalar = null;
@@ -36,11 +36,17 @@ export function instalarPWA() {
 
   if (esIOS()) {
     mostrarBotones();
-    if (visitas >= 2 && !rechazadoHace(14)) mostrarCartel();
+    programarCartel(visitas);
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-instalar]")) { e.preventDefault(); instalar(); }
   });
+}
+
+/** 1ª visita: a los 12 s (no apenas entra). Después, enseguida. Si dijo "Ahora no", se vuelve a ofrecer en 7 días. */
+function programarCartel(visitas) {
+  if (rechazadoHace(7) || /admin|login|bienvenida|reserva/.test(location.pathname)) return;
+  setTimeout(mostrarCartel, visitas <= 1 ? 12000 : 2500);
 }
 
 function rechazadoHace(dias) {
@@ -79,14 +85,15 @@ async function instalar() {
 }
 
 function mostrarCartel() {
-  if (document.querySelector(".cartel-instalar")) return;
+  if (esStandalone() || document.querySelector(".cartel-instalar") || document.querySelector("dialog[open]")) return;
+  if (!eventoInstalar && !esIOS()) return;
   const c = document.createElement("div");
   c.className = "cartel-instalar";
   c.setAttribute("role", "region");
   c.setAttribute("aria-label", "Instalar la app");
   c.innerHTML = `
     <img src="assets/icons/icon-192-any.png" alt="" width="40" height="40">
-    <div><strong>Instalá Rincón Pádel</strong><span>Reservá más rápido desde tu pantalla de inicio.</span></div>
+    <div><strong>Instalá la app de Rincón Pádel</strong><span>Gratis, sin Play Store: reservá en 2 toques y recibí avisos de torneos.</span></div>
     <button class="btn btn--primario btn--chico" type="button" data-instalar>Instalar</button>
     <button class="cartel-instalar__cerrar" type="button" aria-label="Ahora no">✕</button>`;
   c.querySelector(".cartel-instalar__cerrar").onclick = () => {
