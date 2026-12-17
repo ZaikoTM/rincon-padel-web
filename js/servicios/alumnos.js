@@ -13,7 +13,7 @@ export const GOLPES = [
 ];
 
 const txt = (v) => String(v ?? "").trim();
-export const nombreAlumno = (a) => `${txt(a?.nombre)} ${txt(a?.apellido)}`.trim();
+export const nombreAlumno = (a) => `${txt(a?.apellido)} ${txt(a?.nombre)}`.trim();
 export const porNombre = (a, b) => nombreAlumno(a).localeCompare(nombreAlumno(b), "es");
 
 /** Lunes (YYYY-MM-DD) de la semana de una fecha. */

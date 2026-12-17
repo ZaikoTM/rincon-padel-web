@@ -234,7 +234,7 @@ async function formReservaManual() {
       <div class="campo"><label>Duración</label><div class="segmentado" id="rm-dur">${reglas.duraciones.map((d) => `<button type="button" data-dur="${d.minutos}" aria-pressed="${d.minutos === estado.duracion}">${duracionTexto(d.minutos)} · ${formatoPesos(d.precio)}</button>`).join("")}</div></div>
       <div class="campo"><label>Horario</label><div class="horarios horarios--carga" id="rm-horas"></div></div>
       <div class="fila-2">
-        <div class="campo"><label>Nombre</label><input name="nombre" required autocomplete="off" placeholder="Quién reservó"></div>
+        <div class="campo"><label>Apellido y nombre</label><input name="nombre" required autocomplete="off" placeholder="Ej. Pérez Juan"></div>
         <div class="campo"><label>Celular (opcional)</label><input name="celular" type="tel" inputmode="tel" placeholder="3455454907"></div>
       </div>
       <div class="campo"><label>¿Cómo lo vendiste?</label><div class="segmentado" id="rm-canal">${["WhatsApp", "Teléfono", "En persona", "Otro"].map((c) => `<button type="button" data-canal="${c}" aria-pressed="${c === estado.canal}">${c}</button>`).join("")}</div></div>
@@ -1030,7 +1030,7 @@ async function formCargarClases() {
         ${activos.length || grupos.length ? "" : `<small class="texto-suave">Cargá alumnos y grupos en la pestaña <a href="#alumnos">Alumnos</a> para elegirlos acá.</small>`}
       </div>
       <div class="fila-2" id="cc-otro" hidden>
-        <div class="campo"><label>Nombre</label><input name="alumno" placeholder="Ej. Juan Pérez" autocomplete="off"></div>
+        <div class="campo"><label>Nombre</label><input name="alumno" placeholder="Ej. Pérez Juan" autocomplete="off"></div>
         <div class="campo"><label>Celular (opcional)</label><input name="celular" type="tel" inputmode="tel" placeholder="3455454907"></div>
       </div>
       <div class="carga-clases__pie"><button class="btn btn--primario btn--bloque btn--grande" type="submit" id="cc-guardar" disabled>Elegí al menos un horario</button></div>

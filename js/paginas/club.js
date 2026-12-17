@@ -143,7 +143,7 @@ const f = $("#form-evento");
 f.fecha.min = hoyAR();
 obtenerPerfil().then((p) => {
   if (!p) return;
-  if (!f.nombre.value) f.nombre.value = `${p.nombre || ""} ${p.apellido || ""}`.trim();
+  if (!f.nombre.value) f.nombre.value = `${p.apellido || ""} ${p.nombre || ""}`.trim();
   if (!f.celular.value && p.celular) f.celular.value = celularLegible(p.celular);
 }).catch(() => {});
 

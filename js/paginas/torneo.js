@@ -186,7 +186,8 @@ async function inscribirse() {
   const perfil = await obtenerPerfil().catch(() => null);
   const datos = {
     categoria: null,
-    jugador1: perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "",
+    jugador1: perfil ? `${perfil.apellido || ""} ${perfil.nombre}`.trim() : "",
+    n1: perfil?.nombre || "", a1: perfil?.apellido || "", n2: "", a2: "",
     celular1: perfil ? celularLegible(perfil.celular) : "",
     jugador2: "", celular2: "", disponibilidad: "",
   };
@@ -207,11 +208,11 @@ async function inscribirse() {
         .join("")}</div>`;
     } else if (paso === 2 || paso === 3) {
       const k = paso === 2 ? 1 : 2;
-      const [nom, ...ape] = String(datos["jugador" + k] || "").split(" ");
+      const nom = datos["n" + k], ape = datos["a" + k];
       cuerpo = `<h3>Jugador ${k}</h3>
         <div class="fila-2">
+          <div class="campo"><label>Apellido</label><input name="apellido" required autocomplete="${k === 1 ? "family-name" : "off"}" autocapitalize="words" value="${escapar(ape || "")}"></div>
           <div class="campo"><label>Nombre</label><input name="nombre" required autocomplete="${k === 1 ? "given-name" : "off"}" autocapitalize="words" value="${escapar(nom || "")}"></div>
-          <div class="campo"><label>Apellido</label><input name="apellido" required autocomplete="${k === 1 ? "family-name" : "off"}" autocapitalize="words" value="${escapar(ape.join(" "))}"></div>
         </div>
         <div class="campo"><label>Celular (WhatsApp)${k === 2 ? " — opcional" : ""}</label><input name="celular" type="tel" ${k === 1 ? "required" : ""} placeholder="3455454907" value="${escapar(datos["celular" + k])}"></div>`;
     } else {
@@ -235,7 +236,8 @@ async function inscribirse() {
         if (cel && !normalizarCelular(cel)) return toast("Revisá el celular (ej. 3455454907).", "error");
         const n = S.nombrePropio(f.nombre.value), a = S.nombrePropio(f.apellido.value);
         if (!n || !a) return toast("Completá nombre y apellido.", "error");
-        datos["jugador" + k] = S.nombrePropio(`${n} ${a}`);
+        datos["n" + k] = n; datos["a" + k] = a;
+        datos["jugador" + k] = S.nombrePropio(`${a} ${n}`); // siempre "Apellido Nombre"
         datos["celular" + k] = cel;
         paso++;
         return pintarPaso();

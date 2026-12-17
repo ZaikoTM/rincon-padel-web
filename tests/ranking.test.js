@@ -68,7 +68,7 @@ test("fichas: aparecen con 0 puntos y se unen con la inscripción aunque el nomb
   const r = calcularRanking({ torneos: [], inscripciones: [{ id: "i1", torneo_id: "t", categoria: "8C", jugador1: "Gimenez Valentin", jugador2: "Otro Uno" }], partidos: [], fichas });
   assert.equal(r["8C"].length, 2);
   assert.ok(r["8C"].every((j) => j.posicion === null && j.puntos === 0));
-  assert.equal(r["8C"].find((j) => j.id === "f1").nombre, "Valentín Gimenez");
-  assert.equal(r["7D"][0].nombre, "Daiana Segovia");
+  assert.equal(r["8C"].find((j) => j.id === "f1").nombre, "Gimenez Valentín");
+  assert.equal(r["7D"][0].nombre, "Segovia Daiana");
   assert.equal(claveJugador("Gimenez Valentín"), claveJugador("valentin gimenez"));
 });

@@ -111,7 +111,7 @@ function montarAvatarHeader(perfil) {
 }
 
 function nombreCompleto(p) {
-  return `${p.nombre || ""} ${p.apellido || ""}`.trim();
+  return `${p.apellido || ""} ${p.nombre || ""}`.trim();
 }
 
 

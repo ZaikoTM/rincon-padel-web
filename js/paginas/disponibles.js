@@ -141,7 +141,7 @@ function abrirFormulario() {
     titulo: "Quiero jugar",
     contenido: `<form id="f-disp" class="form" novalidate>
       <p class="texto-suave" style="margin-top:0">Contá cuándo podés jugar. Te ven los demás jugadores y te escriben por WhatsApp para armar el partido.</p>
-      <div class="campo"><label for="d-nombre">Nombre y apellido</label><input id="d-nombre" name="nombre" maxlength="60" autocomplete="name" required value="${escapar(guardado.nombre || "")}" placeholder="Ej. Juan Pérez"></div>
+      <div class="campo"><label for="d-nombre">Apellido y nombre</label><input id="d-nombre" name="nombre" maxlength="60" autocomplete="name" required value="${escapar(guardado.nombre || "")}" placeholder="Ej. Pérez Juan"></div>
       <div class="campo"><label for="d-cel">WhatsApp</label><input id="d-cel" name="celular" inputmode="tel" autocomplete="tel" required value="${escapar(guardado.celular ? celularLegible(guardado.celular) : "")}" placeholder="Ej. 345 545-4907"><small class="texto-suave">Con código de área, sin 0 ni 15.</small></div>
       <div class="campo"><label for="d-dia">Día</label><select id="d-dia" name="fecha">${dias.map((f, i) => `<option value="${f}" ${f === (estado.dia || hoy) ? "selected" : ""}>${i === 0 ? "Hoy · " : i === 1 ? "Mañana · " : ""}${escapar(etiquetaDia(f, true))}</option>`).join("")}</select></div>
       <div class="form-fila">

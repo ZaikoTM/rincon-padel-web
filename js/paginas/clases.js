@@ -153,7 +153,7 @@ async function abrirReserva(profe, clase) {
         <div class="texto-suave">${resumenPrecio(profe)}se paga directamente al profe</div>
       </div>
       <form class="form" id="f-clase">
-        <div class="campo"><label>Nombre y apellido</label><input name="nombre" required value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
+        <div class="campo"><label>Apellido y nombre</label><input name="nombre" required placeholder="Ej. Pérez Juan" value="${escapar(perfil ? `${perfil.apellido || ""} ${perfil.nombre}`.trim() : "")}"></div>
         <div class="campo"><label>Celular (WhatsApp)</label><input name="celular" type="tel" required placeholder="3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
         <button class="btn btn--primario btn--bloque" type="submit">Reservar clase</button>
       </form>`,
@@ -161,7 +161,7 @@ async function abrirReserva(profe, clase) {
   const f = m.nodo.querySelector("#f-clase");
   f.onsubmit = (e) => {
     e.preventDefault();
-    if (!nombreCompletoValido(f.nombre.value)) { f.nombre.focus(); return toast("Poné tu nombre y apellido.", "error"); }
+    if (!nombreCompletoValido(f.nombre.value)) { f.nombre.focus(); return toast("Poné tu apellido y nombre.", "error"); }
     const cel = normalizarCelular(f.celular.value);
     if (!cel) { f.celular.focus(); return toast("Revisá el celular (ej. 3455454907).", "error"); }
     conBoton(e.submitter, async () => {

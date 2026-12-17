@@ -197,9 +197,9 @@ function inscripciones() {
 
 function editarInscripcion(i) {
   const m = modal({ titulo: "Editar pareja", contenido: `<form class="form" id="f-ei">
-    <div class="campo"><label>Jugador 1 (nombre y apellido)</label><input name="jugador1" required autocapitalize="words" value="${escapar(i.jugador1)}"></div>
+    <div class="campo"><label>Jugador 1 (apellido y nombre)</label><input name="jugador1" required autocapitalize="words" value="${escapar(i.jugador1)}"></div>
     <div class="campo"><label>Celular 1</label><input name="celular1" type="tel" inputmode="tel" value="${escapar(celularLegible(i.celular1) || "")}"></div>
-    <div class="campo"><label>Jugador 2 (nombre y apellido)</label><input name="jugador2" required autocapitalize="words" value="${escapar(i.jugador2)}"></div>
+    <div class="campo"><label>Jugador 2 (apellido y nombre)</label><input name="jugador2" required autocapitalize="words" value="${escapar(i.jugador2)}"></div>
     <div class="campo"><label>Celular 2</label><input name="celular2" type="tel" inputmode="tel" value="${escapar(celularLegible(i.celular2) || "")}"></div>
     <div class="campo"><label>Categoría</label><select name="categoria">${ctx.torneo.categorias.map((c) => `<option ${c === i.categoria ? "selected" : ""}>${escapar(c)}</option>`).join("")}</select></div>
     <div class="campo"><label>Disponibilidad</label><input name="disponibilidad" value="${escapar(i.disponibilidad || "")}"></div>

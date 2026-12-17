@@ -28,7 +28,7 @@ export async function enviarConsultaEvento({ nombre, celular, fecha, personas, t
 export async function guardarPreguntaAsistente(pregunta, perfil = null) {
   const m = limpio(pregunta, 500);
   if (!m) return;
-  const nombre = perfil ? limpio(`${perfil.nombre || ""} ${perfil.apellido || ""}`, 80) || "Visitante" : "Visitante de la web";
+  const nombre = perfil ? limpio(`${perfil.apellido || ""} ${perfil.nombre || ""}`, 80) || "Visitante" : "Visitante de la web";
   await repo.insertarSinLeer("consultas", { tipo: "asistente", estado: "nueva", nombre, celular: perfil?.celular || null, mensaje: m, perfil_id: perfil?.id || null });
 }
 

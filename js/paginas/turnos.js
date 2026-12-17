@@ -174,8 +174,8 @@ async function abrirReserva(inicio) {
           .join("")}
       </div>
       <form class="form" id="form-reserva" style="margin-top:14px">
-        <div class="campo"><label for="rv-nombre">Nombre y apellido</label>
-          <input id="rv-nombre" name="nombre" required minlength="5" maxlength="80" autocomplete="name" aria-describedby="rv-falta" value="${escapar(perfil ? `${perfil.nombre} ${perfil.apellido || ""}`.trim() : "")}"></div>
+        <div class="campo"><label for="rv-nombre">Apellido y nombre</label>
+          <input id="rv-nombre" name="nombre" required minlength="5" maxlength="80" autocomplete="name" aria-describedby="rv-falta" placeholder="Ej. Pérez Juan" value="${escapar(perfil ? `${perfil.apellido || ""} ${perfil.nombre}`.trim() : "")}"></div>
         <div class="campo"><label for="rv-cel">Celular (WhatsApp)</label>
           <input id="rv-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel" aria-describedby="rv-falta" placeholder="Ej. 3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
         <div class="aviso" id="rv-resumen"></div>
@@ -203,7 +203,7 @@ async function abrirReserva(inicio) {
   // Nombre y apellido + celular son obligatorios: sin eso no se puede pagar.
   const validar = () => {
     const faltan = [];
-    if (!nombreCompletoValido(form.nombre.value)) faltan.push("tu nombre y apellido");
+    if (!nombreCompletoValido(form.nombre.value)) faltan.push("tu apellido y nombre");
     if (!normalizarCelular(form.celular.value)) faltan.push("un celular válido (ej. 3455454907)");
     const ok = faltan.length === 0;
     const btn = form.querySelector("#rv-pagar");

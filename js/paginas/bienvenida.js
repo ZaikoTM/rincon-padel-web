@@ -110,7 +110,7 @@ async function guardar() {
       <p class="texto-suave">Ya sos parte de Rincón Pádel. Tu perfil quedó armado.</p>
       <div class="bienvenida__tarjeta-jugador">
         ${htmlAvatar(perfil, "bv-avatar")}
-        <div><strong>${escapar(`${perfil.nombre || ""} ${perfil.apellido || ""}`.trim())}</strong>
+        <div><strong>${escapar(`${perfil.apellido || ""} ${perfil.nombre || ""}`.trim())}</strong>
         <span>${[perfil.categoria && `Categoría ${escapar(perfil.categoria)}`, perfil.posicion && ({ drive: "Drive", reves: "Revés", ambos: "Drive y revés" })[perfil.posicion]].filter(Boolean).join(" · ") || "Jugador de Rincón Pádel"}</span></div>
       </div>
       <div class="bienvenida__acciones bienvenida__acciones--fin">

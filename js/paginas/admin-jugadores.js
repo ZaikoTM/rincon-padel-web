@@ -12,8 +12,8 @@ import { ramaDe, nombreLargo, RAMAS } from "../padel/categorias.js";
 const st = { jugadores: [], perfiles: [], rama: "todos", cat: "", buscar: "" };
 let panelRef = null;
 const NIVELES_CAT = [8, 7, 6, 5, 4, 3, 2, 1];
-const iniciales = (j) => (((j.nombre || "")[0] || "") + ((j.apellido || "")[0] || "")).toUpperCase() || "?";
-const nombrePerfil = (p) => (p ? `${p.nombre || ""} ${p.apellido || ""}`.trim() || p.email || "Usuario" : "");
+const iniciales = (j) => (((j.apellido || "")[0] || "") + ((j.nombre || "")[0] || "")).toUpperCase() || "?";
+const nombrePerfil = (p) => (p ? `${p.apellido || ""} ${p.nombre || ""}`.trim() || p.email || "Usuario" : "");
 
 export async function pestañaJugadores(panel) {
   panelRef = panel;

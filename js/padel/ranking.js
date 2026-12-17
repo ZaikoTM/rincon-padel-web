@@ -28,7 +28,8 @@ export function claveJugador(nombre) {
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
 }
-export const nombreFicha = (j) => `${j.nombre || ""} ${j.apellido || ""}`.replace(/\s+/g, " ").trim();
+/** Siempre "Apellido Nombre". */
+export const nombreFicha = (j) => `${j.apellido || ""} ${j.nombre || ""}`.replace(/\s+/g, " ").trim();
 
 /** Instancia según cuántos partidos tiene la ronda de la llave (1 = final, 2 = semi…). */
 function instanciaPorTamanio(partidosEnRonda) {
