@@ -2025,3 +2025,40 @@ main > .turnos-cab { margin-bottom: 12px; }
 .qr-item__info { display: grid; gap: 4px; }
 .qr-item__info code { color: var(--verde); font-size: .9rem; word-break: break-all; }
 #nv-plantillas .chip { cursor: pointer; border: 1px solid rgba(255,255,255,.12); }
+
+/* ---------- Inicio → Próximos eventos ---------- */
+.eventos-fila { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 78%); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 14px; margin: 0 -2px; scrollbar-width: thin; }
+.eventos-fila > * { scroll-snap-align: start; }
+@media (min-width: 720px) {
+  .eventos-fila { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); overflow: visible; }
+  .eventos-fila--uno { grid-template-columns: minmax(260px, 360px); }
+}
+.evento-card { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: linear-gradient(180deg, #151515, #0f0f0f); border: 1px solid rgba(91,227,58,.22); box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: evento-entra .5s ease both; animation-delay: var(--retraso, 0ms); transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.evento-card:hover { transform: translateY(-4px); border-color: rgba(91,227,58,.6); box-shadow: 0 14px 36px rgba(0,0,0,.45), 0 0 22px rgba(91,227,58,.18); }
+@keyframes evento-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .evento-card { animation: none; } .evento-card:hover { transform: none; } }
+.evento-card__flyer { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; border: 0; cursor: zoom-in; overflow: hidden; background: #0a0a0a; }
+.evento-card__fondo { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(22px) brightness(.45); transform: scale(1.1); }
+.evento-card__flyer img { position: relative; width: 100%; height: 100%; object-fit: contain; transition: transform .4s ease; }
+.evento-card:hover .evento-card__flyer img { transform: scale(1.03); }
+.evento-card__flyer--sin { display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgba(91,227,58,.22), transparent 60%), repeating-linear-gradient(135deg, #111 0 14px, #0d0d0d 14px 28px); }
+.evento-card__logo img { width: 84px; height: 84px; filter: drop-shadow(0 0 16px rgba(91,227,58,.45)); }
+.evento-card__fecha { position: absolute; top: 12px; left: 12px; display: grid; place-items: center; min-width: 58px; padding: 6px 8px 7px; border-radius: 14px; background: rgba(10,10,10,.82); backdrop-filter: blur(6px); border: 1px solid rgba(91,227,58,.55); color: var(--verde); font: 800 .72rem var(--fuente-titulos); letter-spacing: .08em; line-height: 1; }
+.evento-card__fecha strong { font-size: 1.55rem; color: #fff; margin-bottom: 3px; }
+.evento-card__cuando { position: absolute; top: 12px; right: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(10,10,10,.82); backdrop-filter: blur(6px); color: #fff; font: 800 .7rem var(--fuente-titulos); letter-spacing: .08em; }
+.evento-card__cuando--hoy { background: var(--verde); color: #0a0a0a; box-shadow: 0 0 14px rgba(91,227,58,.6); }
+.evento-card__cuando--pronto { border: 1px solid var(--verde); color: var(--verde); }
+.evento-card__cuerpo { display: grid; gap: 6px; padding: 14px 16px 16px; flex: 1; align-content: start; }
+.evento-card__cuerpo h3 { margin: 0; font-size: 1.12rem; line-height: 1.2; }
+.evento-card__sub { margin: 0; color: var(--verde); font-weight: 700; font-size: .88rem; }
+.evento-card__hora { margin: 0; color: var(--texto-suave); font-size: .88rem; }
+.evento-card__acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.evento-modal { display: grid; gap: 12px; }
+.evento-modal__flyer { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 14px; background: #000; }
+.evento-modal__detalle { white-space: pre-line; margin: 0; padding: 12px 14px; border-radius: 12px; background: #121212; line-height: 1.5; }
+/* Panel → Eventos */
+.ev-admin { display: flex; gap: 12px; align-items: center; }
+.ev-admin__img { width: 64px; aspect-ratio: 4 / 5; flex: none; border-radius: 10px; object-fit: cover; background: #111; }
+.ev-admin--pasado { opacity: .55; }
+.ev-admin--oculto { opacity: .6; border-style: dashed; }
+.ev-prev { width: 140px; aspect-ratio: 4 / 5; object-fit: contain; border-radius: 12px; background: #000; border: 1px solid #222; }

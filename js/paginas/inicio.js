@@ -9,6 +9,7 @@ import { abrirGaleria } from "../componentes/galeria.js";
 import { postsInstagram, postsConFoto, feedAutomatico, fotosDeTorneos } from "../servicios/club.js";
 import { hoyAR, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { $, escapar } from "../ui.js";
+import { montarProximosEventos } from "../componentes/proximosEventos.js";
 import { cartelError } from "../errores.js";
 
 montarLayout();
@@ -202,3 +203,5 @@ fotosTorneos();
 precios();
 libresHoy();
 torneos();
+
+montarProximosEventos($("#proximos-eventos"));
