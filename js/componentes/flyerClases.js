@@ -28,7 +28,8 @@ function redondeado(g, x, y, w, h, r) {
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 
-const fuente = (tam, peso = 800, italica = false) => `${italica ? "italic " : ""}${peso} ${tam}px ${FUENTE}`;
+// Sin cursiva: letra recta, más limpia y profesional.
+const fuente = (tam, peso = 800) => `${peso} ${tam}px ${FUENTE}`;
 
 /** Achica la letra hasta que el texto entre en maxAncho. Devuelve el tamaño usado. */
 function ajustar(g, texto, maxAncho, tam, peso = 800, italica = false, minimo = 20) {
@@ -45,24 +46,45 @@ function celularLegible(e164) {
   return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)}-${d.slice(6)}` : String(e164 || "");
 }
 
-/** Título grande con degradé blanco→verde, contorno y brillo neón (estilo de los flyers del club). */
-function tituloNeon(g, texto, cx, y, maxAncho, tam, { verde = false } = {}) {
-  const t = ajustar(g, texto, maxAncho, tam, 900, true, 60);
-  g.save();
-  g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round";
-  // Sombra 3D
-  g.fillStyle = "rgba(0,0,0,.75)"; g.fillText(texto, cx + 6, y + 8);
-  // Brillo
-  g.shadowColor = verde ? "rgba(91,227,58,.95)" : "rgba(91,227,58,.6)"; g.shadowBlur = 38;
-  const deg = g.createLinearGradient(0, y - t * .85, 0, y);
-  if (verde) { deg.addColorStop(0, "#e6ffd9"); deg.addColorStop(.35, VERDE_CLARO); deg.addColorStop(1, "#2fa516"); }
-  else { deg.addColorStop(0, "#ffffff"); deg.addColorStop(.6, "#f1f5ff"); deg.addColorStop(1, "#b9c7dc"); }
-  g.fillStyle = deg; g.fillText(texto, cx, y);
-  g.shadowBlur = 0;
-  g.lineWidth = Math.max(2, t / 45); g.strokeStyle = verde ? "rgba(10,40,5,.55)" : "rgba(255,255,255,.35)";
-  g.strokeText(texto, cx, y);
+/** Texto centrado con espacio entre letras (dibujado letra por letra: funciona igual en iPhone y Android). */
+function espaciado(g, texto, cx, y, sep) {
+  const letras = [...texto];
+  const anchos = letras.map((l) => g.measureText(l).width);
+  let x = cx - (anchos.reduce((a, b) => a + b, 0) + sep * (letras.length - 1)) / 2;
+  g.save(); g.textAlign = "left";
+  letras.forEach((l, i) => { g.fillText(l, x, y); x += anchos[i] + sep; });
   g.restore();
-  return t;
+}
+
+/**
+ * Bloque de título: etiqueta chica verde arriba, palabra fuerte en blanco (900) y palabra liviana
+ * espaciada (300). Sin degradés ni cursiva. Devuelve la Y donde termina.
+ */
+function titulo(g, { etiqueta, fuerte, liviano }, y) {
+  const cx = ANCHO / 2;
+  g.save(); g.textBaseline = "alphabetic"; g.textAlign = "center";
+  if (etiqueta) {
+    g.font = fuente(30, 700); g.fillStyle = VERDE;
+    const sep = 9, ancho = [...etiqueta].reduce((a, l) => a + g.measureText(l).width + sep, -sep);
+    espaciado(g, etiqueta, cx, y, sep);
+    g.fillRect(cx - ancho / 2 - 86, y - 12, 60, 3); g.fillRect(cx + ancho / 2 + 26, y - 12, 60, 3);
+    y += 30;
+  }
+  const t = ajustar(g, fuerte, 900, 196, 900, false, 80);
+  y += t * .78;
+  g.shadowColor = "rgba(0,0,0,.65)"; g.shadowBlur = 34; g.shadowOffsetY = 8;
+  g.fillStyle = "#fff"; g.fillText(fuerte, cx, y);
+  g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 20; g.shadowOffsetY = 4;
+  if (liviano) {
+    let tl = 84, sep = 22;
+    g.font = fuente(tl, 300);
+    const medir = () => [...liviano].reduce((a, l) => a + g.measureText(l).width + sep, -sep);
+    while (medir() > 880 && tl > 40) { tl -= 2; sep = tl * .26; g.font = fuente(tl, 300); }
+    y += tl + 26;
+    g.fillStyle = "#fff"; espaciado(g, liviano, cx, y, sep);
+  }
+  g.restore();
+  return y;
 }
 
 /** Tarjeta de vidrio oscuro con borde neón. */
@@ -204,7 +226,7 @@ function llamada(g, y, texto, whatsapp) {
   g.fillStyle = d; g.fill();
   g.shadowBlur = 0;
   g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#04150a";
-  ajustar(g, texto, w - 80, 50, 900, true); g.fillText(texto, ANCHO / 2, y + h / 2 + 2);
+  ajustar(g, texto, w - 80, 50, 900, false); g.fillText(texto, ANCHO / 2, y + h / 2 + 2);
   g.restore();
   if (whatsapp) {
     g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
@@ -216,13 +238,10 @@ function llamada(g, y, texto, whatsapp) {
 
 /* ---------- modelos ---------- */
 function modeloClases(g, { precios, profe }) {
-  let y = 470;
-  tituloNeon(g, "CLASES", ANCHO / 2, y, 900, 210);
-  tituloNeon(g, "DE PÁDEL", ANCHO / 2, y + 125, 900, 128, { verde: true });
-  y += 200;
+  let y = titulo(g, { etiqueta: "VILLAGUAY · ENTRE RÍOS", fuerte: "CLASES", liviano: "DE PÁDEL" }, 390) + 62;
   g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
   const sub = `con el ${profe.nombre}`;
-  ajustar(g, sub, 860, 52, 700, true); g.fillText(sub, ANCHO / 2, y);
+  ajustar(g, sub, 860, 44, 500); g.fillText(sub, ANCHO / 2, y);
   g.restore();
   lineaLuz(g, ANCHO / 2, y + 40, 760);
 
@@ -233,46 +252,40 @@ function modeloClases(g, { precios, profe }) {
     "Todos los niveles: arrancá de cero",
     "¿No tenés paleta? Te prestamos",
   ];
-  const cx = 80, cw = ANCHO - 160, ch = 88 * items.length + 44, cy = y + 84;
+  const cx = 80, cw = ANCHO - 160, ch = 80 * items.length + 40, cy = y + 70;
   tarjeta(g, cx, cy, cw, ch);
   g.save(); g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#fff";
   items.forEach((t, i) => {
-    const fy = cy + 22 + 44 + i * 88;
+    const fy = cy + 20 + 40 + i * 80;
     tilde(g, cx + 66, fy, 25);
     ajustar(g, t, cw - 150, 44, 700); g.fillText(t, cx + 116, fy + 2);
   });
   g.restore();
 
-  const todos = precios.filter((p) => p.precio > 0);
-  let yBoton = cy + ch + 62;
-  if (todos.length) {
-    const min = Math.min(...todos.map((p) => p.precio));
-    g.save(); g.textAlign = "center";
-    g.fillStyle = "#fff"; g.font = fuente(40, 700); g.fillText("DESDE", ANCHO / 2, yBoton + 10);
-    g.shadowColor = VERDE; g.shadowBlur = 30; g.fillStyle = VERDE_CLARO;
-    g.font = fuente(110, 900, true); g.fillText(pesos(min), ANCHO / 2, yBoton + 110);
-    g.shadowBlur = 0; g.fillStyle = "rgba(255,255,255,.8)"; g.font = fuente(32, 600);
-    g.fillText("por clase", ANCHO / 2, yBoton + 152);
-    g.restore();
-    yBoton += 190;
-  }
-  llamada(g, yBoton, "RESERVÁ TU CLASE", profe.whatsapp);
+  // Mensaje protagonista (sin precios: están en los flyers de adultos y de niños).
+  let yBoton = cy + ch + 84;
+  g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
+  g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 18;
+  ajustar(g, "Vos elegís el horario.", 900, 62, 800); g.fillText("Vos elegís el horario.", ANCHO / 2, yBoton);
+  g.fillStyle = "rgba(255,255,255,.88)";
+  ajustar(g, "Consultanos y armamos tu clase", 880, 40, 500); g.fillText("Consultanos y armamos tu clase", ANCHO / 2, yBoton + 60);
+  g.fillText("a tu medida y a tu ritmo.", ANCHO / 2, yBoton + 110);
+  g.restore();
+  yBoton += 142;
+  llamada(g, yBoton, "CONSULTÁ TU HORARIO", profe.whatsapp);
 }
 
 function modeloAdultos(g, { precios, profe }) {
-  let y = 450;
-  tituloNeon(g, "CLASES", ANCHO / 2, y, 900, 190);
-  tituloNeon(g, "ADULTOS", ANCHO / 2, y + 140, 900, 150, { verde: true });
-  y += 205;
+  let y = titulo(g, { etiqueta: "PRECIOS POR CLASE", fuerte: "CLASES", liviano: "ADULTOS" }, 390) + 58;
   g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
-  const sub = `Precios por clase · ${profe.nombre}`;
-  ajustar(g, sub, 900, 42, 700, true); g.fillText(sub, ANCHO / 2, y);
+  const sub = `con el ${profe.nombre}`;
+  ajustar(g, sub, 860, 44, 500); g.fillText(sub, ANCHO / 2, y);
   g.restore();
   lineaLuz(g, ANCHO / 2, y + 36, 760);
 
   const lista = precios.filter((p) => p.grupo === "adultos").slice(0, 4);
-  const alto = lista.length > 3 ? 168 : 196, sep = 28;
-  let ty = y + 80;
+  const alto = lista.length > 3 ? 160 : 180, sep = 22;
+  let ty = y + 66;
   for (const p of lista) {
     const x = 70, w = ANCHO - 140;
     tarjeta(g, x, ty, w, alto, { r: 32 });
@@ -281,28 +294,25 @@ function modeloAdultos(g, { precios, profe }) {
     if (n) personas(g, izq + 52, ty + alto / 2 + 4, n, n === 3 ? 30 : 34);
     const tx = n ? izq + 140 : izq;
     g.save(); g.textAlign = "left"; g.textBaseline = "alphabetic";
-    g.fillStyle = "#fff"; ajustar(g, String(p.nombre).toUpperCase(), 330, 46, 900, true);
+    g.fillStyle = "#fff"; ajustar(g, String(p.nombre).toUpperCase(), 330, 44, 800);
     g.fillText(String(p.nombre).toUpperCase(), tx, ty + alto / 2 - (p.detalle ? 8 : 0) + 4);
     if (p.detalle) { g.fillStyle = "rgba(255,255,255,.75)"; ajustar(g, p.detalle, 330, 26, 600); g.fillText(p.detalle, tx, ty + alto / 2 + 36); }
     g.textAlign = "right";
     g.shadowColor = VERDE; g.shadowBlur = 24; g.fillStyle = VERDE_CLARO;
-    ajustar(g, pesos(p.precio), 400, 92, 900, true); g.fillText(pesos(p.precio), x + w - 44, ty + alto / 2 + 18);
+    ajustar(g, pesos(p.precio), 400, 92, 900, false); g.fillText(pesos(p.precio), x + w - 44, ty + alto / 2 + 18);
     g.shadowBlur = 0; g.fillStyle = "rgba(255,255,255,.82)";
     if (p.unidad) { ajustar(g, p.unidad, 400, 30, 700); g.fillText(p.unidad, x + w - 46, ty + alto / 2 + 62); }
     g.restore();
     ty += alto + sep;
   }
-  llamada(g, ty + 36, "RESERVÁ TU CLASE", profe.whatsapp);
+  llamada(g, ty + 28, "RESERVÁ TU CLASE", profe.whatsapp);
 }
 
 function modeloNinos(g, { precios, profe }) {
-  let y = 450;
-  tituloNeon(g, "PACK", ANCHO / 2, y, 900, 200);
-  tituloNeon(g, "NIÑOS", ANCHO / 2, y + 160, 900, 190, { verde: true });
-  y += 235;
+  let y = titulo(g, { etiqueta: "CLASES PARA CHICOS", fuerte: "PACK", liviano: "NIÑOS" }, 390) + 62;
   g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
-  const sub = `Clases de pádel para chicos · ${profe.nombre}`;
-  ajustar(g, sub, 920, 40, 700, true); g.fillText(sub, ANCHO / 2, y);
+  const sub = `con el ${profe.nombre}`;
+  ajustar(g, sub, 860, 44, 500); g.fillText(sub, ANCHO / 2, y);
   g.restore();
   lineaLuz(g, ANCHO / 2, y + 36, 760);
 
@@ -320,14 +330,14 @@ function modeloNinos(g, { precios, profe }) {
     redondeado(g, cx, ty - chh / 2, cw, chh, chh / 2); g.fillStyle = VERDE; g.shadowColor = VERDE; g.shadowBlur = 24; g.fill();
     g.shadowBlur = 0; g.fillStyle = "#04150a"; g.textAlign = "center"; g.textBaseline = "middle";
     const cinta = String(pack.nombre).toUpperCase();
-    ajustar(g, cinta, cw - 50, 34, 900, true); g.fillText(cinta, ANCHO / 2, ty + 2);
+    ajustar(g, cinta, cw - 50, 34, 900, false); g.fillText(cinta, ANCHO / 2, ty + 2);
     g.restore();
     g.save(); g.textAlign = "center";
     g.shadowColor = VERDE; g.shadowBlur = 36; g.fillStyle = VERDE_CLARO;
-    ajustar(g, pesos(pack.precio), w - 80, 190, 900, true); g.fillText(pesos(pack.precio), ANCHO / 2, ty + 210);
+    ajustar(g, pesos(pack.precio), w - 80, 190, 900, false); g.fillText(pesos(pack.precio), ANCHO / 2, ty + 210);
     g.shadowBlur = 0; g.fillStyle = "#fff";
     if (pack.unidad) { ajustar(g, pack.unidad.toUpperCase(), w - 80, 44, 800); g.fillText(pack.unidad.toUpperCase(), ANCHO / 2, ty + 268); }
-    if (pack.detalle) { g.fillStyle = "rgba(255,255,255,.9)"; ajustar(g, pack.detalle, w - 90, 38, 700, true); g.fillText(pack.detalle, ANCHO / 2, ty + 330); }
+    if (pack.detalle) { g.fillStyle = "rgba(255,255,255,.9)"; ajustar(g, pack.detalle, w - 90, 38, 700, false); g.fillText(pack.detalle, ANCHO / 2, ty + 330); }
     g.restore();
     ty += h + 40;
   }
@@ -335,10 +345,10 @@ function modeloNinos(g, { precios, profe }) {
     const x = 150, w = ANCHO - 300, h = 120;
     tarjeta(g, x, ty, w, h, { r: 30, color: AZUL, brillo: 18 });
     g.save(); g.textBaseline = "middle";
-    const nombre = /^clase$/i.test(p.nombre) ? "Clase suelta" : p.nombre;
-    g.textAlign = "left"; g.fillStyle = "#fff"; ajustar(g, nombre, 300, 40, 800, true); g.fillText(nombre, x + 40, ty + h / 2);
+    const nombre = /^clase$/i.test(p.nombre) ? "Clase individual" : p.nombre;
+    g.textAlign = "left"; g.fillStyle = "#fff"; ajustar(g, nombre, 340, 38, 700); g.fillText(nombre, x + 40, ty + h / 2);
     g.textAlign = "right"; g.fillStyle = VERDE_CLARO; g.shadowColor = VERDE; g.shadowBlur = 16;
-    ajustar(g, pesos(p.precio), 300, 60, 900, true); g.fillText(pesos(p.precio), x + w - 40, ty + h / 2 + 2);
+    ajustar(g, pesos(p.precio), 300, 60, 900, false); g.fillText(pesos(p.precio), x + w - 40, ty + h / 2 + 2);
     g.restore();
     ty += h + 24;
   }
@@ -350,8 +360,25 @@ function modeloNinos(g, { precios, profe }) {
  * @param {"clases"|"adultos"|"ninos"} modelo
  * @param {{ foto: string|Blob|ImageBitmap|null, posicion?: {x:number,y:number}, precios: any[], profe?: {nombre?:string, whatsapp?:string}, logo?: string, link?: string }} datos
  */
+/** Las páginas cargan Montserrat 600–900; los títulos nuevos usan también 300 y 500. */
+let pesosExtra;
+function asegurarPesosFuente() {
+  if (pesosExtra) return pesosExtra;
+  pesosExtra = new Promise((listo) => {
+    if (typeof document === "undefined") return listo();
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500&display=swap";
+    l.onload = l.onerror = () => listo();
+    setTimeout(listo, 2500);
+    document.head.appendChild(l);
+  });
+  return pesosExtra;
+}
+
 export async function dibujarFlyerClase(modelo, datos) {
-  try { await Promise.all([document.fonts?.load(fuente(80, 900, true)), document.fonts?.load(fuente(40, 700)), document.fonts?.load(fuente(40, 600))]); } catch { /* usa la del sistema */ }
+  await asegurarPesosFuente();
+  try { await Promise.all([document.fonts?.load(fuente(80, 900)), document.fonts?.load(fuente(80, 300)), document.fonts?.load(fuente(40, 500)), document.fonts?.load(fuente(40, 700)), document.fonts?.load(fuente(40, 600))]); } catch { /* usa la del sistema */ }
   const fotoSrc = datos.foto;
   const [foto, logo] = await Promise.all([
     !fotoSrc ? null : (fotoSrc instanceof ImageBitmap ? fotoSrc : bitmapDe(fotoSrc).catch(() => null)),

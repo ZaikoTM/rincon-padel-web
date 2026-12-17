@@ -2078,3 +2078,8 @@ main > .turnos-cab { margin-bottom: 12px; }
 .ff__cargando { position: absolute; inset: auto 8px 8px auto; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.7); font-size: .75rem; color: var(--verde); }
 .ff__cargando[hidden] { display: none; }
 @media (max-width: 720px) { .ff { grid-template-columns: 1fr; } .ff__vista { position: static; width: min(300px, 80vw); justify-self: center; order: -1; } }
+/* Página Clases → Compartir flyer */
+.ffp { display: grid; gap: 12px; justify-items: center; }
+.ffp__modelos { justify-content: center; }
+.ffp__vista { position: relative; width: min(300px, 70vw); aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; border: 1px solid rgba(91,227,58,.35); background: #050b14; }
+.ffp__vista img { width: 100%; height: 100%; display: block; }

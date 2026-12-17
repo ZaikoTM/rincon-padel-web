@@ -11,6 +11,17 @@ import { listarFotosClases } from "../servicios/fotosClases.js";
 import { listarPreciosClases, GRUPOS } from "../servicios/preciosClases.js";
 
 montarLayout();
+$("#compartir-flyer-clases")?.addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try {
+    const { abrirFlyersClases } = await import("../componentes/compartirFlyersClases.js");
+    await abrirFlyersClases({ precios: estado.precios, profe: estado.profe });
+  } catch (err) {
+    console.warn(err);
+    toast("No pudimos abrir el flyer. Probá de nuevo.", "error");
+  } finally { b.disabled = false; }
+});
 const DIAS_VISIBLES = 14;
 const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR(), agenda: {}, precios: [] };
 const agendadas = (f) => (estado.agenda[f] || []).filter((c) => f !== hoyAR() || c.fin > minutosAhora());
