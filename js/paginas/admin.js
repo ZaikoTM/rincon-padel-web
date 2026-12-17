@@ -823,9 +823,11 @@ async function clases() {
       <div id="pr-lista" class="lista"></div>
     </section>
     <section class="seccion" id="pc-seccion"></section>
-    <section class="seccion" id="fc-seccion"></section>`;
+    <section class="seccion" id="fc-seccion"></section>
+    <section class="seccion" id="ff-seccion"></section>`;
   import("./admin-precios-clases.js").then((m) => m.seccionPreciosClases($("#pc-seccion"))).catch((e) => console.warn(e));
   import("./admin-fotos-clases.js").then((m) => m.seccionFotosClases($("#fc-seccion"))).catch((e) => console.warn(e));
+  import("./admin-flyers-clases.js").then((m) => m.seccionFlyersClases($("#ff-seccion"))).catch((e) => console.warn(e));
   $("#pr-nuevo").onclick = () => formProfe();
   $("#cl-cargar").onclick = () => formCargarClases();
   pintarClasesProgramadas();
