@@ -10,7 +10,7 @@ import { CLUB } from "../config.js";
 import { montarLayout } from "../nav.js";
 import * as S from "../servicios/torneos.js";
 import { ESTADOS_TORNEO, rangoFechas } from "../componentes/tarjetaTorneo.js";
-import { obtenerPerfil, normalizarCelular, celularLegible } from "../auth.js";
+import { obtenerPerfil, esAdmin, normalizarCelular, celularLegible } from "../auth.js";
 import { resultadoTexto, FORMATOS_PARTIDO } from "../padel/resultados.js";
 import { abrirGaleria } from "../componentes/galeria.js";
 import { formatoPesos } from "../padel/tiempo.js";
@@ -24,7 +24,7 @@ montarLayout();
 
 const cont = $("#torneo");
 const slug = new URLSearchParams(location.search).get("t");
-const ctx = { torneo: null, inscriptos: [], zonas: [], partidos: [], categoria: null, busqueda: "", fotos: [], espera: [] };
+const ctx = { torneo: null, inscriptos: [], zonas: [], partidos: [], categoria: null, busqueda: "", fotos: [], espera: [], esAdmin: false };
 
 const fmtDia = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "short", day: "2-digit", month: "2-digit" });
 const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -39,7 +39,8 @@ const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/
     }
     document.title = `${ctx.torneo.nombre} · Torneo de pádel en Villaguay · Rincón Pádel`;
     datosParaGoogle(ctx.torneo);
-    await recargar();
+    const [admin] = await Promise.all([esAdmin().catch(() => false), recargar()]);
+    ctx.esAdmin = admin; // subir una foto propia al resultado: solo el admin
     pintar();
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
@@ -370,7 +371,7 @@ function tarjetaPartido(p) {
     ${fila(p.pareja1, 1)}${fila(p.pareja2, 2)}
     ${p.sets || vivo ? "" : `<div class="partido__pie">Sin resultado</div>`}
     ${fotos.length ? `<div class="partido__fotos">${fotos.map((u, i) => `<button data-fotos="${p.id}" data-i="${i}" aria-label="Ver foto"><img src="${escapar(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
-    ${p.sets && p.pareja1 && p.pareja2 ? `<div class="partido__compartir"><button class="btn btn--secundario btn--chico" type="button" data-foto-res="${p.id}">📸 ${fotos.length ? "Resultado con la foto" : "Subir con mi foto"}</button></div>` : ""}
+    ${p.sets && p.pareja1 && p.pareja2 && (fotos.length || ctx.esAdmin) ? `<div class="partido__compartir"><button class="btn btn--secundario btn--chico" type="button" data-foto-res="${p.id}">📸 ${fotos.length ? "Resultado con la foto" : "Subir con mi foto"}</button></div>` : ""}
   </div>`;
 }
 
@@ -401,7 +402,7 @@ function fotoConResultado(p) {
           <button class="btn btn--fantasma" type="button" id="fr-original">⬇ Descargar foto sin marco</button>
         </div>
       </div>
-      <label class="btn ${fotos.length ? "btn--fantasma" : "btn--primario"} btn--bloque" style="cursor:pointer">📷 ${fotos.length ? "Usar otra foto" : "Elegir foto"}<input type="file" accept="image/*,.heic,.heif" id="fr-archivo" hidden></label>
+      ${ctx.esAdmin ? `<label class="btn ${fotos.length ? "btn--fantasma" : "btn--primario"} btn--bloque" style="cursor:pointer">📷 ${fotos.length ? "Usar otra foto" : "Elegir foto"}<input type="file" accept="image/*,.heic,.heif" id="fr-archivo" hidden></label>` : ""}
       <p class="texto-suave" style="margin:0;font-size:.8rem">Sale en tamaño historia (1080×1920) con el logo y el marco de Rincón Pádel. Etiquetá a @rinconpadel.vg 🎾</p>
     </div>`,
   });
@@ -421,7 +422,7 @@ function fotoConResultado(p) {
       nodo.querySelector("#fr-acciones").hidden = false;
     } catch (err) {
       if (original !== fuente) return;
-      previa.innerHTML = `<span class="texto-suave">${typeof fuente === "string" ? "No pudimos cargar la foto del partido. Probá con «Usar otra foto»." : "No pudimos usar esa foto. Probá con otra."}</span>`;
+      previa.innerHTML = `<span class="texto-suave">${typeof fuente === "string" ? `No pudimos cargar la foto del partido.${ctx.esAdmin ? " Probá con «Usar otra foto»." : " Probá de nuevo en un rato."}` : "No pudimos usar esa foto. Probá con otra."}</span>`;
       console.warn("[RinconPadel] foto resultado", err);
     }
   };
@@ -431,7 +432,7 @@ function fotoConResultado(p) {
     nodo.querySelectorAll("#fr-minis [data-i]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     armar(fotos[Number(b.dataset.i)]);
   });
-  nodo.querySelector("#fr-archivo").onchange = async (e) => {
+  if (ctx.esAdmin) nodo.querySelector("#fr-archivo").onchange = async (e) => {
     const elegido = e.target.files[0];
     if (!elegido) return;
     nodo.querySelectorAll("#fr-minis [data-i]").forEach((x) => x.setAttribute("aria-pressed", "false"));
