@@ -12,6 +12,7 @@ import { abrirGaleria } from "../componentes/galeria.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { hoyAR, sumarDias, formatoPesos } from "../padel/tiempo.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
+import { planilla as pintarPlanilla } from "./admin-planilla.js";
 
 montarLayout();
 const raiz = $("#admin-torneos");
@@ -117,7 +118,7 @@ const nombre = (id) => (id ? S.nombrePareja(ctx.insc.find((i) => i.id === id)) |
 
 function pintarTorneo() {
   const t = ctx.torneo;
-  const secciones = [["inscripciones", "Inscripciones"], ["zonas", "Zonas"], ["fixture", "Horarios"], ["resultados", "Resultados"], ["llave", "Llave"]];
+  const secciones = [["inscripciones", "Inscripciones"], ["zonas", "Zonas"], ["fixture", "Horarios"], ["resultados", "Resultados"], ["llave", "Llave"], ["planilla", "💰 Planilla"]];
   raiz.innerHTML = `
     <div class="tarjeta" style="display:grid;gap:8px;margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
@@ -137,7 +138,7 @@ function pintarTorneo() {
   };
   $("#sel-cat").onclick = (e) => { const b = e.target.closest("[data-cat]"); if (b) { ctx.categoria = b.dataset.cat; pintarTorneo(); } };
   $("#sel-sec").onclick = (e) => { const b = e.target.closest("[data-sec]"); if (b) { ctx.seccion = b.dataset.sec; pintarTorneo(); } };
-  ({ inscripciones, zonas, fixture, resultados, llave })[ctx.seccion]();
+  ({ inscripciones, zonas, fixture, resultados, llave, planilla: () => pintarPlanilla($("#seccion"), ctx) })[ctx.seccion]();
 }
 
 async function refrescar(msg) {

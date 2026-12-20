@@ -1,0 +1,43 @@
+/* ---------- Panel → Torneos → Planilla de inscripción ---------- */
+.planilla { display: grid; gap: 14px; }
+.planilla__resumen .stat__valor.planilla__valor--neutro { color: var(--texto); }
+.planilla__resumen .stat__valor.planilla__valor--pendiente { color: var(--naranja); }
+.planilla__barra { height: 8px; border-radius: 999px; background: var(--superficie-2); overflow: hidden; margin: 12px 0 4px; }
+.planilla__barra span { display: block; height: 100%; background: var(--verde); border-radius: inherit; transition: width .3s ease; }
+.planilla__tabla td, .planilla__tabla th { white-space: nowrap; }
+.planilla__filtros { display: grid; gap: 8px; }
+.planilla__buscar { width: 100%; max-width: 320px; }
+.planilla__lista { display: grid; gap: 12px; }
+.planilla__pareja { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px; display: grid; gap: 10px; }
+.planilla__pareja-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .92rem; }
+.planilla__casillas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.planilla__casilla { background: var(--superficie-2); border: 1px solid var(--borde); border-radius: var(--radio-chico); padding: 10px; display: grid; gap: 8px; transition: border-color .2s; }
+.planilla__casilla--pago { border-color: rgba(91, 227, 58, .45); box-shadow: inset 3px 0 0 var(--verde); }
+.planilla__casilla-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.planilla__nombre { font-weight: 700; }
+.planilla__estado { font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.planilla__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.planilla__guardado { font-size: .75rem; }
+.planilla__monto, .planilla__combinado label { display: flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--texto-suave); font-weight: 600; }
+.planilla__monto span, .planilla__combinado span { color: var(--texto-tenue); }
+.planilla__casilla input[type="number"], .planilla__nota {
+  background: var(--negro); border: 1px solid var(--borde); border-radius: var(--radio-chico); color: var(--texto);
+  font: 600 .95rem var(--fuente-texto); padding: 7px 9px; min-width: 0;
+}
+.planilla__casilla input[type="number"] { width: 110px; }
+.planilla__casilla input:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-tenue); }
+.planilla__nota { width: 100%; font-weight: 400; font-size: .85rem; }
+.planilla__formas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.planilla__formas button {
+  border: 1px solid var(--borde); background: var(--superficie); color: var(--texto-suave); border-radius: var(--radio-chico);
+  padding: 8px 4px; font: 700 .76rem var(--fuente-texto); cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+}
+.planilla__formas button:hover { border-color: var(--verde); color: var(--texto); }
+.planilla__formas button[aria-pressed="true"] { background: var(--verde); color: var(--negro); border-color: var(--verde); }
+.planilla__formas button[data-forma=""][aria-pressed="true"] { background: rgba(255, 77, 77, .14); color: var(--rojo); border-color: rgba(255, 77, 77, .5); }
+.planilla__combinado { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.planilla__combinado[hidden] { display: none; }
+@media (max-width: 420px) {
+  .planilla__formas { grid-template-columns: 1fr 1fr; }
+  .planilla__casilla input[type="number"] { width: 96px; }
+}
