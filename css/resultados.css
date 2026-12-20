@@ -1,0 +1,38 @@
+/* ---------- Cargar resultado con botones (Panel → Torneos → Resultados) ---------- */
+.resultado-chip { font: 800 .95rem var(--fuente-titulos); color: var(--verde); background: var(--verde-tenue); border: 1px solid rgba(91, 227, 58, .35); border-radius: 999px; padding: 5px 12px; letter-spacing: .04em; }
+.sel-res { display: grid; gap: 14px; min-width: min(520px, 82vw); }
+.sel-res__marcador { background: var(--negro); border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 12px; display: grid; gap: 6px; }
+.sel-res__cab, .sel-res__fila { display: grid; grid-template-columns: 1fr repeat(3, 48px); align-items: center; gap: 6px; }
+.sel-res__cab span { text-align: center; font: 700 .7rem var(--fuente-texto); color: var(--texto-tenue); text-transform: uppercase; letter-spacing: .06em; }
+.sel-res__nombre { font-weight: 700; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-res__fila--gana .sel-res__nombre { color: var(--verde); }
+.sel-res__celda { height: 44px; border-radius: var(--radio-chico); border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font: 800 1.25rem var(--fuente-titulos); cursor: pointer; transition: border-color .15s, background .15s; }
+.sel-res__celda--gano { color: var(--verde); }
+.sel-res__celda--activa { border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-tenue); }
+.sel-res__paso { margin: 0; font-weight: 700; color: var(--texto-suave); font-size: .9rem; }
+.sel-res__opciones { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+.sel-res__grupo { display: grid; gap: 8px; align-content: start; }
+.sel-res__gana { font-size: .82rem; color: var(--texto-suave); }
+.sel-res__gana strong { color: var(--texto); }
+.sel-res__chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.sel-res__chip {
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 6px; border-radius: var(--radio-chico);
+  border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); cursor: pointer;
+  font: 800 1.15rem var(--fuente-titulos); transition: transform .1s, border-color .15s, background .15s;
+}
+.sel-res__chip span { color: var(--texto-tenue); font-weight: 400; }
+.sel-res__chip:hover { border-color: var(--verde); }
+.sel-res__chip:active { transform: scale(.96); }
+.sel-res__chip--elegido { background: var(--verde); color: var(--negro); border-color: var(--verde); }
+.sel-res__chip--elegido span { color: var(--negro); }
+.sel-res__final { background: var(--verde-tenue); border: 1px solid rgba(91, 227, 58, .4); border-radius: var(--radio-chico); padding: 10px 12px; font-size: .95rem; }
+.sel-res__error { color: var(--rojo); margin: 0; font-size: .85rem; min-height: 1em; }
+@media (max-width: 520px) {
+  .sel-res__opciones { grid-template-columns: 1fr; }
+  .sel-res__cab, .sel-res__fila { grid-template-columns: 1fr repeat(3, 42px); }
+}
+/* ---------- Foto del partido con resultado (página del torneo) ---------- */
+.partido__compartir { display: flex; justify-content: flex-end; padding: 6px 10px 10px; }
+.foto-res { display: grid; gap: 12px; }
+.foto-res__previa { display: grid; place-items: center; background: var(--negro); border: 1px dashed var(--borde); border-radius: var(--radio); min-height: 220px; overflow: hidden; }
+.foto-res__previa img { width: 100%; max-height: 62vh; object-fit: contain; display: block; }

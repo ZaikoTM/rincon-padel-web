@@ -292,11 +292,60 @@ function tarjetaPartido(p) {
     ${fila(p.pareja1, 1)}${fila(p.pareja2, 2)}
     ${p.sets || vivo ? "" : `<div class="partido__pie">Sin resultado</div>`}
     ${fotos.length ? `<div class="partido__fotos">${fotos.map((u, i) => `<button data-fotos="${p.id}" data-i="${i}" aria-label="Ver foto"><img src="${escapar(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
+    ${p.sets && p.pareja1 && p.pareja2 ? `<div class="partido__compartir"><button class="btn btn--secundario btn--chico" type="button" data-foto-res="${p.id}">📸 Subir con mi foto</button></div>` : ""}
   </div>`;
+}
+
+/** El jugador elige una foto del partido y la comparte en Instagram con el resultado y el marco del club. */
+function fotoConResultado(p) {
+  const ap = (k) => { const i = ctx.inscriptos.find((x) => x.id === p["pareja" + k]); return i ? [i.jugador1, i.jugador2].map((j) => String(j || "").trim().split(/\s+/)[0]).join(" – ") : nombreEn(p, k); };
+  const resultado = {
+    etapa: `${p.categoria} · ${S.etapaPartido(p, ctx.zonas)}`,
+    filas: [1, 2].map((k) => ({ nombre: ap(k), sets: (p.sets || []).map((s) => s[k - 1]), gano: !!p.ganador && p.ganador === p["pareja" + k] })),
+  };
+  let blob = null;
+  const m = modal({
+    titulo: "Subí tu foto con el resultado",
+    contenido: `<div class="foto-res">
+      <p class="texto-suave" style="margin:0;font-size:.9rem"><strong>${escapar(nombreEn(p, 1))}</strong> vs <strong>${escapar(nombreEn(p, 2))}</strong> · ${escapar(resultadoTexto(p.sets))}</p>
+      <div class="foto-res__previa" id="fr-previa"><span class="texto-suave">Elegí una foto del partido 👇</span></div>
+      <label class="btn btn--primario btn--bloque" style="cursor:pointer">📷 Elegir foto<input type="file" accept="image/*" id="fr-archivo" hidden></label>
+      <div class="acciones-fila" id="fr-acciones" hidden>
+        <button class="btn btn--primario" type="button" id="fr-compartir">📤 Compartir (Instagram, WhatsApp…)</button>
+        <button class="btn btn--secundario" type="button" id="fr-descargar">⬇ Descargar</button>
+      </div>
+      <p class="texto-suave" style="margin:0;font-size:.8rem">Sale en tamaño historia (1080×1920) con el logo y el marco de Rincón Pádel. Etiquetá a @rinconpadel.vg 🎾</p>
+    </div>`,
+  });
+  const nodo = m.nodo;
+  nodo.querySelector("#fr-archivo").onchange = async (e) => {
+    const archivo = e.target.files[0];
+    if (!archivo) return;
+    const previa = nodo.querySelector("#fr-previa");
+    previa.innerHTML = `<span class="texto-suave">Armando la imagen…</span>`;
+    try {
+      const { fotoConMarco } = await import("../componentes/marcoHistoria.js");
+      blob = await fotoConMarco(archivo, { titulo: ctx.torneo.nombre, resultado });
+      previa.innerHTML = `<img alt="Vista previa de la historia" src="${URL.createObjectURL(blob)}">`;
+      nodo.querySelector("#fr-acciones").hidden = false;
+    } catch (err) {
+      previa.innerHTML = `<span class="texto-suave">No pudimos usar esa foto. Probá con otra.</span>`;
+      console.warn("[RinconPadel] foto resultado", err);
+    }
+  };
+  const enviar = async (soloDescargar) => {
+    if (!blob) return;
+    const { compartirConMarco } = await import("../componentes/marcoHistoria.js");
+    await compartirConMarco(null, { blob, titulo: ctx.torneo.nombre, soloDescargar, nombreArchivo: `rincon-padel-${ctx.torneo.slug}-resultado.jpg` });
+  };
+  nodo.querySelector("#fr-compartir").onclick = () => enviar(false);
+  nodo.querySelector("#fr-descargar").onclick = () => enviar(true);
 }
 
 function enlazarFotos(panel) {
   panel.addEventListener("click", (e) => {
+    const fr = e.target.closest("[data-foto-res]");
+    if (fr) return fotoConResultado(ctx.partidos.find((x) => x.id === fr.dataset.fotoRes));
     const b = e.target.closest("[data-fotos]");
     if (!b) return;
     const p = ctx.partidos.find((x) => x.id === b.dataset.fotos);

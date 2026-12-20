@@ -13,6 +13,7 @@ import { fechaHoraTexto } from "../padel/mensajes.js";
 import { hoyAR, sumarDias, formatoPesos } from "../padel/tiempo.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
 import { planilla as pintarPlanilla } from "./admin-planilla.js";
+import { elegirResultado } from "../componentes/selectorResultado.js";
 
 montarLayout();
 const raiz = $("#admin-torneos");
@@ -562,7 +563,7 @@ function resultados() {
       if (a.fase === "llave") return a.ronda - b.ronda || a.pos - b.pos;
       return (a.zona_ronda || 0) - (b.zona_ronda || 0) || ((a.inicio || "9") > (b.inicio || "9") ? 1 : -1);
     });
-  $("#seccion").innerHTML = `<p class="texto-suave">${escapar(f.nombre)}. Escribí el resultado así: <strong>${f.ejemplo}</strong> (games de la pareja de arriba primero).
+  $("#seccion").innerHTML = `<p class="texto-suave">${escapar(f.nombre)}. Tocá <strong>Cargar resultado</strong> y elegí cómo salió cada set (también se puede escribir a mano).
     Durante el partido podés marcarlo <strong>En vivo</strong> y actualizar el marcador: lo ven todos en la página del torneo.</p>
     <div class="lista">${lista.map((p) => {
       const listo = p.pareja1 && p.pareja2;
@@ -570,8 +571,8 @@ function resultados() {
         <span class="item__sub">${escapar(S.etapaPartido(p, ctx.zonas))}${p.inicio ? " · " + escapar(fechaHoraTexto(p.inicio, p.fin)) : ""}${p.en_vivo ? ` · <span class="en-vivo-chip">EN VIVO ${escapar(p.marcador_vivo || "")}</span>` : ""}</span>
         <span class="item__titulo">${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))}</span><span class="item__titulo">${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}</span></div>
         <div class="item__acciones" style="align-items:center">
-          ${listo ? `<input name="res" placeholder="${f.ejemplo}" value="${escapar(resultadoTexto(p.sets))}" style="width:130px;padding:8px 10px;background:var(--superficie-2);border:1px solid var(--borde);border-radius:8px;color:var(--texto)">
-          <button class="btn btn--primario btn--chico" type="submit">${p.sets ? "Editar resultado" : "Confirmar resultado"}</button>
+          ${listo ? `${p.sets ? `<span class="resultado-chip">${escapar(resultadoTexto(p.sets))}</span>` : ""}
+          <button class="btn ${p.sets ? "btn--secundario" : "btn--primario"} btn--chico" type="button" data-cargar="${p.id}">${p.sets ? "✏️ Editar resultado" : "🎾 Cargar resultado"}</button>
           ${p.sets ? `<span class="estado estado--ok">Confirmado ✔</span><button class="btn btn--fantasma btn--chico" type="button" data-borrar="${p.id}">Borrar resultado</button>` : `<button class="btn btn--vivo btn--chico" type="button" data-vivo="${p.id}">${p.en_vivo ? "Marcador" : "En vivo"}</button>`}
           <button class="btn btn--fantasma btn--chico" type="button" data-fotos="${p.id}">📷 ${(p.fotos || []).length || ""}</button>` : `<span class="texto-suave" style="font-size:.85rem">Esperando ronda anterior</span>`}
           ${p.sets ? "" : `<button class="btn btn--fantasma btn--chico" type="button" data-cruce="${p.id}">Cambiar cruce</button>`}
@@ -579,26 +580,20 @@ function resultados() {
           ${p.fase === "zona" ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" type="button" data-eliminar="${p.id}">Eliminar partido</button>` : ""}
         </div></form>`;
     }).join("") || `<div class="tarjeta vacio">No hay partidos en ${escapar(ctx.categoria)} todavía.</div>`}</div>`;
-  $$("#seccion form[data-partido]").forEach((fm) =>
-    fm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const p = ctx.partidos.find((x) => x.id === fm.dataset.partido);
-      let previa;
-      try { previa = S.previaResultado(p, fm.res.value, ctx.torneo); } catch (err) { return toast(err.message, "error"); }
-      confirmar(`${resultadoTexto(previa.sets)} · Gana ${nombre(previa.ganador)}.${p.sets ? " Se reemplaza el resultado anterior." : ""}`, { titulo: "¿Confirmar resultado?", si: "Confirmar" }).then((ok) => {
-        if (!ok) return;
-        conBoton(e.submitter, async () => {
-          await S.cargarResultado(p, fm.res.value, ctx.partidos, ctx.torneo);
-          await refrescar("Resultado confirmado.");
-        });
-      });
-    })
-  );
   $("#seccion").addEventListener("click", async (e) => {
     const b = e.target.closest("button[type=button]");
     if (!b) return;
-    const p = ctx.partidos.find((x) => x.id === (b.dataset.borrar || b.dataset.vivo || b.dataset.fotos || b.dataset.cruce || b.dataset.horario || b.dataset.eliminar));
+    const p = ctx.partidos.find((x) => x.id === (b.dataset.cargar || b.dataset.borrar || b.dataset.vivo || b.dataset.fotos || b.dataset.cruce || b.dataset.horario || b.dataset.eliminar));
     if (!p) return;
+    if (b.dataset.cargar) {
+      const texto = await elegirResultado({ formato: ctx.torneo.formato_partido, nombre1: nombre(p.pareja1), nombre2: nombre(p.pareja2), sets: p.sets, titulo: p.sets ? "Editar resultado" : "Cargar resultado" });
+      if (!texto) return;
+      await conBoton(b, async () => {
+        await S.cargarResultado(p, texto, ctx.partidos, ctx.torneo);
+        await refrescar("Resultado confirmado.");
+      });
+      return;
+    }
     if (b.dataset.borrar) {
       if (!(await confirmar("¿Borrar el resultado de este partido? Vuelve a quedar sin jugar.", { peligro: true, si: "Borrar resultado" }))) return;
       await S.borrarResultado(p, ctx.partidos); refrescar("Resultado borrado.");

@@ -26,13 +26,13 @@ function diaClave(iso) {
   return local.toISOString().slice(0, 10);
 }
 
-const st = { apellidos: true, torneo: null, insc: [], zonas: [], partidos: [], tipo: "cronograma", categoria: "", dia: "", ronda: "todas", formato: "historia", fondo: "neon", titulo: "", pagina: 0, paginas: 1 };
+const st = { fase: "todas", apellidos: true, torneo: null, insc: [], zonas: [], partidos: [], tipo: "cronograma", categoria: "", dia: "", ronda: "todas", formato: "historia", fondo: "neon", titulo: "", pagina: 0, paginas: 1 };
 const imagenes = {};
 
 /** Foto de la cancha sin logo (el logo ya va en el flyer); si no está, usa la de siempre. */
 const cargarFondoCancha = async () => (await cargarImagen("assets/fotos/cancha-flyer.webp")) || (await cargarImagen("assets/fotos/cancha-flyer.jpg")) || cargarImagen("assets/fotos/cancha-2.webp");
 const cargarImagen = (src, cors = false) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-const TIPOS = [["invitacion", "📣 Invitación"], ["cronograma", "🕒 Cronograma"], ["llave", "🏆 Llave"], ["zonas", "📋 Zonas"], ["inscriptos", "👥 Inscriptos"], ["campeones", "🥇 Campeones"]];
+const TIPOS = [["flyer", "🖼️ Flyer del torneo"], ["invitacion", "📣 Invitación"], ["inscriptos", "👥 Parejas anotadas"], ["cronograma", "🕒 Horarios"], ["zonas", "📋 Zonas"], ["llave", "🏆 Llave"], ["resultados", "🎾 Resultados"], ["campeones", "🥇 Campeones"]];
 
 (async function iniciar() {
   cargando(raiz);
@@ -76,6 +76,7 @@ const rondasCat = () => S.rondasDeLlave(st.partidos, st.categoria);
 function armarUI() {
   const t = st.torneo;
   const dias = diasConPartidos();
+  if (st.tipo !== "resultados" && !st.dia && dias.length) st.dia = dias.find((d) => d >= hoy()) || dias[dias.length - 1];
   const etDia = (d) => fmtDia.format(new Date(d + "T15:00:00Z"));
   raiz.innerHTML = `
     <div class="compartir">
@@ -86,8 +87,9 @@ function armarUI() {
         <div class="campo"><label class="paso-et"><span>1</span>¿Qué querés compartir?</label><div class="tipos-comp" id="c-tipo">
           ${TIPOS.map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === st.tipo}">${v}</button>`).join("")}</div></div>
         <div class="fila-2">
-          <div class="campo" id="w-cat"><label>Categoría</label><select id="c-cat">${st.tipo === "cronograma" ? `<option value="">Todas</option>` : ""}${t.categorias.map((c) => `<option ${c === st.categoria ? "selected" : ""}>${escapar(c)}</option>`).join("")}</select></div>
-          <div class="campo" id="w-dia"><label>Día</label><select id="c-dia">${dias.length ? dias.map((d) => `<option value="${d}" ${d === st.dia ? "selected" : ""}>${escapar(etDia(d))}</option>`).join("") : `<option value="">Sin horarios cargados</option>`}</select></div>
+          <div class="campo" id="w-cat"><label>Categoría</label><select id="c-cat">${st.tipo === "cronograma" || st.tipo === "resultados" ? `<option value="">Todas</option>` : ""}${t.categorias.map((c) => `<option ${c === st.categoria ? "selected" : ""}>${escapar(c)}</option>`).join("")}</select></div>
+          <div class="campo" id="w-dia"><label>Día</label><select id="c-dia">${st.tipo === "resultados" && dias.length ? `<option value="" ${!st.dia ? "selected" : ""}>Todos los días</option>` : ""}${dias.length ? dias.map((d) => `<option value="${d}" ${d === st.dia ? "selected" : ""}>${escapar(etDia(d))}</option>`).join("") : `<option value="">Sin horarios cargados</option>`}</select></div>
+          <div class="campo" id="w-fase"><label>Partidos</label><select id="c-fase">${[["todas", "Zonas y llave final"], ["zona", "Solo zonas"], ["llave", "Solo llave final"]].map(([k, v]) => `<option value="${k}" ${st.fase === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
           <div class="campo" id="w-ronda"><label>Ronda</label><select id="c-ronda"><option value="todas">Toda la llave</option>${rondasCat().map((r, i) => `<option value="${i}" ${String(i) === st.ronda ? "selected" : ""}>${escapar(r.nombre)}</option>`).join("")}</select></div>
         </div>
         <div class="fila-2">
@@ -111,7 +113,7 @@ function armarUI() {
     st[campo] = b.dataset.v;
     st.pagina = 0;
     if (rearmar) {
-      if (campo === "tipo" && st.tipo !== "cronograma" && !st.categoria) st.categoria = st.torneo.categorias[0];
+      if (campo === "tipo" && st.tipo !== "cronograma" && st.tipo !== "resultados" && !st.categoria) st.categoria = st.torneo.categorias[0];
       return armarUI();
     }
     $(id).querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", x === b));
@@ -122,11 +124,13 @@ function armarUI() {
   seg("#c-fondo", "fondo");
   $("#c-cat").onchange = (e) => { st.categoria = e.target.value; st.ronda = "todas"; st.pagina = 0; armarUI(); };
   $("#c-dia").onchange = (e) => { st.dia = e.target.value; st.pagina = 0; dibujar(); };
+  $("#c-fase").onchange = (e) => { st.fase = e.target.value; st.pagina = 0; dibujar(); };
   $("#c-ronda").onchange = (e) => { st.ronda = e.target.value; st.pagina = 0; dibujar(); };
   $("#c-titulo").oninput = (e) => { st.titulo = e.target.value; dibujar(); };
   $("#c-apellidos").onchange = (e) => { st.apellidos = e.target.checked; dibujar(); };
-  $("#w-dia").hidden = st.tipo !== "cronograma" || !dias.length;
-  $("#w-cat").hidden = st.tipo === "invitacion";
+  $("#w-dia").hidden = !["cronograma", "resultados"].includes(st.tipo) || !dias.length;
+  $("#w-fase").hidden = !["cronograma", "resultados"].includes(st.tipo);
+  $("#w-cat").hidden = st.tipo === "invitacion" || st.tipo === "flyer";
   $("#w-ronda").hidden = st.tipo !== "llave";
   $("#pag-ant").onclick = () => { st.pagina = Math.max(0, st.pagina - 1); dibujar(); };
   $("#pag-sig").onclick = () => { st.pagina = Math.min(st.paginas - 1, st.pagina + 1); dibujar(); };
@@ -193,7 +197,7 @@ function bloques() {
   });
 
   if (st.tipo === "cronograma") {
-    const ps = st.partidos.filter((p) => p.inicio && !p.bye && diaClave(p.inicio) === st.dia && (!st.categoria || p.categoria === st.categoria)).sort((a, b) => (a.inicio > b.inicio ? 1 : -1));
+    const ps = st.partidos.filter((p) => p.inicio && !p.bye && diaClave(p.inicio) === st.dia && (!st.categoria || p.categoria === st.categoria) && (st.fase === "todas" || p.fase === st.fase)).sort((a, b) => (a.inicio > b.inicio ? 1 : -1));
     for (const p of ps) {
       B.push({
         alto: 150,
@@ -213,6 +217,11 @@ function bloques() {
       });
     }
     if (!ps.length) B.push(vacio("Todavía no hay partidos con horario para ese día."));
+  } else if (st.tipo === "resultados") {
+    const ps = st.partidos.filter((p) => p.sets && p.sets.length && !p.bye && (!st.categoria || p.categoria === st.categoria) && (st.fase === "todas" || p.fase === st.fase) && (!st.dia || (p.inicio && diaClave(p.inicio) === st.dia)))
+      .sort((a, b) => ((a.inicio || "") < (b.inicio || "") ? 1 : -1));
+    for (const p of ps) partido(p, `${st.categoria ? "" : p.categoria + " · "}${S.etapaPartido(p, st.zonas)}${p.inicio ? " · " + fmtHora.format(new Date(p.inicio)) : ""}`);
+    if (!ps.length) B.push(vacio("Todavía no hay resultados cargados con esos filtros."));
   } else if (st.tipo === "llave") {
     const rondas = rondasCat();
     const elegidas = st.ronda === "todas" ? rondas : rondas.filter((_, i) => String(i) === st.ronda);
@@ -250,7 +259,7 @@ function bloques() {
       dibujar(c, x, y, w) {
         rr(c, x, y, w, 64, 16); c.fillStyle = "rgba(20,22,20,.9)"; c.fill();
         c.fillStyle = VERDE; c.font = F(800, 26, "M"); c.fillText(String(n + 1).padStart(2, "0"), x + 22, y + 42);
-        c.fillStyle = "#f2f2f2"; c.font = F(600, 28); c.fillText(recortar(c, `${i.jugador1} y ${i.jugador2}`, w - 110), x + 80, y + 42);
+        c.fillStyle = "#f2f2f2"; c.font = F(600, 28); c.fillText(recortar(c, st.apellidos ? nombre(i.id) : `${i.jugador1} y ${i.jugador2}`, w - 110), x + 80, y + 42);
       },
     }));
     if (!lista.length) B.push(vacio("Todavía no hay parejas inscriptas en esta categoría."));
@@ -285,9 +294,10 @@ function subtitulo() {
   const t = st.torneo;
   const cat = st.categoria ? `Categoría ${st.categoria}` : "Todas las categorías";
   if (st.tipo === "invitacion") return { tag: "INSCRIPCIONES ABIERTAS", sub: rangoFechas(t) };
-  if (st.tipo === "cronograma") return { tag: "CRONOGRAMA", sub: `${st.dia ? fmtDia.format(new Date(st.dia + "T15:00:00Z")) : ""} · ${cat}` };
+  if (st.tipo === "cronograma") return { tag: st.fase === "llave" ? "HORARIOS · LLAVE FINAL" : st.fase === "zona" ? "HORARIOS · ZONAS" : "HORARIOS", sub: `${st.dia ? fmtDia.format(new Date(st.dia + "T15:00:00Z")) : ""} · ${cat}` };
   if (st.tipo === "llave") { const r = rondasCat()[Number(st.ronda)]; return { tag: "LLAVE", sub: `${cat}${st.ronda !== "todas" && r ? " · " + r.nombre : ""}` }; }
   if (st.tipo === "zonas") return { tag: "ZONAS", sub: cat };
+  if (st.tipo === "resultados") return { tag: "RESULTADOS", sub: `${st.dia ? fmtDia.format(new Date(st.dia + "T15:00:00Z")) + " · " : ""}${cat}` };
   if (st.tipo === "inscriptos") return { tag: "INSCRIPTOS", sub: `${cat} · ${st.insc.filter((i) => i.categoria === st.categoria).length} parejas` };
   return { tag: "CAMPEONES", sub: cat };
 }
@@ -320,7 +330,13 @@ function dibujar() {
   c.fillStyle = VERDE; c.fillText("PÁDEL", M + 156 + anchoR, M + 66);
   c.fillStyle = "#a8a8a8"; c.font = F(600, 26); c.fillText("Villaguay · @rinconpadel.vg", M + 158, M + 108);
 
-  if (st.tipo === "invitacion") {
+  if (st.tipo === "flyer" && imagenes.flyer) {
+    dibujarFlyer(c, W, H, M);
+    st.paginas = 1; st.pagina = 0;
+    $("#paginas").hidden = true;
+    return;
+  }
+  if (st.tipo === "invitacion" || st.tipo === "flyer") {
     dibujarInvitacion(c, W, H, M);
     st.paginas = 1; st.pagina = 0;
     $("#paginas").hidden = true;
@@ -381,6 +397,21 @@ function dibujar() {
   const pg = $("#paginas");
   pg.hidden = st.paginas < 2;
   $("#pag-txt").textContent = `Página ${st.pagina + 1} de ${st.paginas}`;
+}
+
+/** El flyer del torneo tal cual, lo más grande posible, con el marco y el logo del club. */
+function dibujarFlyer(c, W, H, M) {
+  const fly = imagenes.flyer;
+  const top = M + 170, pie = 150;
+  const altoMax = H - top - pie, anchoMax = W - 2 * M;
+  const esc = Math.min(anchoMax / fly.width, altoMax / fly.height);
+  const w = fly.width * esc, h = fly.height * esc, x = (W - w) / 2, y = top + (altoMax - h) / 2;
+  c.save(); c.shadowColor = "rgba(91,227,58,.55)"; c.shadowBlur = 40;
+  rr(c, x - 8, y - 8, w + 16, h + 16, 30); c.fillStyle = VERDE; c.fill(); c.restore();
+  c.save(); rr(c, x, y, w, h, 24); c.clip(); c.drawImage(fly, x, y, w, h); c.restore();
+  c.fillStyle = "rgba(91,227,58,.5)"; c.fillRect(M, H - pie + 20, W - 2 * M, 2);
+  c.fillStyle = "#fff"; c.font = F(700, 28); c.fillText("Info e inscripción en", M, H - pie + 70);
+  c.fillStyle = VERDE; c.font = F(800, 32, "M"); c.fillText(CLUB.sitio ? CLUB.sitio.replace(/^https?:\/\//, "") : "rinconpadel.com.ar", M, H - pie + 110);
 }
 
 /** Tarjeta "¡Anotate!": el flyer del torneo bien grande + datos y dónde inscribirse. */
@@ -535,7 +566,7 @@ async function descargar() {
 }
 
 async function compartir(soloWhatsApp = false) {
-  const texto = st.tipo === "invitacion" ? textoInvitacion(st.torneo, enlaceTorneo()) : `${st.torneo.nombre} · ${subtitulo().tag.toLowerCase()} · ${enlaceTorneo()}`;
+  const texto = st.tipo === "invitacion" || st.tipo === "flyer" ? textoInvitacion(st.torneo, enlaceTorneo()) : `${st.torneo.nombre} · ${subtitulo().tag.toLowerCase()} · ${enlaceTorneo()}`;
   try {
     const blob = await comoBlob();
     const archivo = new File([blob], nombreArchivo(), { type: "image/png" });
