@@ -62,7 +62,7 @@ function formTorneo(t = null) {
         <div class="campo"><label>Zonas de 4</label><select name="formato_zonas">
           <option value="gp" ${(t?.formato_zonas || "gp") === "gp" ? "selected" : ""}>Ganadores vs ganadores / perdedores vs perdedores</option>
           <option value="todos" ${t?.formato_zonas === "todos" ? "selected" : ""}>Todos contra todos</option></select></div>
-        <div class="campo"><label>Duración partido (min)</label><input type="number" name="duracion_partido_min" min="30" step="5" value="${t?.duracion_partido_min || 75}"></div>
+        <div class="campo"><label>Duración partido (min)</label><input type="number" name="duracion_partido_min" min="10" max="240" step="1" value="${t?.duracion_partido_min || 75}"></div>
       </div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="ventaja_primero" ${t?.ventaja_primero === false ? "" : "checked"}> El 1º de cada zona de 4 arranca la llave una ronda más adelante</label>
       <div class="campo"><label>Flyer del torneo</label>
@@ -108,6 +108,9 @@ async function abrirTorneo(id) {
 async function recargar() {
   const t = ctx.torneo;
   [ctx.insc, ctx.zonas, ctx.partidos] = await Promise.all([S.listarInscripcionesAdmin(t.id), S.listarZonas(t.id), S.listarPartidos(t.id)]);
+  // Lugares "2º Zona A" de la llave: si la zona ya terminó, se completan con la pareja.
+  const cambios = await S.resolverOrigenesLlave(t.id, ctx.zonas, ctx.partidos).catch(() => 0);
+  if (cambios) ctx.partidos = await S.listarPartidos(t.id);
 }
 
 const nombre = (id) => (id ? S.nombrePareja(ctx.insc.find((i) => i.id === id)) || "Pareja" : "A definir");
@@ -393,7 +396,8 @@ function editarPosiciones({ zona, tabla, clasifican }) {
 /* ---------------- Fixture / horarios ---------------- */
 function fixture() {
   const t = ctx.torneo;
-  const sinHorario = ctx.partidos.filter((p) => !p.inicio && !p.bye && p.pareja1 && p.pareja2 && !p.sets).length;
+  const sinHorario = ctx.partidos.filter((p) => !p.inicio && !p.bye && !p.sets && ((p.pareja1 && p.pareja2) || p.zona_ronda === 2 || p.fase === "llave")).length;
+  const dur = Number(t.duracion_partido_min) || 75;
   const dias = [];
   for (let f = t.fecha_inicio; f <= (t.fecha_fin || t.fecha_inicio); f = sumarDias(f, 1)) dias.push(f);
   const programados = ctx.partidos.filter((p) => p.inicio).sort((a, b) => (a.inicio > b.inicio ? 1 : -1));
@@ -403,7 +407,11 @@ function fixture() {
   const vs = (p) => `${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))} vs ${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}`;
   $("#seccion").innerHTML = `
     <form class="tarjeta form" id="f-fix">
-      <p style="margin:0"><strong>🎲 Automático:</strong> hay <strong>${sinHorario}</strong> partidos sin horario (todas las categorías). Elegí los horarios de cada día del torneo: se asignan partidos de ${t.duracion_partido_min || 75} min y la cancha queda bloqueada en Turnos.</p>
+      <p style="margin:0"><strong>🎲 Automático:</strong> hay <strong>${sinHorario}</strong> partidos sin horario (todas las categorías). Elegí los horarios de cada día del torneo y cuánto dura cada partido: se asignan uno detrás de otro y la cancha queda bloqueada en Turnos.</p>
+      <div class="campo" style="max-width:320px"><label>Duración de cada partido (minutos)</label>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="number" name="duracion" min="10" max="240" step="1" value="${dur}" required style="max-width:110px">
+        ${[30, 40, 45, 60].map((n) => `<button type="button" class="btn btn--chico ${n === dur ? "btn--secundario" : "btn--fantasma"}" data-dur="${n}">${n}</button>`).join("")}</div>
+        <small class="texto-suave">Se guarda en el torneo y se usa también en "Poner horario".</small></div>
       ${dias.map((d, i) => `<div class="fila-fix">
         <div class="campo"><label>Día</label><input type="date" name="fecha${i}" value="${d}"></div>
         <div class="campo"><label>Desde</label><input type="time" name="desde${i}" value="${i === 0 ? "18:00" : "09:00"}"></div>
@@ -419,22 +427,43 @@ function fixture() {
         <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-horario="${p.id}">🕒 Poner horario</button></div></div>`).join("") || `<div class="vacio">${ctx.partidos.some((p) => p.categoria === ctx.categoria) ? "Todos los partidos de esta categoría ya tienen horario." : "Todavía no hay partidos: primero armá las zonas."}</div>`}</div></section>
     <section class="seccion"><h3>Cronograma</h3><div class="lista">${programados.map((p) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(p.inicio, p.fin))}</span><span class="item__sub">${escapar(p.categoria)} · ${escapar(S.etapaPartido(p, ctx.zonas))} · ${vs(p)}</span></div>
       <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-horario="${p.id}">Cambiar horario</button></div></div>`).join("") || `<div class="vacio">Sin partidos programados.</div>`}</div></section>`;
-  $("#seccion").onclick = (e) => { const b = e.target.closest("[data-horario]"); if (b) formHorarioPartido(ctx.partidos.find((x) => x.id === b.dataset.horario)); };
+  $("#seccion").onclick = (e) => {
+    const d = e.target.closest("[data-dur]");
+    if (d) {
+      $("#f-fix").duracion.value = d.dataset.dur;
+      $("#f-fix").querySelectorAll("[data-dur]").forEach((x) => { x.classList.toggle("btn--secundario", x === d); x.classList.toggle("btn--fantasma", x !== d); });
+      return;
+    }
+    const b = e.target.closest("[data-horario]");
+    if (b) formHorarioPartido(ctx.partidos.find((x) => x.id === b.dataset.horario));
+  };
   $("#avisar").onclick = avisosWhatsApp;
   $("#f-fix").onsubmit = (e) => {
     e.preventDefault();
     const d = datosFormulario(e.target);
     const jornadas = dias.map((_, i) => ({ fecha: d["fecha" + i], desde: d["desde" + i], hasta: d["hasta" + i] === "23:59" ? "00:00" : d["hasta" + i] })).filter((j) => j.fecha && j.desde && j.hasta);
+    const minutos = Number(d.duracion);
+    if (!(minutos >= 10 && minutos <= 240)) return toast("Poné una duración entre 10 y 240 minutos.", "error");
     conBoton(e.submitter, async () => {
-      const r = await S.programarFixture(t, jornadas, { reprogramar: !!d.reprogramar });
+      if (minutos !== dur) ctx.torneo = { ...t, ...((await S.guardarDuracionPartidos(t, minutos)) || {}), duracion_partido_min: minutos };
+      const r = await S.programarFixture(ctx.torneo, jornadas, { reprogramar: !!d.reprogramar, duracion: minutos });
       await refrescar(r.sinLugar.length ? `Se programaron ${r.asignados.length}. Faltan lugares para ${r.sinLugar.length} partidos: ampliá los horarios.` : `Se programaron ${r.asignados.length} partidos.`);
     });
   };
 }
 
 function formHorarioPartido(p) {
-  const dur = Number(ctx.torneo.duracion_partido_min) || 75;
+  const durTorneo = Number(ctx.torneo.duracion_partido_min) || 75;
+  const dur = p.inicio && p.fin ? Math.round((new Date(p.fin) - new Date(p.inicio)) / 60000) || durTorneo : durTorneo;
   let fecha = ctx.torneo.fecha_inicio, hora = "18:00";
+  // Sin horario: propone el final del último partido programado (para cargar el cronograma en orden, rápido).
+  const ultimo = ctx.partidos.filter((x) => x.fin && x.id !== p.id).sort((a, b) => (a.fin > b.fin ? -1 : 1))[0];
+  if (!p.inicio && ultimo) {
+    const loc = new Date(new Date(ultimo.fin).getTime() - 3 * 3600000);
+    hora = loc.toISOString().slice(11, 16);
+    if (loc.getUTCHours() < 6) loc.setUTCDate(loc.getUTCDate() - 1);
+    fecha = loc.toISOString().slice(0, 10);
+  }
   if (p.inicio) {
     const loc = new Date(new Date(p.inicio).getTime() - 3 * 3600000);
     if (loc.getUTCHours() < 6) loc.setUTCDate(loc.getUTCDate() - 1);
@@ -445,7 +474,8 @@ function formHorarioPartido(p) {
     <p style="margin:0"><strong>${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))}</strong> vs <strong>${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}</strong></p>
     <div class="fila-2"><div class="campo"><label>Día</label><input type="date" name="fecha" value="${fecha}" required></div>
     <div class="campo"><label>Hora</label><input type="time" name="hora" step="300" value="${hora}" required></div></div>
-    <p class="texto-suave" style="margin:0;font-size:.85rem">Duración ${dur} min. Si el horario cae fuera de las jornadas del torneo, bloqueá la cancha desde el panel.</p>
+    <div class="campo"><label>Duración (minutos)</label><input type="number" name="duracion" min="10" max="240" step="1" value="${dur}" required></div>
+    <p class="texto-suave" style="margin:0;font-size:.85rem">Si el horario cae fuera de las jornadas del torneo, bloqueá la cancha desde el panel.</p>
     <div class="acciones-fila" style="justify-content:space-between">
       ${p.inicio ? `<button class="btn btn--fantasma" type="button" id="hp-quitar">Dejar sin horario</button>` : "<span></span>"}
       <button class="btn btn--primario" type="submit">Guardar</button></div></form>` });
@@ -454,7 +484,9 @@ function formHorarioPartido(p) {
   f.onsubmit = (e) => {
     e.preventDefault();
     const d = datosFormulario(f);
-    conBoton(e.submitter, async () => { await S.cambiarHorarioPartido(p, d.fecha, d.hora, dur); m.cerrar(); refrescar("Horario cambiado."); });
+    const minutos = Number(d.duracion);
+    if (!(minutos >= 10 && minutos <= 240)) return toast("Poné una duración entre 10 y 240 minutos.", "error");
+    conBoton(e.submitter, async () => { await S.cambiarHorarioPartido(p, d.fecha, d.hora, minutos); m.cerrar(); refrescar("Horario cambiado."); });
   };
 }
 
@@ -660,22 +692,30 @@ async function editorLlave(inicial) {
   const sugeridos = await S.clasificadosSugeridos(ctx.torneo, ctx.categoria);
   const potencia = (n) => { let x = 1; while (x < n) x *= 2; return x; };
   let cruces = inicial || sugeridos || Array.from({ length: Math.max(1, potencia(Math.min(todas.length, 32)) / 2) }, () => [null, null]);
+  // Lugares por posición de zona ("2º Zona A"): sirven para armar la llave antes de que terminen las zonas.
+  const zonasCat = ctx.zonas.filter((z) => z.categoria === ctx.categoria).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const refs = zonasCat.flatMap((z) => (z.parejas || []).map((_, i) => ({ valor: `${S.REF_ZONA}${z.nombre}#${i + 1}`, texto: `${i + 1}º ${z.nombre}` })));
+  const textoLugar = (v) => (v && v.startsWith(S.REF_ZONA) ? S.textoOrigen(v.slice(S.REF_ZONA.length)) : S.nombrePareja(todas.find((i) => i.id === v)) || "");
+  const extra = { zonas: ctx.zonas, partidos: ctx.partidos };
   const m = modal({ titulo: `Llave de ${ctx.categoria} a mano`, contenido: `<div id="el"></div>` });
   m.nodo.closest("dialog").classList.add("modal--ancho");
-  const ops = (sel) => `<option value="">Pasa directo (sin rival)</option>${todas.map((i) => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${escapar(S.nombrePareja(i))}</option>`).join("")}`;
+  const ops = (sel) => `<option value="">— Vacío (el otro pasa directo) —</option>
+    ${refs.length ? `<optgroup label="Posición de zona (se completa sola)">${refs.map((r) => `<option value="${escapar(r.valor)}" ${r.valor === sel ? "selected" : ""}>${escapar(r.texto)}</option>`).join("")}</optgroup>` : ""}
+    <optgroup label="Pareja">${todas.map((i) => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${escapar(S.nombrePareja(i))}</option>`).join("")}</optgroup>`;
   const pintar = () => {
     const usadas = cruces.flat().filter(Boolean);
     const repetidas = new Set(usadas.filter((x, i) => usadas.indexOf(x) !== i));
     let previa = "";
     try {
-      const plan = S.planLlaveManual(ctx.torneo, ctx.categoria, cruces);
+      const plan = S.planLlaveManual(ctx.torneo, ctx.categoria, cruces, extra);
       previa = `<div class="el-previa">${dibujarLlave(S.rondasDeLlave(plan.filas.map((f, i) => ({ ...f, id: "pv-" + i })), ctx.categoria), nombre)}</div>`;
     } catch (err) {
       previa = `<p class="texto-suave el-aviso">${escapar(err.message)}</p>`;
     }
     const tam = [1, 2, 4, 8, 16].filter((n) => n <= Math.max(1, potencia(todas.length) / 2) || n === cruces.length);
     m.nodo.querySelector("#el").innerHTML = `
-      <p class="texto-suave" style="margin-top:0">Elegí las parejas de cada partido de la primera ronda, de arriba hacia abajo. "Pasa directo" deja a la otra pareja en la ronda siguiente.</p>
+      <p class="texto-suave" style="margin-top:0">Elegí quién juega cada partido de la primera ronda, de arriba hacia abajo. Podés poner una pareja o una <strong>posición de zona</strong> ("2º Zona A"), que se completa sola cuando la zona termina, así la llave y sus horarios quedan listos desde antes.
+      Si dejás un lugar <strong>vacío</strong>, la otra pareja pasa directo a la ronda siguiente; un partido con los dos lugares vacíos no se juega (así un 1º puede entrar recién en cuartos o semis).</p>
       <div class="ez-herr"><span>Partidos en la primera ronda:</span>
         <div class="segmentado" id="el-tam">${tam.map((n) => `<button type="button" data-n="${n}" aria-pressed="${n === cruces.length}">${n}</button>`).join("")}</div>
         <span class="ez-herr__sep"></span>
@@ -688,7 +728,7 @@ async function editorLlave(inicial) {
         <span class="el-cruce__vs">vs</span>
         <select data-i="${i}" data-l="1" class="${repetidas.has(b) ? "el-rep" : ""}" aria-label="Partido ${i + 1}, pareja de abajo">${ops(b)}</select>
       </div>`).join("")}</div>
-      ${todas.length - new Set(usadas).size > 0 ? `<p class="texto-suave" style="font-size:.85rem">Sin ubicar: ${todas.filter((i) => !usadas.includes(i.id)).map((i) => escapar(S.nombrePareja(i))).join(", ")}</p>` : ""}
+      ${usadas.length ? `<p class="texto-suave" style="font-size:.85rem">En la llave (${usadas.length}): ${usadas.map((v) => escapar(textoLugar(v))).join(", ")}</p>` : ""}
       <h4 style="margin:14px 0 6px">Vista previa</h4>${previa}
       <div class="acciones-fila carga-clases__pie" style="justify-content:flex-end;margin-top:12px">
         <button class="btn btn--fantasma" type="button" id="el-cancelar">Cancelar</button>
@@ -714,7 +754,7 @@ async function editorLlave(inicial) {
     if (b.id === "el-cancelar") return m.cerrar();
     if (b.id === "el-ok") {
       let plan;
-      try { plan = S.planLlaveManual(ctx.torneo, ctx.categoria, cruces); } catch (err) { return toast(err.message, "error"); }
+      try { plan = S.planLlaveManual(ctx.torneo, ctx.categoria, cruces, extra); } catch (err) { return toast(err.message, "error"); }
       conBoton(b, async () => {
         await S.guardarLlave(ctx.torneo, ctx.categoria, plan.filas);
         m.cerrar();
@@ -730,7 +770,7 @@ function llave() {
   $("#seccion").innerHTML = `<div class="tarjeta" style="display:grid;gap:10px;margin-bottom:14px">
       <p style="margin:0">Cuando terminen las zonas, generá la llave con los que pasan de cada zona. Se evita que dos parejas de la misma zona se crucen temprano.
       ${ctx.torneo.ventaja_primero === false ? "" : "Los 1º de zonas de 4 arrancan una ronda más adelante."}</p>
-      <p class="texto-suave" style="margin:0;font-size:.85rem">Para cambiar a mano quién juega un partido, tocá "Cambiar" en ese partido.</p>
+      <p class="texto-suave" style="margin:0;font-size:.85rem">Con "Armar a mano" elegís vos los cruces, también antes de que terminen las zonas ("2º Zona A vs 2º Zona C"). Para cambiar quién juega un partido puntual, tocá "Cambiar" en ese partido. Si rearmás la llave, cada partido conserva su horario.</p>
       <div class="chips"><button class="btn btn--primario btn--chico" id="gen">${rondas.length ? "Regenerar automática" : "🎲 Generar automática"}</button><button class="btn btn--secundario btn--chico" id="gen-mano">${rondas.length ? "✋ Rearmar a mano" : "✋ Armar a mano"}</button>${rondas.length ? `<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="borrar-llave">Borrar llave</button>` : ""}</div></div>
     ${dibujarLlave(rondas, nombre, { editable: true })}`;
   $("#gen").onclick = async (e) => {
@@ -739,7 +779,8 @@ function llave() {
   };
   $("#gen-mano").onclick = async () => {
     if (rondas.length && !(await confirmar("Al guardar se reemplaza la llave actual con sus resultados. ¿Seguir?", { peligro: true, si: "Armar a mano" }))) return;
-    conBoton($("#gen-mano"), () => editorLlave(rondas.length ? rondas[0].partidos.map((p) => [p.pareja1, p.pareja2]) : null));
+    const lugar = (p, k) => (p["origen" + k] ? S.REF_ZONA + p["origen" + k] : p["pareja" + k]);
+    conBoton($("#gen-mano"), () => editorLlave(rondas.length ? rondas[0].partidos.map((p) => [lugar(p, 1), lugar(p, 2)]) : null));
   };
   $("#borrar-llave")?.addEventListener("click", async (e) => {
     if (!(await confirmar(`¿Borrar la llave de ${ctx.categoria} con sus resultados? Las zonas no se tocan.`, { peligro: true, si: "Borrar llave" }))) return;

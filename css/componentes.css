@@ -458,3 +458,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
   .llave { justify-content: safe center; }
 }
 .modal .llave-envoltura { width: auto; left: auto; transform: none; }
+
+/* Llave: huecos de llaves desparejas y nombre del partido (Octavos 1, Cuartos 3) */
+.llave__partido--hueco { visibility: hidden; min-height: 40px; }
+.llave__nombre-partido { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--verde, #5be33a); padding: 4px 10px 0; }

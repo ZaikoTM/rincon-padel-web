@@ -167,3 +167,16 @@ test("llave con ventaja: los 1º de zona de 4 saltean la primera ronda", () => {
   // nadie de la misma zona se cruza en su primer partido
   for (const p of rondas[1].partidos) if (p.pareja1 && p.pareja2) assert.notEqual(p.pareja1[0], p.pareja2[0]);
 });
+
+test("llave a mano despareja: 9 clasificados con lugares vacíos y byes encadenados", async () => {
+  const { llaveDesdeCruces } = await import("../js/padel/llaves.js");
+  const c = [["A1", null], ["A2", "C2"], ["C1", null], ["D2", "B3"], ["B1", null], [null, null], ["D1", null], ["B2", null]];
+  const { rondas } = llaveDesdeCruces(c);
+  const reales = rondas.flatMap((r) => r.partidos).filter((p) => !p.bye);
+  assert.deepEqual(reales.map((p) => p.nombre), ["Octavos 1", "Octavos 2", "Cuartos 1", "Cuartos 2", "Cuartos 3", "Semifinal 1", "Semifinal 2", "Final"]);
+  const sf2 = reales.find((p) => p.nombre === "Semifinal 2");
+  assert.equal(sf2.pareja1, "B1");
+  const c3 = reales.find((p) => p.nombre === "Cuartos 3");
+  assert.deepEqual([c3.pareja1, c3.pareja2, c3.siguiente, c3.slot], ["D1", "B2", "R2-1", 2]);
+  assert.throws(() => llaveDesdeCruces([["A", "B"], [null, null]]), /no hay final/);
+});

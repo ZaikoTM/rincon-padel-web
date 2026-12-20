@@ -45,7 +45,7 @@ export async function guardarTorneo(t) {
     precio_inscripcion: Number(t.precio_inscripcion) || 0,
     categorias: (Array.isArray(t.categorias) ? t.categorias : String(t.categorias || "").split(/[,\s]+/)).map((c) => c.trim().toUpperCase()).filter(Boolean),
     afiche_url: t.afiche_url || "",
-    duracion_partido_min: Number(t.duracion_partido_min) || 75,
+    duracion_partido_min: Math.min(240, Math.max(10, Math.round(Number(t.duracion_partido_min) || 75))),
     es_puntuable: t.es_puntuable !== false && t.es_puntuable !== "false",
     formato_partido: t.formato_partido === "americano4" ? "americano4" : "tradicional",
     formato_zonas: t.formato_zonas === "todos" ? "todos" : "gp",
@@ -116,6 +116,7 @@ export const nombrePareja = (i) => (i ? `${i.jugador1} / ${i.jugador2}` : "");
 
 /** Texto para un lugar todavía vacío de un partido (ej. "Ganador 1º vs 4º"). */
 export function lugarVacio(p, k) {
+  if (p["etiqueta" + k]) return p["etiqueta" + k];
   if (p.zona_cruce === "ganadores") return k === 1 ? "Ganador 1º vs 4º" : "Ganador 2º vs 3º";
   if (p.zona_cruce === "perdedores") return k === 1 ? "Perdedor 1º vs 4º" : "Perdedor 2º vs 3º";
   return p.bye ? "—" : "A definir";
@@ -123,7 +124,7 @@ export function lugarVacio(p, k) {
 
 /** Nombre de la etapa de un partido (Zona A · Ganadores, Cuartos, etc.). */
 export function etapaPartido(p, zonas) {
-  if (p.fase === "llave") return p.ronda_nombre || "Llave";
+  if (p.fase === "llave") return p.nombre_partido || p.ronda_nombre || "Llave";
   const z = zonas.find((x) => x.id === p.zona_id);
   const extra = p.zona_cruce === "ganadores" ? " · Ganadores" : p.zona_cruce === "perdedores" ? " · Perdedores" : "";
   return (z?.nombre || "Zona") + extra;
@@ -244,7 +245,16 @@ export function tablasDeZonas(zonas, partidos) {
 
 /** El admin define a mano el orden final de una zona y cuántos pasan. posiciones = null vuelve al cálculo automático. */
 export async function guardarPosicionesZona(zona, posiciones, clasifican) {
-  return repo.actualizar("zonas", zona.id, { posiciones: posiciones && posiciones.length ? posiciones : null, clasifican: Number(clasifican) || null });
+  const r = await repo.actualizar("zonas", zona.id, { posiciones: posiciones && posiciones.length ? posiciones : null, clasifican: Number(clasifican) || null });
+  await resolverOrigenesLlave(zona.torneo_id).catch((e) => console.warn("llave", e));
+  return r;
+}
+
+/** Cambia la duración de los partidos del torneo (minutos, la que quiera el admin). */
+export async function guardarDuracionPartidos(torneo, minutos) {
+  const m = Math.round(Number(minutos));
+  if (!(m >= 10 && m <= 240)) throw new Error("Poné una duración entre 10 y 240 minutos.");
+  return repo.actualizar("torneos", torneo.id, { duracion_partido_min: m });
 }
 
 /**
@@ -252,8 +262,8 @@ export async function guardarPosicionesZona(zona, posiciones, clasifican) {
  * jornadas: [{fecha, desde:"HH:MM", hasta:"HH:MM"}] (hasta puede pasar medianoche, ej. "01:00").
  * Bloquea la cancha en Turnos para esas jornadas.
  */
-export async function programarFixture(torneo, jornadas, { categoria = null, reprogramar = false } = {}) {
-  const duracion = Number(torneo.duracion_partido_min) || 75;
+export async function programarFixture(torneo, jornadas, { categoria = null, reprogramar = false, duracion: durElegida = null } = {}) {
+  const duracion = Number(durElegida) || Number(torneo.duracion_partido_min) || 75;
   const todos = await listarPartidos(torneo.id);
   const candidatos = todos
     .filter((p) => !p.bye && ((p.pareja1 && p.pareja2) || p.zona_ronda === 2 || p.fase === "llave") && !(p.sets && p.sets.length))
@@ -315,6 +325,7 @@ export async function cargarResultado(partido, texto, todosLosPartidos, torneo =
     const zona = await repo.obtener("zonas", "id", partido.zona_id);
     if (zona && esZonaGP(zona)) await sincronizarZonaGP(zona);
   }
+  if (partido.fase === "zona") await resolverOrigenesLlave(partido.torneo_id).catch((e) => console.warn("llave", e));
   if (partido.fase === "llave" && partido.siguiente) {
     const sig = todosLosPartidos.find((p) => p.torneo_id === partido.torneo_id && p.categoria === partido.categoria && p.fase === "llave" && p.llave_id === partido.siguiente);
     if (sig) await repo.actualizar("partidos", sig.id, { [partido.slot === 1 ? "pareja1" : "pareja2"]: g });
@@ -340,7 +351,12 @@ export async function quitarFotoPartido(partido, url) {
 
 /** El admin cambia a mano quién juega un partido de la llave (ej. corregir quién pasa). */
 export async function editarParejasPartido(partido, pareja1, pareja2) {
-  return repo.actualizar("partidos", partido.id, { pareja1: pareja1 || null, pareja2: pareja2 || null });
+  const cambios = { pareja1: pareja1 || null, pareja2: pareja2 || null };
+  // Si el admin elige a mano una pareja distinta en un lugar "2º Zona A", ese lugar deja de llenarse solo.
+  for (const k of [1, 2]) {
+    if (partido["origen" + k] && cambios["pareja" + k] && cambios["pareja" + k] !== partido["pareja" + k]) cambios["origen" + k] = null;
+  }
+  return repo.actualizar("partidos", partido.id, cambios);
 }
 
 export async function borrarResultado(partido, todosLosPartidos = []) {
@@ -402,28 +418,106 @@ export async function planLlave(torneo, categoria) {
   const byes = byesDisponibles(clasificados.length);
   const sembrados = sembrarDesdeZonas(clasificados).map((c) => c.pareja);
   const { rondas } = armarLlave(sembrados);
-
-  const filas = rondas.flatMap((r) =>
-    r.partidos.map((p) => ({
-      torneo_id: torneo.id, categoria, fase: "llave", llave_id: p.id, ronda: p.ronda, ronda_nombre: r.nombre, pos: p.pos,
-      siguiente: p.siguiente, slot: p.slot, pareja1: p.pareja1, pareja2: p.pareja2, bye: p.bye,
-      estado: p.bye ? "finalizado" : "programado", sets: null, ganador: p.bye ? p.pareja1 ?? p.pareja2 : null,
-    }))
-  );
+  const filas = filasDeLlave(torneo, categoria, rondas);
   return { filas, rondasDetalle: rondas, rondas: rondas.length, partidos: filas.filter((f) => !f.bye).length, clasificados: clasificados.length, ventajas, sinBye: Math.max(0, ventajas - byes) };
 }
 
+/** Prefijo de los lugares de la llave que se llenan con una posición de zona: "zona:Zona A#2" = 2º de la Zona A. */
+export const REF_ZONA = "zona:";
+const esRefZona = (x) => typeof x === "string" && x.startsWith(REF_ZONA);
+/** "Zona A#2" → "2º Zona A" */
+export function textoOrigen(origen) {
+  const [zona, pos] = String(origen || "").split("#");
+  return zona && pos ? `${pos}º ${zona}` : "";
+}
+
+/**
+ * Pasa la llave armada (padel/llaves.js) a filas de la tabla partidos.
+ * Un lugar que todavía no se sabe queda con etiqueta ("2º Zona A", "Ganador Octavos 1") y, si viene de una zona,
+ * con origen ("Zona A#2") para completarse solo cuando la zona termina.
+ */
+function filasDeLlave(torneo, categoria, rondas) {
+  const todos = rondas.flatMap((r) => r.partidos.map((p) => ({ ...p, rondaNombre: r.nombre })));
+  return todos.map((p) => {
+    const fila = {
+      torneo_id: torneo.id, categoria, fase: "llave", llave_id: p.id, ronda: p.ronda, ronda_nombre: p.rondaNombre, pos: p.pos,
+      nombre_partido: p.bye ? null : p.nombre || p.rondaNombre,
+      siguiente: p.siguiente, slot: p.slot, bye: p.bye, estado: p.bye ? "finalizado" : "programado", sets: null, ganador: null,
+      pareja1: null, pareja2: null, origen1: null, origen2: null, etiqueta1: null, etiqueta2: null,
+    };
+    for (const k of [1, 2]) {
+      const v = p["pareja" + k];
+      if (esRefZona(v)) {
+        fila["origen" + k] = v.slice(REF_ZONA.length);
+        fila["etiqueta" + k] = textoOrigen(fila["origen" + k]);
+      } else if (v) {
+        fila["pareja" + k] = v;
+      } else if (!p.bye) {
+        const previo = todos.find((x) => !x.bye && x.siguiente === p.id && x.slot === k);
+        if (previo) fila["etiqueta" + k] = `Ganador ${previo.nombre || previo.rondaNombre}`;
+      }
+    }
+    if (p.bye && !p.vacio) fila.ganador = fila.pareja1 ?? fila.pareja2;
+    if (p.vacio) fila.etiqueta1 = fila.etiqueta2 = null;
+    return fila;
+  });
+}
+
 /** Llave armada a mano (vista previa, sin guardar): cruces de primera ronda elegidos por el admin. */
-export function planLlaveManual(torneo, categoria, cruces) {
+export function planLlaveManual(torneo, categoria, cruces, { zonas = [], partidos = [] } = {}) {
   const { rondas } = llaveDesdeCruces(cruces);
-  const filas = rondas.flatMap((r) =>
-    r.partidos.map((p) => ({
-      torneo_id: torneo.id, categoria, fase: "llave", llave_id: p.id, ronda: p.ronda, ronda_nombre: r.nombre, pos: p.pos,
-      siguiente: p.siguiente, slot: p.slot, pareja1: p.pareja1, pareja2: p.pareja2, bye: p.bye,
-      estado: p.bye ? "finalizado" : "programado", sets: null, ganador: p.bye ? p.pareja1 ?? p.pareja2 : null,
-    }))
-  );
+  const filas = completarOrigenes(filasDeLlave(torneo, categoria, rondas), zonas, partidos);
   return { filas, partidos: filas.filter((f) => !f.bye).length };
+}
+
+/** Completa en las filas (sin guardar) los lugares "2º Zona A" de zonas que ya terminaron. */
+function completarOrigenes(filas, zonas, partidos) {
+  if (!zonas.length) return filas;
+  const tablas = tablasDeZonas(zonas, partidos);
+  return filas.map((f) => {
+    const g = { ...f };
+    for (const k of [1, 2]) {
+      const id = parejaDeOrigen(g["origen" + k], tablas.filter((t) => t.zona.categoria === f.categoria));
+      if (id && !(g.sets && g.sets.length)) g["pareja" + k] = id;
+    }
+    if (g.bye && (g.pareja1 || g.pareja2)) g.ganador = g.pareja1 ?? g.pareja2;
+    return g;
+  });
+}
+
+function parejaDeOrigen(origen, tablas) {
+  if (!origen) return null;
+  const [zona, pos] = origen.split("#");
+  const t = tablas.find((x) => x.zona.nombre === zona);
+  if (!t || !t.terminada) return null;
+  return t.tabla[Number(pos) - 1]?.pareja || null;
+}
+
+/**
+ * Llaves con lugares "2º Zona A": cuando la zona termina (o el admin fija las posiciones a mano),
+ * pone la pareja que corresponde. Si la zona se corrige, la cambia mientras ese partido no tenga resultado.
+ * Devuelve cuántos partidos cambió.
+ */
+export async function resolverOrigenesLlave(torneoId, zonas = null, partidos = null) {
+  zonas = zonas || (await listarZonas(torneoId));
+  partidos = partidos || (await listarPartidos(torneoId));
+  const conOrigen = partidos.filter((p) => p.fase === "llave" && (p.origen1 || p.origen2));
+  if (!conOrigen.length || !zonas.length) return 0;
+  const tablas = tablasDeZonas(zonas, partidos);
+  let cambios = 0;
+  for (const p of conOrigen) {
+    if (p.sets && p.sets.length) continue;
+    const delta = {};
+    for (const k of [1, 2]) {
+      const id = parejaDeOrigen(p["origen" + k], tablas.filter((t) => t.zona.categoria === p.categoria));
+      if (id && p["pareja" + k] !== id) delta["pareja" + k] = id;
+    }
+    if (!Object.keys(delta).length) continue;
+    if (p.bye) delta.ganador = delta.pareja1 ?? delta.pareja2;
+    await repo.actualizar("partidos", p.id, delta);
+    cambios++;
+  }
+  return cambios;
 }
 
 /** Clasificados sugeridos (si las zonas terminaron), en orden de siembra; si no, null. */
@@ -438,8 +532,12 @@ export async function clasificadosSugeridos(torneo, categoria) {
 
 /** Guarda una llave ya revisada (reemplaza la anterior de la categoría). */
 export async function guardarLlave(torneo, categoria, filas) {
+  // Si la llave se rearma, cada partido conserva el horario que ya tenía (mismo lugar en el cuadro).
+  const antes = (await listarPartidos(torneo.id)).filter((p) => p.fase === "llave" && p.categoria === categoria && p.inicio);
+  const horario = new Map(antes.map((p) => [p.llave_id, { inicio: p.inicio, fin: p.fin }]));
+  const nuevas = filas.map((f) => (!f.bye && !f.inicio && horario.has(f.llave_id) ? { ...f, ...horario.get(f.llave_id) } : f));
   await repo.borrarDonde("partidos", { torneo_id: torneo.id, categoria, fase: "llave" });
-  await repo.insertarVarios("partidos", filas);
+  await repo.insertarVarios("partidos", nuevas);
 }
 
 export async function generarLlaveDesdeZonas(torneo, categoria) {

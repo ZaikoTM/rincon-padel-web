@@ -99,7 +99,10 @@ export function generarLlave(sembrados, tamanio = potenciaDe2(sembrados.length))
 
 /**
  * Llave armada a mano: `cruces` son los partidos de la primera ronda, en orden de arriba hacia abajo,
- * cada uno [pareja1, pareja2] (null = pasa directo). La cantidad de cruces tiene que ser potencia de 2.
+ * cada uno [pareja1, pareja2]. null = lugar vacío: si el rival existe, pasa directo a la ronda siguiente.
+ * Un cruce con los dos lugares vacíos no se juega (sirve para llaves "desparejas", ej. 9 parejas donde
+ * el 1º de una zona entra recién en semifinales). La cantidad de cruces tiene que ser potencia de 2.
+ * Las parejas pueden ser ids o referencias de zona ("zona:Zona A#2"): se tratan igual.
  */
 export function llaveDesdeCruces(cruces) {
   const n = cruces.length;
@@ -107,7 +110,6 @@ export function llaveDesdeCruces(cruces) {
   const usadas = cruces.flat().filter(Boolean);
   if (usadas.length < 2) throw new Error("Elegí al menos 2 parejas.");
   if (new Set(usadas).size !== usadas.length) throw new Error("Hay una pareja repetida en dos cruces.");
-  if (cruces.some(([a, b]) => !a && !b)) throw new Error("Hay un cruce sin parejas. Completalo o elegí menos cruces.");
   return construirLlave(cruces.flat().map((x) => x || null));
 }
 
@@ -126,6 +128,7 @@ function construirLlave(slots) {
         pareja1: r === 0 ? slots[i * 2] : null,
         pareja2: r === 0 ? slots[i * 2 + 1] : null,
         bye: false,
+        vacio: false,
         siguiente: enRonda > 1 ? `R${r + 1}-${Math.floor(i / 2)}` : null,
         slot: enRonda > 1 ? (i % 2 === 0 ? 1 : 2) : null,
       });
@@ -135,13 +138,48 @@ function construirLlave(slots) {
     r++;
   }
 
-  // Byes: si en primera ronda falta un rival, la pareja pasa directo.
+  // 1) Qué partidos no se juegan: en primera ronda, si falta un rival (bye) o faltan los dos (vacío).
+  //    En las rondas siguientes, si uno de los dos partidos que lo alimentan está vacío, también es bye.
   for (const p of rondas[0].partidos) {
-    if (p.pareja1 === null || p.pareja2 === null) {
-      p.bye = true;
+    const n = (p.pareja1 !== null) + (p.pareja2 !== null);
+    p.vacio = n === 0;
+    p.bye = n < 2;
+  }
+  for (let k = 1; k < rondas.length; k++) {
+    for (const p of rondas[k].partidos) {
+      const [f1, f2] = [rondas[k - 1].partidos[p.pos * 2], rondas[k - 1].partidos[p.pos * 2 + 1]];
+      p.vacio = f1.vacio && f2.vacio;
+      p.bye = f1.vacio || f2.vacio;
+    }
+  }
+  const final = rondas[rondas.length - 1].partidos[0];
+  if (final.bye) throw new Error("Con esos cruces no hay final: repartí las parejas en las dos mitades de la llave.");
+
+  // 2) Los que pasan directo avanzan ya (ronda por ronda, así un bye encadenado llega hasta donde juega).
+  for (const ronda of rondas) {
+    for (const p of ronda.partidos) {
+      if (!p.bye || p.vacio) continue;
       const pasa = p.pareja1 ?? p.pareja2;
       if (pasa !== null) avanzar(rondas, p, pasa);
     }
+  }
+
+  // 3) Un partido que se juega y cuyo ganador cae en un bye pasa directo al partido donde de verdad juega.
+  const porId = new Map(rondas.flatMap((x) => x.partidos).map((p) => [p.id, p]));
+  for (const p of porId.values()) {
+    if (p.bye) continue;
+    let sig = p.siguiente ? porId.get(p.siguiente) : null;
+    while (sig && sig.bye) {
+      p.siguiente = sig.siguiente;
+      p.slot = sig.slot;
+      sig = sig.siguiente ? porId.get(sig.siguiente) : null;
+    }
+  }
+
+  // 4) Nombre de cada partido que se juega: "Octavos 1", "Cuartos 3", "Final".
+  for (const ronda of rondas) {
+    const reales = ronda.partidos.filter((p) => !p.bye);
+    reales.forEach((p, i) => { p.nombre = reales.length > 1 ? `${ronda.nombre} ${i + 1}` : ronda.nombre; });
   }
   return { rondas };
 }
