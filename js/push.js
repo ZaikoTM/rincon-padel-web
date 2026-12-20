@@ -98,3 +98,22 @@ export async function desactivarNovedades() {
 
 export const enviarNovedad = (datos) => servidor.push("enviar_novedad", datos);
 export const contarNovedades = () => servidor.push("contar_novedades");
+
+/* ---------- Lista de espera: aviso al celular de ESTE dispositivo cuando se libera ---------- */
+/** Pide permiso, guarda el dispositivo en el servidor y devuelve su endpoint (o lanza un error con el motivo). */
+export async function activarAvisoEspera() {
+  if (esDemo) return "demo";
+  if (esIOS() && !esApp()) throw new Error("En iPhone el aviso al celular funciona con la web instalada (Compartir → Agregar a inicio). Igual te avisamos por WhatsApp.");
+  if (!pushSoportado()) throw new Error("Este navegador no permite avisos. Igual te avisamos por WhatsApp.");
+  const permiso = await Notification.requestPermission();
+  if (permiso !== "granted") throw new Error("No diste permiso para avisos. Igual te avisamos por WhatsApp.");
+  const reg = await registro();
+  await navigator.serviceWorker.ready;
+  const { clave } = await servidor.push("clave");
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(clave) });
+  const dispositivo = `${esIOS() ? "iPhone" : /android/i.test(navigator.userAgent) ? "Android" : "Compu"} · ${new Date().toLocaleDateString("es-AR")}`;
+  await servidor.push("espera_alta", { suscripcion: sub.toJSON(), dispositivo });
+  return sub.endpoint;
+}
+

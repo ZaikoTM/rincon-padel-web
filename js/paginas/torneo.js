@@ -24,7 +24,7 @@ montarLayout();
 
 const cont = $("#torneo");
 const slug = new URLSearchParams(location.search).get("t");
-const ctx = { torneo: null, inscriptos: [], zonas: [], partidos: [], categoria: null, busqueda: "", fotos: [] };
+const ctx = { torneo: null, inscriptos: [], zonas: [], partidos: [], categoria: null, busqueda: "", fotos: [], espera: [] };
 
 const fmtDia = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "short", day: "2-digit", month: "2-digit" });
 const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -48,9 +48,10 @@ const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/
 
 async function recargar() {
   const t = ctx.torneo;
-  [ctx.inscriptos, ctx.zonas, ctx.partidos, ctx.fotos] = await Promise.all([
+  [ctx.inscriptos, ctx.zonas, ctx.partidos, ctx.fotos, ctx.espera] = await Promise.all([
     S.listarInscriptos(t.id), S.listarZonas(t.id), S.listarPartidos(t.id),
     fotosDeTorneos(1000).then((l) => l.filter((f) => f.torneo_id === t.id)).catch(() => []),
+    t.limite_parejas ? S.listarEspera(t.id) : Promise.resolve([]),
   ]);
   if (!ctx.categoria) ctx.categoria = t.categorias[0];
 }
@@ -94,7 +95,7 @@ function pintar() {
     <section class="torneo-cab ${t.afiche_url ? "torneo-cab--flyer" : ""}">
       ${t.afiche_url ? `<button class="torneo-cab__flyer" id="ver-flyer" aria-label="Ver flyer"><img src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}"></button>` : ""}
       <div class="tarjeta tarjeta--destacada" style="display:grid;gap:8px">
-        <span class="estado estado--${t.estado}" style="justify-self:start">${ESTADOS_TORNEO[t.estado]}</span>
+        <span class="estado estado--${t.estado}" style="justify-self:start">${t.estado === "inscripcion" && t.cierre_inscripcion && new Date(t.cierre_inscripcion) <= new Date() ? "Inscripción cerrada" : ESTADOS_TORNEO[t.estado] || t.estado}</span>
         <h1 style="margin:0;font-size:clamp(1.5rem,5vw,2.2rem)">${escapar(t.nombre)}</h1>
         <div class="texto-suave">${rangoFechas(t)} · Rincón Pádel</div>
         <div class="chips">${t.categorias.map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
@@ -206,7 +207,18 @@ function info() {
     <div class="texto-suave">${t.formato_zonas === "todos" ? "Zonas: todos contra todos, pasan los 2 primeros." : `Zonas de 4: 1º vs 4º y 2º vs 3º, después ganadores vs ganadores y perdedores vs perdedores. Pasan 3${t.ventaja_primero === false ? "" : " (el 1º arranca la llave una ronda más adelante)"}. Zonas de 3: todos contra todos, pasan 2.`}</div>
     ${t.limite_parejas ? `<div>Cupo: <strong>${t.limite_parejas}</strong> parejas por categoría</div>` : ""}
     ${t.cierre_inscripcion ? `<div>Cierre de inscripción: <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong></div>` : ""}
+    ${htmlSena(t)}
+    ${t.limite_parejas ? `<div class="texto-suave">Si una categoría se llena, te podés anotar en la <strong>lista de espera</strong>: si se baja una pareja, entra la primera de la lista y le avisamos.</div>` : ""}
   </div>`;
+}
+
+/** Condiciones de la seña (solo torneos que la piden). */
+function htmlSena(t) {
+  if (!S.pideSena(t)) return "";
+  const sena = S.senaPorJugador(t);
+  const total = sena >= Number(t.precio_inscripcion || 0);
+  return `<div class="aviso aviso--sena"><strong>💵 ${total ? "Se abona la inscripción completa" : `Seña de ${formatoPesos(sena)} por jugador`}</strong> para confirmar el lugar.
+    Si se dan de baja <strong>antes del cierre</strong>${t.cierre_inscripcion ? ` (${escapar(fechaHoraTexto(t.cierre_inscripcion))})` : ""}, se devuelve. <strong>Después del cierre, ${total ? "la inscripción" : "la seña"} no se devuelve.</strong></div>`;
 }
 
 
@@ -242,7 +254,8 @@ async function inscribirse() {
         .map((c) => {
           const n = ctx.inscriptos.filter((i) => i.categoria === c).length;
           const lleno = t.limite_parejas && n >= t.limite_parejas;
-          return `<button class="tarjeta cat-opcion" data-cat="${escapar(c)}" type="button" ${lleno ? "disabled" : ""}><strong style="font:800 1.4rem var(--fuente-titulos)">${escapar(c)}</strong><span class="texto-suave" style="font-size:.8rem">${lleno ? "Cupo completo" : `${n}${t.limite_parejas ? `/${t.limite_parejas}` : ""} pareja${n === 1 ? "" : "s"}`}</span></button>`;
+          const enEspera = ctx.espera.filter((e) => e.categoria === c).length;
+          return `<button class="tarjeta cat-opcion ${lleno ? "cat-opcion--espera" : ""}" data-cat="${escapar(c)}" ${lleno ? 'data-espera="1"' : ""} type="button"><strong style="font:800 1.4rem var(--fuente-titulos)">${escapar(c)}</strong><span class="texto-suave" style="font-size:.8rem">${lleno ? `Cupo completo · ⏳ Lista de espera${enEspera ? ` (${enEspera})` : ""}` : `${n}${t.limite_parejas ? `/${t.limite_parejas}` : ""} pareja${n === 1 ? "" : "s"}`}</span></button>`;
         })
         .join("")}</div>`;
     } else if (paso === 2 || paso === 3) {
@@ -257,16 +270,19 @@ async function inscribirse() {
     } else {
       cuerpo = `<h3>¿Cuándo pueden jugar?</h3>
         <div class="campo"><label>Disponibilidad / restricciones horarias</label><textarea name="disp" rows="3" placeholder="Ej. viernes después de las 20, sábado todo el día">${escapar(datos.disponibilidad)}</textarea></div>
-        <div class="aviso">Revisá que esté todo bien: <strong>${escapar(datos.jugador1)}</strong> y <strong>${escapar(datos.jugador2)}</strong> en categoría <strong>${escapar(datos.categoria)}</strong>${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador (se abona al club)` : ""}</div>`;
+        <div class="aviso">Revisá que esté todo bien: <strong>${escapar(datos.jugador1)}</strong> y <strong>${escapar(datos.jugador2)}</strong> en categoría <strong>${escapar(datos.categoria)}</strong>${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador (se abona al club)` : ""}</div>
+        ${datos.espera ? `<div class="aviso aviso--espera"><strong>⏳ ${escapar(datos.categoria)} tiene el cupo completo.</strong> Se anotan en la <strong>lista de espera</strong>: si se baja una pareja, entran solos (los primeros de la lista) y les avisamos.</div>
+          <label class="disp-acepto"><input type="checkbox" name="push" checked> <span>🔔 Avisarme con una <strong>notificación en este celular</strong> cuando entremos.</span></label>` : ""}
+        ${S.pideSena(t) ? htmlSena(t) + `<label class="disp-acepto"><input type="checkbox" name="acepto_sena" required> <span>Entendemos que ${S.senaPorJugador(t) >= Number(t.precio_inscripcion || 0) ? "la inscripción" : "la seña"} no se devuelve si nos damos de baja después del cierre.</span></label>` : ""}`;
     }
     panel.innerHTML = `<form class="tarjeta form" id="f-insc">${barra}${cuerpo}
       <div class="acciones-fila" style="justify-content:space-between">
         ${paso > 1 ? `<button type="button" class="btn btn--fantasma" id="atras">Atrás</button>` : "<span></span>"}
-        ${paso > 1 ? `<button type="submit" class="btn btn--primario">${paso === 4 ? "Confirmar inscripción" : "Siguiente"}</button>` : ""}
+        ${paso > 1 ? `<button type="submit" class="btn btn--primario">${paso === 4 ? (datos.espera ? "Anotarnos en la lista de espera" : "Confirmar inscripción") : "Siguiente"}</button>` : ""}
       </div></form>`;
     const f = $("#f-insc");
     $("#atras")?.addEventListener("click", () => { paso--; pintarPaso(); });
-    f.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => { datos.categoria = b.dataset.cat; paso = 2; pintarPaso(); }));
+    f.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => { datos.categoria = b.dataset.cat; datos.espera = !!b.dataset.espera; paso = 2; pintarPaso(); }));
     f.onsubmit = (e) => {
       e.preventDefault();
       if (paso === 2 || paso === 3) {
@@ -282,6 +298,22 @@ async function inscribirse() {
         return pintarPaso();
       }
       datos.disponibilidad = f.disp.value.trim();
+      if (f.acepto_sena && !f.acepto_sena.checked) return toast("Para inscribirse tienen que aceptar las condiciones de la seña.", "error");
+      if (datos.espera) {
+        return conBoton(e.submitter, async () => {
+          let pushEndpoint = null;
+          if (f.push?.checked) { try { pushEndpoint = await (await import("../push.js")).activarAvisoEspera(); } catch {} }
+          const r = await S.anotarEspera({
+            torneo: t, categoria: datos.categoria, jugador1: datos.jugador1, celular1: normalizarCelular(datos.celular1),
+            jugador2: datos.jugador2, celular2: datos.celular2 ? normalizarCelular(datos.celular2) : null, disponibilidad: datos.disponibilidad, pushEndpoint,
+          });
+          await recargar();
+          panel.innerHTML = `<div class="tarjeta centrado">${HTML_EXITO}<h2>¡Están en la lista de espera!</h2>
+            <p class="texto-suave">Puesto <strong>${r.puesto}</strong> en ${escapar(datos.categoria)}. Si se baja una pareja, entran solos y les avisamos${pushEndpoint && pushEndpoint !== "demo" ? " con una notificación en este celular" : ""}. El club también les escribe por WhatsApp.</p>
+            <button class="btn btn--primario" id="ver-insc">Ver inscriptos</button></div>`;
+          $("#ver-insc").onclick = () => { location.hash = "inscriptos"; pintar(); };
+        });
+      }
       conBoton(e.submitter, async () => {
         await S.inscribir({
           torneo: t, categoria: datos.categoria, jugador1: datos.jugador1, celular1: normalizarCelular(datos.celular1),
@@ -308,11 +340,18 @@ function inscriptos() {
     const conf = lista.filter((i) => i.pago_confirmado).length;
     panel.innerHTML = selectorCategoria() + `<p class="texto-suave" style="margin-top:0">${lista.length}${lim ? ` de ${lim}` : ""} parejas · ${conf} confirmadas</p>${lim ? `<div class="cupo" style="margin:-6px 0 12px"><span style="width:${Math.min(100, (lista.length / lim) * 100)}%"></span></div>` : ""}` + (lista.length
       ? `<div class="lista">${lista.map((i, n) => `<div class="item"><div class="item__principal"><span class="item__titulo">${n + 1}. ${escapar(i.jugador1)} <span class="texto-suave">y</span> ${escapar(i.jugador2)}</span><span class="item__sub">Categoría ${escapar(i.categoria)}</span></div>${i.pago_confirmado ? `<span class="estado estado--ok">Confirmada</span>` : `<span class="estado estado--pendiente">Pendiente de confirmación</span>`}</div>`).join("")}</div>`
-      : `<div class="tarjeta vacio">Todavía no hay parejas en ${escapar(ctx.categoria)}.</div>`);
+      : `<div class="tarjeta vacio">Todavía no hay parejas en ${escapar(ctx.categoria)}.</div>`) + htmlEspera();
     enlazarCategoria(repintar);
   };
   if (!ctx.categoria) ctx.categoria = ctx.torneo.categorias[0];
   repintar();
+}
+
+function htmlEspera() {
+  const lista = ctx.espera.filter((e) => e.categoria === ctx.categoria);
+  if (!lista.length) return "";
+  return `<h3 style="margin:18px 0 8px">⏳ Lista de espera</h3>
+    <div class="lista">${lista.map((e) => `<div class="item"><div class="item__principal"><span class="item__titulo">${e.puesto}. ${escapar(e.jugador1)} <span class="texto-suave">y</span> ${escapar(e.jugador2)}</span><span class="item__sub">Entran si se baja una pareja</span></div><span class="estado estado--pendiente">En espera</span></div>`).join("")}</div>`;
 }
 
 /* ---------------- Partidos ---------------- */
@@ -388,7 +427,12 @@ function enlazarFotos(panel) {
     const b = e.target.closest("[data-fotos]");
     if (!b) return;
     const p = ctx.partidos.find((x) => x.id === b.dataset.fotos);
-    abrirGaleria((p.fotos || []).map((src) => ({ src, alt: `${nombreEn(p, 1)} vs ${nombreEn(p, 2)}`, torneo: ctx.torneo?.nombre })), Number(b.dataset.i));
+    const ap = (k) => { const i = ctx.inscriptos.find((x) => x.id === p["pareja" + k]); return i ? [i.jugador1, i.jugador2].map((j) => String(j || "").trim().split(/\s+/)[0]).join(" – ") : nombreEn(p, k); };
+    const etapa = `${p.categoria} · ${S.etapaPartido(p, ctx.zonas)}`;
+    const resultado = p.pareja1 && p.pareja2 ? { etapa, filas: [1, 2].map((k) => ({ nombre: ap(k), sets: (p.sets || []).map((s) => s[k - 1]), gano: !!p.ganador && p.ganador === p["pareja" + k] })) } : null;
+    const partido = `${nombreEn(p, 1)} vs ${nombreEn(p, 2)}`;
+    const detalle = [ctx.torneo?.nombre, etapa, resultadoTexto(p.sets)].filter(Boolean).join(" · ");
+    abrirGaleria((p.fotos || []).map((src) => ({ src, alt: `${partido} · ${detalle}`, partido, detalle, resultado, torneo: ctx.torneo?.nombre })), Number(b.dataset.i));
   });
 }
 
@@ -555,6 +599,13 @@ function datosParaGoogle(t) {
     const url = `https://rinconpadel.com.ar/torneo.html?t=${encodeURIComponent(t.slug)}`;
     const desc = (t.descripcion || `Torneo de pádel ${t.categorias?.join(", ") || ""} en Rincón Pádel, Villaguay, Entre Ríos.`).slice(0, 300);
     document.querySelector('meta[name="description"]')?.setAttribute("content", desc);
+    // Dirección única de este torneo para Google (canonical) y para compartir (og:url).
+    let can = document.querySelector('link[rel="canonical"]');
+    if (!can) { can = document.createElement("link"); can.rel = "canonical"; document.head.append(can); }
+    can.href = url;
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", `${t.nombre} · Torneo de pádel en Villaguay`);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", desc);
     const ld = {
       "@context": "https://schema.org", "@type": "SportsEvent", name: t.nombre, url, description: desc, sport: "Padel",
       startDate: t.fecha_inicio, endDate: t.fecha_fin || t.fecha_inicio,

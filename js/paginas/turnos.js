@@ -129,8 +129,8 @@ async function pintarHorarios() {
         .join("")}</div>
       <div class="alerta-turno ${libres ? "" : "alerta-turno--destacada"}">
         <span aria-hidden="true">🔔</span>
-        <p>${libres ? "¿No está el horario que querés?" : "¿Querías jugar este día?"} Te avisamos por WhatsApp si se libera.</p>
-        <button class="btn btn--secundario btn--chico" type="button" id="btn-alerta">Avisame si se libera</button>
+        <p>${libres ? "¿No está el horario que querés?" : "¿Querías jugar este día?"} <strong>Anotate en la lista de espera</strong> y te avisamos apenas se libere.</p>
+        <button class="btn btn--secundario btn--chico" type="button" id="btn-alerta">⏳ Lista de espera</button>
       </div>`;
     pintarCruces(estado.fecha);
     cont.onclick = (e) => {
@@ -246,18 +246,19 @@ async function abrirAlerta() {
   for (let m = 8 * 60; m <= 26 * 60; m += 30) pasos.push(m);
   const opcion = (m, sel) => `<option value="${m}" ${m === sel ? "selected" : ""}>${minutosAHora(m)}</option>`;
   const m = modal({
-    titulo: "Avisame si se libera",
+    titulo: "Lista de espera",
     contenido: `
       <form class="form" id="form-alerta">
-        <p class="texto-suave" style="margin:0">Para el <strong>${escapar(etiquetaDia(estado.fecha, true))}</strong>. Si alguien cancela en esa franja, el club te avisa por WhatsApp.</p>
-        <div class="campo"><label for="al-nombre">Nombre</label><input id="al-nombre" name="nombre" required autocomplete="name" value="${escapar(perfil ? `${perfil.nombre || ""} ${perfil.apellido || ""}`.trim() : "")}"></div>
+        <p class="texto-suave" style="margin:0">Para el <strong>${escapar(etiquetaDia(estado.fecha, true))}</strong>. Si alguien cancela o se libera un horario en esa franja, te avisamos al toque: notificación en este celular y WhatsApp del club.</p>
+        <div class="campo"><label for="al-nombre">Apellido y nombre</label><input id="al-nombre" name="nombre" required autocomplete="name" placeholder="Ej. Pérez Juan" value="${escapar(perfil ? `${perfil.apellido || ""} ${perfil.nombre || ""}`.trim() : "")}"></div>
         <div class="campo"><label for="al-cel">Celular (WhatsApp)</label><input id="al-cel" name="celular" type="tel" inputmode="tel" required autocomplete="tel" value="${escapar(perfil?.celular ? celularLegible(perfil.celular) : "")}" placeholder="Ej. 3455454907"></div>
         <div class="fila-2">
           <div class="campo"><label for="al-desde">Desde</label><select id="al-desde" name="desde">${pasos.slice(0, -1).map((x) => opcion(x, 18 * 60)).join("")}</select></div>
           <div class="campo"><label for="al-hasta">Hasta</label><select id="al-hasta" name="hasta">${pasos.slice(1).map((x) => opcion(x, 23 * 60)).join("")}</select></div>
         </div>
         <div class="campo"><label for="al-dur">Quiero jugar</label><select id="al-dur" name="duracion"><option value="90" ${estado.duracion === 90 ? "selected" : ""}>1:30 h</option><option value="120" ${estado.duracion === 120 ? "selected" : ""}>2 h</option></select></div>
-        <button class="btn btn--primario btn--bloque" type="submit">Activar aviso</button>
+        <label class="disp-acepto"><input type="checkbox" name="push" checked> <span>🔔 Avisarme también con una <strong>notificación en este celular</strong> (llega aunque tengas la web cerrada).</span></label>
+        <button class="btn btn--primario btn--bloque" type="submit">Anotarme en la lista</button>
       </form>`,
   });
   m.nodo.querySelector("#form-alerta").onsubmit = (e) => {
@@ -266,8 +267,13 @@ async function abrirAlerta() {
     conBoton(e.submitter, async () => {
       const { crearAlertaTurno } = await import("../servicios/consultas.js");
       const { HTML_EXITO } = await import("../animaciones.js");
-      await crearAlertaTurno({ nombre: f.nombre.value, celular: f.celular.value, fecha: estado.fecha, desde: Number(f.desde.value), hasta: Number(f.hasta.value), duracion: Number(f.duracion.value) }, perfil);
-      m.nodo.innerHTML = `<div class="centrado">${HTML_EXITO}<h3>¡Listo, te avisamos!</h3><p class="texto-suave">Si se libera un horario el ${escapar(etiquetaDia(estado.fecha, true))} entre las ${minutosAHora(Number(f.desde.value))} y las ${minutosAHora(Number(f.hasta.value))}, te escribimos por WhatsApp.</p></div>`;
+      // El aviso al celular es opcional: si no se puede, igual queda anotado (lo avisa el club por WhatsApp).
+      let pushEndpoint = null, motivoPush = "";
+      if (f.push.checked) {
+        try { pushEndpoint = await (await import("../push.js")).activarAvisoEspera(); } catch (ex) { motivoPush = ex.message || ""; }
+      }
+      await crearAlertaTurno({ nombre: f.nombre.value, celular: f.celular.value, fecha: estado.fecha, desde: Number(f.desde.value), hasta: Number(f.hasta.value), duracion: Number(f.duracion.value), pushEndpoint }, perfil);
+      m.nodo.innerHTML = `<div class="centrado">${HTML_EXITO}<h3>¡Estás en la lista de espera!</h3><p class="texto-suave">Si se libera un horario el ${escapar(etiquetaDia(estado.fecha, true))} entre las ${minutosAHora(Number(f.desde.value))} y las ${minutosAHora(Number(f.hasta.value))}, ${pushEndpoint && pushEndpoint !== "demo" ? "te llega una notificación a este celular y el club te escribe por WhatsApp" : "el club te escribe por WhatsApp"}. El primero que reserva se lo queda.</p>${motivoPush ? `<p class="texto-suave" style="font-size:.85rem">${escapar(motivoPush)}</p>` : ""}</div>`;
     });
   };
 }

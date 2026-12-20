@@ -33,7 +33,7 @@ export async function guardarPreguntaAsistente(pregunta, perfil = null) {
 }
 
 /** "Avisame si se libera": el jugador deja su celular para un día y franja. */
-export async function crearAlertaTurno({ nombre, celular, fecha, desde, hasta, duracion = 90 }, perfil = null) {
+export async function crearAlertaTurno({ nombre, celular, fecha, desde, hasta, duracion = 90, pushEndpoint = null }, perfil = null) {
   const n = limpio(nombre, 80);
   if (n.length < 2) throw new Error("Escribí tu nombre.");
   const cel = normalizarCelular(celular);
@@ -41,6 +41,7 @@ export async function crearAlertaTurno({ nombre, celular, fecha, desde, hasta, d
   if (!fecha || fecha < hoyAR()) throw new Error("Elegí un día de hoy en adelante.");
   if (!(hasta > desde)) throw new Error("La hora \"hasta\" tiene que ser después de \"desde\".");
   const fila = { nombre: n, celular: cel, fecha, desde_min: desde, hasta_min: hasta, duracion_min: duracion, perfil_id: perfil?.id || null, estado: "activa" };
+  if (pushEndpoint && pushEndpoint !== "demo") fila.push_endpoint = pushEndpoint;
   await repo.insertarSinLeer("alertas_turno", fila);
   return fila;
 }

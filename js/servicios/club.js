@@ -4,7 +4,9 @@
  */
 import { repo } from "../datos/index.js";
 import { CLUB } from "../config.js";
-import { listarTorneos } from "./torneos.js";
+import { listarTorneos, etapaPartido } from "./torneos.js";
+import { esDemo } from "../datos/index.js";
+import { resultadoTexto } from "../padel/resultados.js";
 
 /** Normaliza un link de Instagram a https://www.instagram.com/p|reel/CODIGO/ o devuelve null si no es válido. */
 export function normalizarLinkInstagram(texto) {
@@ -68,6 +70,30 @@ export async function fotosDeTorneos(limite = 12) {
     listarTorneos().catch(() => []),
     repo.listar("partidos").catch(() => []),
   ]);
+  // Para decir a qué partido es cada foto: parejas (solo apellidos), etapa y resultado.
+  const conFotos = partidos.filter((p) => (p.fotos || []).length);
+  const [parejas, zonas] = conFotos.length
+    ? await Promise.all([
+      repo.listar(esDemo ? "inscripciones" : "inscripciones_publicas").catch(() => []),
+      repo.listar("zonas").catch(() => []),
+    ])
+    : [[], []];
+  const apellido = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+  const pareja = (id) => { const i = parejas.find((x) => x.id === id); return i ? `${apellido(i.jugador1)}/${apellido(i.jugador2)}` : ""; };
+  /** Datos del partido para el visor (título) y para la historia con marco (marcador). */
+  const datosPartido = (p) => {
+    const etapa = [p.categoria, etapaPartido(p, zonas)].filter(Boolean).join(" · ");
+    const quienes = [pareja(p.pareja1), pareja(p.pareja2)].filter(Boolean).join(" vs ");
+    const filas = p.pareja1 && p.pareja2
+      ? [1, 2].map((k) => ({ nombre: pareja(p["pareja" + k]).replace("/", " – ") || "Pareja", sets: (p.sets || []).map((s) => s[k - 1]), gano: !!p.ganador && p.ganador === p["pareja" + k] }))
+      : null;
+    return { partido: quienes, detalle: [nombre.get(p.torneo_id), etapa, resultadoTexto(p.sets)].filter(Boolean).join(" · "), resultado: filas ? { etapa, filas } : null };
+  };
+  const describir = (p) => {
+    const quienes = [pareja(p.pareja1), pareja(p.pareja2)].filter(Boolean).join(" vs ");
+    const res = resultadoTexto(p.sets);
+    return [nombre.get(p.torneo_id), [p.categoria, etapaPartido(p, zonas)].filter(Boolean).join(" "), quienes, res].filter(Boolean).join(" · ");
+  };
   const nombre = new Map(torneos.map((t) => [t.id, t.nombre]));
   const slug = new Map(torneos.map((t) => [t.id, t.slug]));
   const subidas = pubs
@@ -75,7 +101,7 @@ export async function fotosDeTorneos(limite = 12) {
     .map((p) => ({ src: p.url, tipo: p.tipo, alt: p.titulo || nombre.get(p.torneo_id) || "Rincón Pádel", torneo: nombre.get(p.torneo_id) || "", torneo_id: p.torneo_id || null, slug: slug.get(p.torneo_id) || null, fecha: p.creado_en || "" }));
   const dePartidos = partidos
     .filter((p) => (p.fotos || []).length && nombre.has(p.torneo_id))
-    .flatMap((p) => p.fotos.map((src) => ({ src, tipo: "foto", alt: `Partido · ${nombre.get(p.torneo_id)}`, torneo: nombre.get(p.torneo_id), torneo_id: p.torneo_id, slug: slug.get(p.torneo_id), fecha: p.inicio || "" })));
+    .flatMap((p) => p.fotos.map((src) => ({ src, tipo: "foto", alt: describir(p), ...datosPartido(p), torneo: nombre.get(p.torneo_id), torneo_id: p.torneo_id, slug: slug.get(p.torneo_id), fecha: p.inicio || "" })));
   const vistas = new Set();
   return [...subidas, ...dePartidos]
     .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))

@@ -423,6 +423,9 @@ a.tarjeta:hover, .torneo-card:hover { border-color: rgba(91, 227, 58, 0.55); box
 .visor img { max-width: 94vw; max-height: 82dvh; object-fit: contain; border-radius: 10px; }
 .visor figcaption { font-size: 0.9rem; color: #ccc; }
 .visor figcaption span { color: var(--verde); margin-left: 8px; font-weight: 700; }
+.visor figcaption .visor__partido { display: inline-grid; gap: 2px; color: #fff; margin-left: 0; font-weight: 400; }
+.visor figcaption .visor__partido strong { font-size: 1rem; }
+.visor figcaption .visor__partido small { color: #bbb; font-size: .82rem; }
 .visor__cerrar, .visor__nav { position: absolute; background: rgba(255, 255, 255, 0.1); border: 0; color: #fff; border-radius: 50%; width: 46px; height: 46px; font-size: 1.6rem; cursor: pointer; }
 .visor__cerrar { top: 14px; right: 14px; font-size: 1.1rem; }
 .visor__nav--ant { left: 10px; top: 50%; }
@@ -2083,3 +2086,17 @@ main > .turnos-cab { margin-bottom: 12px; }
 .ffp__modelos { justify-content: center; }
 .ffp__vista { position: relative; width: min(300px, 70vw); aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; border: 1px solid rgba(91,227,58,.35); background: #050b14; }
 .ffp__vista img { width: 100%; height: 100%; display: block; }
+
+/* ---------- rp-v36: Falta uno, lista de espera y seña ---------- */
+.btn--falta { background: #ff7a1a; border-color: #ff7a1a; color: #0a0a0a; }
+.btn--falta:hover { background: #ff9445; border-color: #ff9445; }
+.disp-card--falta { border-color: rgba(255, 122, 26, .55); box-shadow: 0 0 0 1px rgba(255, 122, 26, .18) inset; }
+.disp-falta__cinta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -2px 0 8px; }
+.disp-falta__cinta > span:first-child { background: #ff7a1a; color: #0a0a0a; font: 800 .8rem var(--fuente-titulos, inherit); letter-spacing: .02em; padding: 3px 10px; border-radius: 999px; }
+.disp-falta__ok { color: var(--verde); font-size: .78rem; font-weight: 600; }
+.disp-dia--falta h2 { color: #ffb27a; }
+.cat-opcion--espera { border-style: dashed; opacity: .9; }
+.aviso--espera { border-color: rgba(255, 196, 0, .45); background: rgba(255, 196, 0, .08); }
+.aviso--sena { border-color: rgba(91, 227, 58, .35); }
+.campo-sena { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 6px; }
+.campo-sena legend { padding: 0 6px; font-weight: 600; font-size: .9rem; }

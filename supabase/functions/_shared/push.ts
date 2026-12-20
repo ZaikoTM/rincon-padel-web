@@ -41,6 +41,13 @@ export async function avisarNovedad(aviso: Aviso, soloEndpoint?: string): Promis
   return enviarATodas(subs ?? [], aviso);
 }
 
+/** Aviso a UN dispositivo (lista de espera: el jugador que activó el aviso). */
+export async function avisarEndpoint(aviso: Aviso, endpoint: string): Promise<{ ok: number; error: number }> {
+  if (!pushListo() || !endpoint) return { ok: 0, error: 0 };
+  const { data: subs } = await admin.from("push_suscripciones").select("*").eq("endpoint", endpoint);
+  return enviarATodas(subs ?? [], aviso);
+}
+
 // deno-lint-ignore no-explicit-any
 async function enviarATodas(subs: any[], aviso: Aviso): Promise<{ ok: number; error: number }> {
   let ok = 0, error = 0;

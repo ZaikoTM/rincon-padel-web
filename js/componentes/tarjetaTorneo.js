@@ -28,7 +28,7 @@ export function tarjetaTorneo(t) {
       <span class="torneo-card__fecha"><small>${p.mes}</small><strong>${p.numero}</strong></span>
     </a>
     <div class="torneo-card__cuerpo">
-      <div><span class="estado estado--${t.estado}">${ESTADOS_TORNEO[t.estado] || t.estado}</span></div>
+      <div><span class="estado estado--${t.estado}">${t.estado === "inscripcion" && t.cierre_inscripcion && new Date(t.cierre_inscripcion) <= new Date() ? "Inscripción cerrada" : ESTADOS_TORNEO[t.estado] || t.estado}</span></div>
       <h3 style="margin:0"><a href="${url}" style="color:inherit">${escapar(t.nombre)}</a></h3>
       <div class="chips">${(t.categorias || []).map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
       <div class="texto-suave" style="font-size:.9rem">${rangoFechas(t)}${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador` : ""}${t.formato_partido === "americano4" ? " · Americano a 4 games" : ""}</div>

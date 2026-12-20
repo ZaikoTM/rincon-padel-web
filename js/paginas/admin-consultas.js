@@ -7,14 +7,15 @@ import { celularLegible } from "../auth.js";
 import { etiquetaDia, hoyAR, minutosAHora } from "../padel/tiempo.js";
 import { $, escapar, conBoton, toast, confirmar, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
+import { servidor } from "../datos/index.js";
 
 const fechaCorta = (iso) => new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 const ESTADO = { nueva: "Nueva", respondida: "Respondida", archivada: "Archivada" };
 
 export async function pestañaConsultas(panel) {
   panel.innerHTML = `
-    <section class="seccion" style="margin-top:0"><div class="seccion__titulo"><h2>Alertas de turnos</h2></div>
-      <p class="texto-suave" style="margin-top:-6px;font-size:.88rem">Jugadores que pidieron que les avises si se libera un horario. Cuando aparezca "¡Hay lugar!", avisales por WhatsApp.</p>
+    <section class="seccion" style="margin-top:0"><div class="seccion__titulo"><h2>Lista de espera de turnos</h2></div>
+      <p class="texto-suave" style="margin-top:-6px;font-size:.88rem">Jugadores anotados por si se libera un horario. Cuando se libera, la web lo detecta sola: a los que activaron la notificación 🔔 les llega al celular, y a vos te llega el aviso. Con "¡Hay lugar!", escribiles por WhatsApp con un toque.</p>
       <div id="co-alertas" class="lista"></div></section>
     <section class="seccion"><div class="seccion__titulo"><h2>Consultas</h2>
       <div class="chips" id="co-filtro" role="group" aria-label="Filtrar consultas">
@@ -32,6 +33,7 @@ export async function pestañaConsultas(panel) {
     $("#co-filtro").querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === b));
     pintarConsultas(filtro);
   };
+  servidor.revisarListaEspera?.();
   pintarAlertas();
   pintarConsultas(filtro);
 }
@@ -62,7 +64,7 @@ async function pintarAlertas() {
       <div class="item">
         <div class="item__principal">
           <span class="item__titulo">${escapar(a.nombre)} · ${escapar(etiquetaDia(a.fecha, true))}</span>
-          <span class="item__sub">De ${escapar(textoFranja(a))} · ${a.duracion_min === 120 ? "2 h" : a.duracion_min === 60 ? "1 h" : "1:30 h"} · ${escapar(celularLegible(a.celular))}</span>
+          <span class="item__sub">De ${escapar(textoFranja(a))} · ${a.duracion_min === 120 ? "2 h" : a.duracion_min === 60 ? "1 h" : "1:30 h"} · ${escapar(celularLegible(a.celular))}${a.push_endpoint ? " · 🔔 con notificación" : ""}</span>
           ${hs.length ? `<span class="item__sub texto-verde"><strong>¡Hay lugar!</strong> ${hs.slice(0, 5).map((h) => minutosAHora(h.inicio)).join(", ")}</span>` : `<span class="item__sub">Todavía está todo ocupado.</span>`}
         </div>
         <div class="item__acciones">

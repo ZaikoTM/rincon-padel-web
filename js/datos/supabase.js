@@ -24,6 +24,16 @@ function chequear({ data, error }) {
   return data;
 }
 
+/* Lista de espera: cuando se libera algo (cancelación, baja, horario liberado), la base marca a quién
+   avisar y la función "push" manda las notificaciones. Se pide una vez, un ratito después del cambio. */
+const TABLAS_LIBERAN = new Set(["reservas", "bloqueos", "turnos_fijos", "inscripciones", "torneos"]);
+let esperaTimer = 0;
+function revisarListaEspera(tabla) {
+  if (tabla && !TABLAS_LIBERAN.has(tabla)) return;
+  clearTimeout(esperaTimer);
+  esperaTimer = setTimeout(() => { funcion("push", { accion: "espera_enviar" }).catch(() => {}); }, 1500);
+}
+
 export const repo = {
   async listar(tabla, filtro) { return chequear(await aplicar(sb().from(tabla).select("*"), filtro)); },
   async obtener(tabla, campo, valor) { return chequear(await sb().from(tabla).select("*").eq(campo, valor).maybeSingle()); },
@@ -31,12 +41,17 @@ export const repo = {
   /** Inserta sin pedir la fila de vuelta (para tablas que el público puede escribir pero no leer). */
   async insertarSinLeer(tabla, fila) { chequear(await sb().from(tabla).insert(fila)); },
   async insertarVarios(tabla, filas) { return chequear(await sb().from(tabla).insert(filas).select()); },
-  async actualizar(tabla, id, cambios, campo = "id") { return chequear(await sb().from(tabla).update(cambios).eq(campo, id).select().single()); },
-  async borrar(tabla, id, campo = "id") { chequear(await sb().from(tabla).delete().eq(campo, id)); },
+  async actualizar(tabla, id, cambios, campo = "id") {
+    const r = chequear(await sb().from(tabla).update(cambios).eq(campo, id).select().single());
+    revisarListaEspera(tabla);
+    return r;
+  },
+  async borrar(tabla, id, campo = "id") { chequear(await sb().from(tabla).delete().eq(campo, id)); revisarListaEspera(tabla); },
   async borrarDonde(tabla, eq) {
     let q = sb().from(tabla).delete();
     for (const [k, v] of Object.entries(eq)) q = q.eq(k, v);
     chequear(await q);
+    revisarListaEspera(tabla);
   },
 };
 
@@ -121,8 +136,21 @@ export const servidor = {
   },
   /** Edge Function: valida, retiene el horario y crea el pago de Mercado Pago. */
   async crearReserva(datos) { return funcion("crear-reserva", datos); },
-  async cancelarMiReserva(id) { chequear(await sb().rpc("cancelar_mi_reserva", { p_id: id })); },
-  async moverMiReserva(id, inicioISO) { return chequear(await sb().rpc("mover_mi_reserva", { p_id: id, p_inicio: inicioISO })); },
+  async cancelarMiReserva(id) { chequear(await sb().rpc("cancelar_mi_reserva", { p_id: id })); revisarListaEspera(); },
+  async moverMiReserva(id, inicioISO) { const r = chequear(await sb().rpc("mover_mi_reserva", { p_id: id, p_inicio: inicioISO })); revisarListaEspera(); return r; },
+  /** Revisa la lista de espera y manda los avisos pendientes (lo usa el Panel al abrir). */
+  revisarListaEspera() { revisarListaEspera(); },
+  /** Lista de espera de torneos (cupo lleno). */
+  async anotarEsperaTorneo(d) {
+    return chequear(await sb().rpc("anotar_espera_torneo", {
+      p_torneo: d.torneo_id, p_categoria: d.categoria, p_jugador1: d.jugador1, p_celular1: d.celular1,
+      p_jugador2: d.jugador2, p_celular2: d.celular2, p_disponibilidad: d.disponibilidad || "", p_push_endpoint: d.push_endpoint || null,
+    }));
+  },
+  async listarEsperaTorneo(torneoId) {
+    return chequear(await sb().from("espera_torneo_publica").select("*").eq("torneo_id", torneoId).order("creado_en"));
+  },
+  async actualizarFaltaUno(id, codigo, faltan) { return chequear(await sb().rpc("actualizar_falta_uno", { p_id: id, p_codigo: codigo, p_faltan: faltan })); },
   async inscribir(d) {
     const id = chequear(await sb().rpc("inscribir_pareja", {
       p_torneo: d.torneo_id, p_categoria: d.categoria, p_jugador1: d.jugador1, p_celular1: d.celular1,
@@ -141,6 +169,7 @@ export const servidor = {
     return chequear(await sb().rpc("publicar_disponible", {
       p_nombre: d.nombre, p_fecha: d.fecha, p_desde: d.desde, p_hasta: d.hasta, p_categoria: d.categoria,
       p_posicion: d.posicion, p_celular: d.celular, p_busca: d.busca, p_nota: d.nota || null, p_dispositivo: d.dispositivo || null,
+      p_faltan: d.busca === "falta" ? Number(d.faltan) || 1 : null, p_con_turno: d.busca === "falta" && !!d.con_turno,
     }));
   },
   async borrarDisponible(id, codigo) { return chequear(await sb().rpc("borrar_disponible", { p_id: id, p_codigo: codigo })); },

@@ -193,6 +193,33 @@ function registroDemo(d, tabla, accion, antes, despues) {
   });
 }
 
+/** Demo de lo que en Supabase hacen los triggers al dar de baja una pareja: registro de la baja
+ *  (seña retenida si fue después del cierre) y entrada automática de la lista de espera. */
+function bajaInscripcionDemo(d, ins) {
+  const t = (d.torneos || []).find((x) => x.id === ins.torneo_id);
+  if (!t) return;
+  const pagos = (d.inscripcion_pagos || []).filter((p) => p.inscripcion_id === ins.id);
+  d.inscripcion_pagos = (d.inscripcion_pagos || []).filter((p) => p.inscripcion_id !== ins.id);
+  const precio = Number(t.precio_inscripcion) || 0, v = Number(t.sena_valor) || 0;
+  const sena = t.sena_modo === "fijo" ? Math.min(v, precio) : t.sena_modo === "porcentaje" ? Math.round((precio * Math.min(v, 100)) / 100) : t.sena_modo === "completa" ? precio : 0;
+  const tardia = !!t.cierre_inscripcion && new Date(t.cierre_inscripcion) < new Date();
+  const c = [1, 2].map((j) => pagos.filter((p) => Number(p.jugador) === j).reduce((s, p) => s + (Number(p.monto_transferencia) || 0) + (Number(p.monto_efectivo) || 0), 0));
+  const ret = t.sena_modo && tardia ? Math.min(c[0], sena) + Math.min(c[1], sena) : 0;
+  if (t.sena_modo || c[0] + c[1] > 0) {
+    (d.inscripcion_bajas ||= []).push({ id: uid(), torneo_id: t.id, inscripcion_id: ins.id, categoria: ins.categoria, jugador1: ins.jugador1, jugador2: ins.jugador2,
+      celular1: ins.celular1, celular2: ins.celular2, tardia, cobrado: c[0] + c[1], sena_retenida: ret, a_devolver: c[0] + c[1] - ret, devuelto: false, nota: "", baja_en: ahora() });
+  }
+  if (t.estado !== "inscripcion" || !t.limite_parejas) return;
+  const ocupadas = (d.inscripciones || []).filter((i) => i.torneo_id === t.id && i.categoria === ins.categoria).length;
+  if (ocupadas >= t.limite_parejas) return;
+  const e = (d.espera_torneo || []).filter((x) => x.torneo_id === t.id && x.categoria === ins.categoria && x.estado === "esperando").sort((a, b) => (a.creado_en < b.creado_en ? -1 : 1))[0];
+  if (!e) return;
+  const nueva = { id: uid(), torneo_id: t.id, categoria: e.categoria, jugador1: e.jugador1, celular1: e.celular1, jugador2: e.jugador2, celular2: e.celular2, disponibilidad: e.disponibilidad, pago_confirmado: false, creada_en: ahora() };
+  d.inscripciones.push(nueva);
+  Object.assign(e, { estado: "inscripta", inscripcion_id: nueva.id, entro_en: ahora() });
+  (d.notificaciones ||= []).push({ id: uid(), leida: false, creado_en: ahora(), tipo: "inscripcion", titulo: "✅ Entró de la lista de espera", detalle: `${e.jugador1} y ${e.jugador2} · ${e.categoria}. Avisales por WhatsApp.`, enlace: `admin-torneos.html?id=${t.id}` });
+}
+
 export const repo = {
   async listar(tabla, filtro) { return filtrar(leer()[tabla] || [], filtro); },
   async obtener(tabla, campo, valor) { return (leer()[tabla] || []).find((x) => x[campo] === valor) || null; },
@@ -225,8 +252,10 @@ export const repo = {
   },
   async borrar(tabla, id, campo = "id") {
     const d = leer();
-    for (const x of (d[tabla] || []).filter((x) => x[campo] === id)) registroDemo(d, tabla, "delete", x, null);
+    const borradas = (d[tabla] || []).filter((x) => x[campo] === id);
+    for (const x of borradas) registroDemo(d, tabla, "delete", x, null);
     d[tabla] = (d[tabla] || []).filter((x) => x[campo] !== id);
+    if (tabla === "inscripciones") for (const x of borradas) bajaInscripcionDemo(d, x);
     escribir(d);
   },
   async borrarDonde(tabla, eq) {
@@ -317,7 +346,7 @@ export const servidor = {
     if (lista.filter((a) => a.huella === x.dispositivo && a.creado_en > hace1h).length >= 3) throw new Error("Publicaste muchos avisos seguidos. Probá más tarde.");
     if (lista.some((a) => a.celular === x.celular && a.fecha === x.fecha && a.desde < x.hasta && x.desde < a.hasta && !a.oculto)) throw new Error("Ya tenés un aviso ese día en ese horario.");
     const codigo = Math.random().toString(36).slice(2, 8).toUpperCase();
-    const fila = { id: uid(), nombre, fecha: x.fecha, desde: x.desde, hasta: x.hasta, categoria: x.categoria, posicion: x.posicion, celular: x.celular, busca: x.busca || "pareja", nota: x.nota || null, codigo, huella: x.dispositivo, oculto: false, creado_en: ahora() };
+    const fila = { id: uid(), nombre, fecha: x.fecha, desde: x.desde, hasta: x.hasta, categoria: x.categoria, posicion: x.posicion, celular: x.celular, busca: x.busca || "pareja", nota: x.nota || null, faltan: x.busca === "falta" ? Number(x.faltan) || 1 : null, con_turno: x.busca === "falta" && !!x.con_turno, codigo, huella: x.dispositivo, oculto: false, creado_en: ahora() };
     lista.push(fila);
     escribir(d);
     return { id: fila.id, codigo };
@@ -329,6 +358,35 @@ export const servidor = {
     d.disponibles = d.disponibles.filter((x) => x.id !== id);
     escribir(d);
     return true;
+  },
+
+  async actualizarFaltaUno(id, codigo, faltan) {
+    const d = leer();
+    const a = (d.disponibles || []).find((x) => x.id === id && x.busca === "falta");
+    if (!a || a.codigo !== String(codigo || "").trim().toUpperCase()) throw new Error("El código no coincide con ese aviso.");
+    if (Number(faltan) <= 0) d.disponibles = d.disponibles.filter((x) => x.id !== id);
+    else a.faltan = Number(faltan);
+    escribir(d);
+    return true;
+  },
+  revisarListaEspera() {},
+  /** Lista de espera de torneos (demo): mismas reglas que la función de Supabase. */
+  async anotarEsperaTorneo(x) {
+    const d = leer();
+    const t = (d.torneos || []).find((y) => y.id === x.torneo_id);
+    if (!t || t.estado !== "inscripcion") throw new Error("La inscripción está cerrada");
+    const n = (d.inscripciones || []).filter((i) => i.torneo_id === t.id && i.categoria === x.categoria).length;
+    if (!t.limite_parejas || n < t.limite_parejas) throw new Error(`Todavía hay lugar en ${x.categoria}: inscribite directamente.`);
+    const lista = (d.espera_torneo ||= []);
+    const fila = { id: uid(), torneo_id: t.id, categoria: x.categoria, jugador1: x.jugador1, celular1: x.celular1, jugador2: x.jugador2, celular2: x.celular2 || null, disponibilidad: x.disponibilidad || "", estado: "esperando", creado_en: ahora() };
+    lista.push(fila);
+    escribir(d);
+    return { id: fila.id, puesto: lista.filter((e) => e.torneo_id === t.id && e.categoria === x.categoria && e.estado === "esperando").length };
+  },
+  async listarEsperaTorneo(torneoId) {
+    const lista = (leer().espera_torneo || []).filter((e) => e.torneo_id === torneoId && e.estado === "esperando").sort((a, b) => (a.creado_en < b.creado_en ? -1 : 1));
+    const puestos = {};
+    return lista.map(({ celular1, celular2, ...e }) => ({ ...e, puesto: (puestos[e.categoria] = (puestos[e.categoria] || 0) + 1) }));
   },
 
   /** Crea la reserva pendiente de pago y devuelve a dónde ir a pagar. */

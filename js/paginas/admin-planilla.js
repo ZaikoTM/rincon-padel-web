@@ -5,7 +5,7 @@
  * Cada cambio se guarda solo.
  */
 import * as P from "../servicios/planilla.js";
-import { nombrePareja, actualizarInscripcion } from "../servicios/torneos.js";
+import { nombrePareja, actualizarInscripcion, senaPorJugador, pideSena, marcarBajaDevuelta } from "../servicios/torneos.js";
 import { formatoPesos } from "../padel/tiempo.js";
 import { $, escapar, toast, conBoton } from "../ui.js";
 
@@ -24,6 +24,8 @@ export async function planilla(contenedor, ctx) {
   }
   if (vista.torneo !== t.id) Object.assign(vista, { torneo: t.id, categoria: "todas", filtro: "todos", buscar: "" });
   const casillas = P.armarPlanilla(ctx.insc, pagos, t.precio_inscripcion);
+  const sena = pideSena(t) ? senaPorJugador(t) : 0;
+  const bajas = ctx.bajas || [];
   const porClave = new Map(casillas.map((c) => [c.clave, c]));
   const colas = new Map(); // guardado en orden por casilla (evita filas duplicadas)
 
@@ -36,12 +38,15 @@ export async function planilla(contenedor, ctx) {
         <input class="campo-fecha planilla__buscar" id="pl-buscar" type="search" placeholder="Buscar jugador…" value="${escapar(vista.buscar)}" aria-label="Buscar jugador">
       </div>
       <p class="texto-suave" style="margin:0;font-size:.85rem">Tocá cómo pagó cada jugador. <strong>Combinado</strong> = parte por transferencia y parte en efectivo. El monto se puede cambiar (descuentos, invitados). Todo se guarda solo y solo lo ve el admin.</p>
+      ${sena ? `<p class="aviso" style="margin:0;font-size:.85rem">💵 Este torneo pide <strong>seña de ${formatoPesos(sena)} por jugador</strong>. Si se dan de baja después del cierre, lo que pagaron hasta la seña queda para el club (abajo, en Bajas).</p>` : ""}
       <div id="pl-lista" class="planilla__lista"></div>
+      <section id="pl-bajas"></section>
     </div>`;
 
   const lista = $("#pl-lista", contenedor);
   pintarLista();
   pintarResumen();
+  pintarBajas();
 
   /* ---------- Pintado ---------- */
   function visibles() {
@@ -104,7 +109,8 @@ export async function planilla(contenedor, ctx) {
     const e = P.estado(p);
     const badge = nodo.querySelector("[data-estado]");
     badge.className = `planilla__estado estado ${e === "pago" ? "estado--ok" : e === "parcial" ? "estado--pendiente" : "estado--cancelada"}`;
-    badge.textContent = e === "pago" ? `Pagó ✔ ${P.FORMAS[p.forma] ? "· " + P.FORMAS[p.forma] : ""}` : e === "parcial" ? `Falta ${formatoPesos(P.falta(p))}` : "No pagó";
+    const seno = sena && e === "parcial" && P.cobrado(p) >= Math.min(sena, p.monto);
+    badge.textContent = e === "pago" ? `Pagó ✔ ${P.FORMAS[p.forma] ? "· " + P.FORMAS[p.forma] : ""}` : seno ? `Señó ✔ · falta ${formatoPesos(P.falta(p))}` : e === "parcial" ? `Falta ${formatoPesos(P.falta(p))}` : sena ? `No pagó · seña ${formatoPesos(Math.min(sena, p.monto))}` : "No pagó";
     nodo.classList.toggle("planilla__casilla--pago", e === "pago");
     for (const b of nodo.querySelectorAll("[data-forma]")) b.setAttribute("aria-pressed", String((b.dataset.forma || null) === (p.forma || null)));
     nodo.querySelector("[data-combinado]").hidden = p.forma !== "combinado";
@@ -119,20 +125,43 @@ export async function planilla(contenedor, ctx) {
     const todo = P.resumen(casillas);
     const porCat = t.categorias.map((cat) => [cat, P.resumen(casillas.filter((c) => c.inscripcion.categoria === cat))]).filter(([, r]) => r.jugadores);
     const pct = todo.esperado ? Math.round((todo.recaudado / todo.esperado) * 100) : 0;
+    const retenido = bajas.reduce((a, b) => a + (Number(b.sena_retenida) || 0), 0);
+    const devolver = bajas.filter((b) => !b.devuelto).reduce((a, b) => a + (Number(b.a_devolver) || 0), 0);
     $("#pl-resumen", contenedor).innerHTML = `
       <div class="seccion__titulo" style="margin-bottom:8px"><h3 style="margin:0">Recaudación del torneo</h3>
         <span class="texto-suave" style="font-size:.85rem">${todo.pagaron} de ${todo.jugadores} jugadores pagaron${todo.parciales ? ` · ${todo.parciales} con pago parcial` : ""}</span></div>
       <div class="stats">
-        <div class="stat"><div class="stat__valor">${formatoPesos(todo.recaudado)}</div><div class="stat__etiqueta">Recaudado</div></div>
+        <div class="stat"><div class="stat__valor">${formatoPesos(todo.recaudado + retenido)}</div><div class="stat__etiqueta">Recaudado${retenido ? ` (incluye ${formatoPesos(retenido)} de señas por bajas tardías)` : ""}</div></div>
         <div class="stat"><div class="stat__valor planilla__valor--neutro">${formatoPesos(todo.transferencia)}</div><div class="stat__etiqueta">Por transferencia</div></div>
         <div class="stat"><div class="stat__valor planilla__valor--neutro">${formatoPesos(todo.efectivo)}</div><div class="stat__etiqueta">En efectivo</div></div>
         <div class="stat"><div class="stat__valor planilla__valor--pendiente">${formatoPesos(todo.pendiente)}</div><div class="stat__etiqueta">Pendiente de cobro</div></div>
+        ${devolver ? `<div class="stat"><div class="stat__valor planilla__valor--pendiente">${formatoPesos(devolver)}</div><div class="stat__etiqueta">A devolver por bajas</div></div>` : ""}
       </div>
       <div class="planilla__barra" role="img" aria-label="${pct}% cobrado de ${formatoPesos(todo.esperado)}"><span style="width:${pct}%"></span></div>
       <div class="texto-suave" style="font-size:.8rem">${pct}% cobrado de ${formatoPesos(todo.esperado)} esperados</div>
       ${porCat.length > 1 ? `<div class="tabla-envoltura" style="margin-top:10px"><table class="tabla planilla__tabla"><thead><tr><th>Categoría</th><th class="num">Pagaron</th><th class="num">Transf.</th><th class="num">Efectivo</th><th class="num">Recaudado</th><th class="num">Pendiente</th></tr></thead><tbody>
         ${porCat.map(([cat, r]) => `<tr><td>${escapar(cat)}</td><td class="num">${r.pagaron}/${r.jugadores}</td><td class="num">${formatoPesos(r.transferencia)}</td><td class="num">${formatoPesos(r.efectivo)}</td><td class="num"><strong>${formatoPesos(r.recaudado)}</strong></td><td class="num">${formatoPesos(r.pendiente)}</td></tr>`).join("")}
       </tbody></table></div>` : ""}`;
+  }
+
+  /** Bajas con plata de por medio: seña retenida (baja tardía) o lo que hay que devolver. */
+  function pintarBajas() {
+    const nodo = $("#pl-bajas", contenedor);
+    if (!bajas.length) { nodo.innerHTML = ""; return; }
+    nodo.innerHTML = `<h3 style="margin:16px 0 6px">Bajas</h3>
+      <div class="lista">${bajas.map((b) => `<div class="item"><div class="item__principal">
+          <span class="item__titulo">${escapar(b.jugador1)} / ${escapar(b.jugador2)} <span class="texto-suave">· ${escapar(b.categoria)}</span></span>
+          <span class="item__sub">${b.tardia ? "Baja <strong>después del cierre</strong>" : "Baja antes del cierre"} · pagaron ${formatoPesos(b.cobrado)}${Number(b.sena_retenida) ? ` · <strong>seña retenida ${formatoPesos(b.sena_retenida)}</strong>` : ""}${Number(b.a_devolver) ? ` · a devolver ${formatoPesos(b.a_devolver)}` : ""}</span></div>
+        ${Number(b.a_devolver) ? `<div class="item__acciones"><button class="btn ${b.devuelto ? "btn--secundario" : "btn--primario"} btn--chico" data-devuelto="${b.id}">${b.devuelto ? "Devuelto ✔" : "Marcar devuelto"}</button></div>` : ""}</div>`).join("")}</div>`;
+    nodo.onclick = async (e) => {
+      const bt = e.target.closest("[data-devuelto]");
+      if (!bt) return;
+      const b = bajas.find((x) => x.id === bt.dataset.devuelto);
+      await conBoton(bt, () => marcarBajaDevuelta(b.id, !b.devuelto));
+      b.devuelto = !b.devuelto;
+      pintarBajas();
+      pintarResumen();
+    };
   }
 
   /* ---------- Guardado ---------- */

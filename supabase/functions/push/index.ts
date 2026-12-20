@@ -7,10 +7,12 @@
  * Cualquiera (sin cuenta):
  *   { accion: "clave" } → clave pública VAPID
  *   { accion: "novedades_alta", suscripcion, dispositivo } | { accion: "novedades_baja", endpoint }
+ *   { accion: "espera_alta", suscripcion, dispositivo } → guarda el dispositivo para avisarle de su lista de espera
+ *   { accion: "espera_enviar" } → revisa la lista de espera y manda los avisos pendientes (idempotente)
  */
 import { corsHeaders, json, error, usarOrigen } from "../_shared/cors.ts";
 import { admin, usuarioDe, esAdmin } from "../_shared/supabase.ts";
-import { avisarPorPush, avisarNovedad, pushListo, VAPID_PUBLIC } from "../_shared/push.ts";
+import { avisarPorPush, avisarNovedad, avisarEndpoint, pushListo, VAPID_PUBLIC } from "../_shared/push.ts";
 
 // deno-lint-ignore no-explicit-any
 const suscripcionValida = (s: any) =>
@@ -50,6 +52,23 @@ Deno.serve(async (req) => {
     else if (fila) await admin.from("push_suscripciones").delete().eq("id", fila.id);
     return json({ ok: true });
   }
+
+  // ---------- Lista de espera (turnos y torneos) ----------
+  if (body.accion === "espera_alta") {
+    const s = body.suscripcion;
+    if (!suscripcionValida(s)) return error("Suscripción inválida.");
+    const { data: existe } = await admin.from("push_suscripciones").select("id").eq("endpoint", s.endpoint).maybeSingle();
+    const { error: e } = existe
+      ? await admin.from("push_suscripciones").update({ p256dh: s.keys.p256dh, auth: s.keys.auth }).eq("id", existe.id)
+      : await admin.from("push_suscripciones").insert({
+        perfil_id: usuario?.id ?? null, endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth,
+        dispositivo: texto(body.dispositivo, 80) || null, admin: false, novedades: false,
+      });
+    if (e) return error(e.message, 500);
+    return json({ ok: true });
+  }
+
+  if (body.accion === "espera_enviar") return json(await enviarListaEspera());
 
   // ---------- Solo administradores ----------
   if (!(await esAdmin(usuario?.id))) return error("Solo administradores.", 403);
@@ -95,3 +114,38 @@ Deno.serve(async (req) => {
   }
   return error("Acción desconocida.");
 });
+
+/* ---------- Lista de espera: manda lo pendiente y lo marca como enviado (primero marca, así no se repite) ---------- */
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const hora = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const dia = (f: string) => { const d = new Date(f + "T12:00:00Z"); return `${DIAS[d.getUTCDay()]} ${f.slice(8, 10)}/${f.slice(5, 7)}`; };
+
+async function enviarListaEspera() {
+  await admin.rpc("revisar_lista_espera_completa").then(({ error: e }) => e && console.warn("revisar_lista_espera", e.message));
+  let turnos = 0, torneos = 0;
+
+  const { data: alertas } = await admin.from("alertas_turno").update({ push_enviado: true })
+    .eq("push_enviado", false).eq("estado", "activa").not("liberada_en", "is", null).select("*");
+  for (const a of alertas ?? []) {
+    const cuando = `${dia(a.fecha)} a las ${hora(a.hora_libre)}`;
+    const url = `/turnos.html?fecha=${a.fecha}&hora=${a.hora_libre}`;
+    if (a.push_endpoint) {
+      const r = await avisarEndpoint({ titulo: "🎾 ¡Se liberó tu horario!", cuerpo: `${cuando}. Reservalo rápido antes que otro.`, url, etiqueta: `rp-espera-${a.id}` }, a.push_endpoint);
+      turnos += r.ok;
+    }
+    await avisarPorPush({ titulo: "🔔 Se liberó un horario", cuerpo: `${a.nombre} esperaba ${cuando}. Avisale por WhatsApp.`, url: "/admin.html#consultas", etiqueta: `rp-espera-admin-${a.id}` });
+  }
+
+  const { data: entradas } = await admin.from("espera_torneo").update({ push_enviado: true })
+    .eq("push_enviado", false).eq("estado", "inscripta").select("*, torneos(nombre, slug)");
+  for (const e of entradas ?? []) {
+    // deno-lint-ignore no-explicit-any
+    const t = (e as any).torneos ?? {};
+    if (e.push_endpoint) {
+      const r = await avisarEndpoint({ titulo: "✅ ¡Entraron al torneo!", cuerpo: `Se liberó un lugar en ${e.categoria} de ${t.nombre ?? "el torneo"}: ${e.jugador1} y ${e.jugador2} ya están inscriptos.`, url: `/torneo.html?t=${encodeURIComponent(t.slug ?? "")}#inscriptos`, etiqueta: `rp-espera-t-${e.id}` }, e.push_endpoint);
+      torneos += r.ok;
+    }
+    await avisarPorPush({ titulo: "✅ Entró de la lista de espera", cuerpo: `${e.jugador1} y ${e.jugador2} · ${e.categoria} (${t.nombre ?? ""}). Avisales por WhatsApp.`, url: `/admin-torneos.html?id=${e.torneo_id}`, etiqueta: `rp-espera-t-admin-${e.id}` });
+  }
+  return { ok: true, turnos, torneos };
+}

@@ -289,6 +289,13 @@ async function pintarReservas(perfil) {
       return;
     }
     const ahora = new Date().toISOString();
+    // "Falta uno" con el horario del turno ya cargado (los turnos después de medianoche cuentan como del día anterior).
+    const linkFaltaUno = (r) => {
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(r.inicio)).map((x) => [x.type, x.value]));
+      let fecha = `${p.year}-${p.month}-${p.day}`, min = Number(p.hour) * 60 + Number(p.minute);
+      if (min < 480) { const d = new Date(fecha + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); fecha = d.toISOString().slice(0, 10); min += 1440; }
+      return `disponibles.html?falta&fecha=${fecha}&hora=${min}&dur=${r.duracion_min}&turno=1`;
+    };
     cont.innerHTML = lista
       .map((r) => {
         const futura = r.inicio > ahora;
@@ -303,6 +310,7 @@ async function pintarReservas(perfil) {
             ${r.estado === "pendiente_pago" ? `<a class="btn btn--primario btn--chico" href="reserva.html?id=${r.id}">Pagar</a>` : ""}
             ${futura && puedeCancelar(r) && (r.tipo || "turno") === "turno" ? `<button class="btn btn--secundario btn--chico" data-mover="${r.id}">Cambiar horario</button>` : ""}
             ${futura && puedeCancelar(r) ? `<button class="btn btn--fantasma btn--chico" data-cancelar="${r.id}">Cancelar</button>` : ""}
+            ${futura && r.estado === "confirmada" && (r.tipo || "turno") === "turno" ? `<a class="btn btn--fantasma btn--chico" href="${linkFaltaUno(r)}">🔥 Me falta uno</a>` : ""}
           </div>
         </div>`;
       })

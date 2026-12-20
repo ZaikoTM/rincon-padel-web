@@ -9,6 +9,6 @@ export function htmlMiniaturas(lista) {
       ${esVideo(f)
         ? `<video src="${escapar(f.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="galeria-grid__play"><span>▶</span></span>`
         : `<img src="${escapar(f.chica || f.src)}" alt="" loading="lazy" decoding="async">`}
-      ${f.torneo ? `<span class="galeria-grid__pie">${escapar(f.torneo)}</span>` : ""}
+      ${f.partido || f.torneo ? `<span class="galeria-grid__pie">${escapar(f.partido || f.torneo)}</span>` : ""}
     </button>`).join("")}</div>`;
 }

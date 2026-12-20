@@ -36,7 +36,10 @@ export function abrirGaleria(fotos, inicio = 0) {
     medio.innerHTML = esVideo(f)
       ? `<video src="${escapar(f.src)}" controls playsinline preload="metadata"></video>`
       : `<img src="${escapar(f.src)}" alt="${escapar(f.alt || "")}">`;
-    cap.innerHTML = `${escapar(f.alt || "")} <span>${i + 1} / ${fotos.length}</span>`;
+    // Foto de un partido: arriba quiénes juegan, abajo torneo, etapa y resultado.
+    cap.innerHTML = f.partido
+      ? `<span class="visor__partido"><strong>📸 ${escapar(f.partido)}</strong><small>${escapar(f.detalle || "")}</small></span> <span>${i + 1} / ${fotos.length}</span>`
+      : `${escapar(f.alt || "")} <span>${i + 1} / ${fotos.length}</span>`;
     d.querySelector("[data-marco]").hidden = esVideo(f);
   };
   const mover = (n) => { i = (i + n + fotos.length) % fotos.length; mostrar(); };
@@ -76,7 +79,7 @@ export function abrirGaleria(fotos, inicio = 0) {
     b.disabled = true; b.textContent = "Armando historia…";
     try {
       const { compartirConMarco } = await import("./marcoHistoria.js");
-      await compartirConMarco(f.src, { titulo: f.torneo || "", nombreArchivo: nombreArchivo(f, i).replace(/\.\w+$/, "-historia.jpg") });
+      await compartirConMarco(f.src, { titulo: f.torneo || "", resultado: f.resultado || null, nombreArchivo: nombreArchivo(f, i).replace(/\.\w+$/, "-historia.jpg") });
     } catch (err) {
       console.warn(err);
       toast("No pudimos armar la historia. Probá de nuevo.", "error");
@@ -85,7 +88,7 @@ export function abrirGaleria(fotos, inicio = 0) {
   d.querySelector("[data-comp]").onclick = async (e) => {
     const b = e.currentTarget;
     const f = fotos[i];
-    const texto = `${f.alt || "Rincón Pádel"} 🎾 Rincón Pádel, Villaguay`;
+    const texto = `${f.partido ? `${f.partido} · ${f.detalle || ""}` : f.alt || "Rincón Pádel"} 🎾 Rincón Pádel, Villaguay`;
     b.disabled = true;
     try {
       const archivo = await comoArchivo(f, i).catch(() => null);

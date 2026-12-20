@@ -53,10 +53,16 @@ export async function guardarTorneo(t) {
     limite_parejas: Number(t.limite_parejas) > 0 ? Number(t.limite_parejas) : null,
     cierre_inscripcion: t.cierre_inscripcion || null,
   };
+  // Seña: solo se manda si se configuró (así un torneo viejo no cambia, y anda aunque falte la migración).
+  if (t.sena_modo !== undefined) {
+    datos.sena_modo = ["fijo", "porcentaje", "completa"].includes(t.sena_modo) ? t.sena_modo : null;
+    datos.sena_valor = datos.sena_modo ? Math.max(0, Math.round(Number(t.sena_valor) || 0)) : 0;
+  }
   return t.id ? repo.actualizar("torneos", t.id, datos) : repo.insertar("torneos", datos);
 }
 
 export const borrarTorneo = (id) => repo.borrar("torneos", id);
+export const actualizarTorneo = (id, cambios) => repo.actualizar("torneos", id, cambios);
 /** Elimina el torneo con todo lo suyo: partidos, zonas, inscripciones y bloqueos de cancha. */
 export async function eliminarTorneoCompleto(torneo) {
   for (const tabla of ["partidos", "zonas", "inscripciones", "bloqueos"]) await repo.borrarDonde(tabla, { torneo_id: torneo.id });
@@ -108,6 +114,37 @@ export async function inscribir({ torneo, categoria, jugador1, celular1, jugador
     disponibilidad: disponibilidad || "", perfil_id: perfilId || null,
   });
 }
+
+/* ---------- Lista de espera (cupo lleno) ---------- */
+export async function anotarEspera({ torneo, categoria, jugador1, celular1, jugador2, celular2, disponibilidad, pushEndpoint }) {
+  jugador1 = nombrePropio(jugador1);
+  jugador2 = nombrePropio(jugador2);
+  if (!jugador1 || !jugador2 || jugador1.split(" ").length < 2 || jugador2.split(" ").length < 2) throw new Error("Poné nombre y apellido de cada jugador.");
+  if (!celular1) throw new Error("Falta el celular del jugador 1.");
+  return servidor.anotarEsperaTorneo({
+    torneo_id: torneo.id, categoria, jugador1, celular1, jugador2, celular2: celular2 || null,
+    disponibilidad: disponibilidad || "", push_endpoint: pushEndpoint && pushEndpoint !== "demo" ? pushEndpoint : null,
+  });
+}
+export const listarEspera = (torneoId) => servidor.listarEsperaTorneo(torneoId).catch(() => []);
+/** Admin: lista completa (con celulares) */
+export const listarEsperaAdmin = (torneoId) => repo.listar("espera_torneo", { eq: { torneo_id: torneoId }, orden: "creado_en" }).catch(() => []);
+export const quitarDeEspera = (id) => repo.actualizar("espera_torneo", id, { estado: "cancelada" });
+
+/* ---------- Seña de inscripción (opcional por torneo) ---------- */
+export const MODOS_SENA = { fijo: "Monto fijo por jugador", porcentaje: "Porcentaje de la inscripción", completa: "Inscripción completa" };
+/** Seña por jugador en pesos (0 si el torneo no pide seña). */
+export function senaPorJugador(t) {
+  const precio = Number(t?.precio_inscripcion) || 0, v = Number(t?.sena_valor) || 0;
+  if (t?.sena_modo === "fijo") return Math.min(v, precio || v);
+  if (t?.sena_modo === "porcentaje") return Math.round((precio * Math.min(v, 100)) / 100);
+  if (t?.sena_modo === "completa") return precio;
+  return 0;
+}
+export const pideSena = (t) => !!t?.sena_modo && senaPorJugador(t) > 0;
+
+export const listarBajas = (torneoId) => repo.listar("inscripcion_bajas", { eq: { torneo_id: torneoId }, orden: "baja_en" }).catch(() => []);
+export const marcarBajaDevuelta = (id, devuelto = true) => repo.actualizar("inscripcion_bajas", id, { devuelto });
 
 export const actualizarInscripcion = (id, cambios) => repo.actualizar("inscripciones", id, cambios);
 export const borrarInscripcion = (id) => repo.borrar("inscripciones", id);

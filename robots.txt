@@ -5,5 +5,10 @@ Disallow: /admin-torneos.html
 Disallow: /mi-cuenta.html
 Disallow: /reserva.html
 Disallow: /login.html
+Disallow: /bienvenida.html
+Disallow: /compartir.html
+Disallow: /offline.html
+Disallow: /api/
 
 Sitemap: https://rinconpadel.com.ar/sitemap.xml
+Sitemap: https://rinconpadel.com.ar/sitemap-torneos.xml

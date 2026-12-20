@@ -165,7 +165,7 @@ export async function pestañaInformes(panel) {
 /* ---------- Copia manual de todos los datos (además de la automática diaria de GitHub) ---------- */
 const TABLAS_RESPALDO = ["config_club", "tarifas", "encargados", "reservas", "turnos_fijos", "bloqueos", "torneos", "categorias", "inscripciones", "zonas", "partidos",
   "jugadores", "perfiles", "profesores", "horarios_clase", "precios_clases", "fotos_clases", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas",
-  "consultas", "alertas_turno", "avisos", "publicaciones", "resenas", "disponibles"];
+  "consultas", "alertas_turno", "avisos", "publicaciones", "resenas", "disponibles", "inscripcion_pagos", "inscripcion_bajas", "espera_torneo"];
 
 async function descargarRespaldo(boton) {
   const original = boton.textContent;

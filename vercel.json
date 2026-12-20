@@ -141,6 +141,17 @@
       "source": "/jugadores",
       "destination": "/ranking.html?vista=jugadores",
       "permanent": false
+    },
+    {
+      "source": "/falta",
+      "destination": "/disponibles.html?falta",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/sitemap-torneos.xml",
+      "destination": "/api/sitemap-torneos"
     }
   ]
 }
