@@ -35,6 +35,12 @@
 .partido__compartir { display: flex; justify-content: flex-end; padding: 6px 10px 10px; }
 .foto-res { display: grid; gap: 12px; }
 .foto-res__previa { display: grid; place-items: center; background: var(--negro); border: 1px dashed var(--borde); border-radius: var(--radio); min-height: 220px; overflow: hidden; }
+.foto-res__minis { display: flex; gap: 8px; overflow-x: auto; }
+.foto-res__minis button { flex: 0 0 auto; width: 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: none; cursor: pointer; }
+.foto-res__minis button[aria-pressed="true"] { border-color: var(--verde); }
+.foto-res__minis img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-res__acciones { display: grid; gap: 8px; }
+.foto-res__acciones .acciones-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .foto-res__previa img { width: 100%; max-height: 62vh; object-fit: contain; display: block; }
 /* ---------- Página del torneo: pestañas visibles sin deslizar + link para compartir ---------- */
 #tabs-torneo.pestanas-torneo {

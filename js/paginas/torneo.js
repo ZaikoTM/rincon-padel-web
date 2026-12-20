@@ -370,54 +370,97 @@ function tarjetaPartido(p) {
     ${fila(p.pareja1, 1)}${fila(p.pareja2, 2)}
     ${p.sets || vivo ? "" : `<div class="partido__pie">Sin resultado</div>`}
     ${fotos.length ? `<div class="partido__fotos">${fotos.map((u, i) => `<button data-fotos="${p.id}" data-i="${i}" aria-label="Ver foto"><img src="${escapar(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
-    ${p.sets && p.pareja1 && p.pareja2 ? `<div class="partido__compartir"><button class="btn btn--secundario btn--chico" type="button" data-foto-res="${p.id}">📸 Subir con mi foto</button></div>` : ""}
+    ${p.sets && p.pareja1 && p.pareja2 ? `<div class="partido__compartir"><button class="btn btn--secundario btn--chico" type="button" data-foto-res="${p.id}">📸 ${fotos.length ? "Resultado con la foto" : "Subir con mi foto"}</button></div>` : ""}
   </div>`;
 }
 
-/** El jugador elige una foto del partido y la comparte en Instagram con el resultado y el marco del club. */
+/**
+ * Resultado del partido con foto: si el partido ya tiene fotos subidas, arranca con esa foto en el marco
+ * (se puede elegir otra del partido o subir una propia). Compartir en Instagram, descargar con marco
+ * o descargar la foto original sin marco. Funciona sin cuenta.
+ */
 function fotoConResultado(p) {
   const ap = (k) => { const i = ctx.inscriptos.find((x) => x.id === p["pareja" + k]); return i ? [i.jugador1, i.jugador2].map((j) => String(j || "").trim().split(/\s+/)[0]).join(" – ") : nombreEn(p, k); };
   const resultado = {
     etapa: `${p.categoria} · ${S.etapaPartido(p, ctx.zonas)}`,
     filas: [1, 2].map((k) => ({ nombre: ap(k), sets: (p.sets || []).map((s) => s[k - 1]), gano: !!p.ganador && p.ganador === p["pareja" + k] })),
   };
-  let blob = null;
+  const fotos = p.fotos || [];
+  const base = `rincon-padel-${[ap(1), ap(2)].join("-vs-")}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
+  let blob = null, original = null; // original: URL de la foto del partido o File propio
   const m = modal({
-    titulo: "Subí tu foto con el resultado",
+    titulo: "Resultado con foto",
     contenido: `<div class="foto-res">
       <p class="texto-suave" style="margin:0;font-size:.9rem"><strong>${escapar(nombreEn(p, 1))}</strong> vs <strong>${escapar(nombreEn(p, 2))}</strong> · ${escapar(resultadoTexto(p.sets))}</p>
-      <div class="foto-res__previa" id="fr-previa"><span class="texto-suave">Elegí una foto del partido 👇</span></div>
-      <label class="btn btn--primario btn--bloque" style="cursor:pointer">📷 Elegir foto<input type="file" accept="image/*" id="fr-archivo" hidden></label>
-      <div class="acciones-fila" id="fr-acciones" hidden>
-        <button class="btn btn--primario" type="button" id="fr-compartir">📤 Compartir (Instagram, WhatsApp…)</button>
-        <button class="btn btn--secundario" type="button" id="fr-descargar">⬇ Descargar</button>
+      ${fotos.length > 1 ? `<div class="foto-res__minis" id="fr-minis">${fotos.map((u, i) => `<button type="button" data-i="${i}" aria-label="Usar foto ${i + 1}" aria-pressed="${i === 0}"><img src="${escapar(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
+      <div class="foto-res__previa" id="fr-previa"><span class="texto-suave">${fotos.length ? "Armando la imagen…" : "Elegí una foto del partido 👇"}</span></div>
+      <div class="foto-res__acciones" id="fr-acciones" hidden>
+        <button class="btn btn--primario btn--bloque" type="button" id="fr-compartir">📲 Compartir en Instagram</button>
+        <div class="acciones-fila">
+          <button class="btn btn--secundario" type="button" id="fr-descargar">⬇ Descargar con marco</button>
+          <button class="btn btn--fantasma" type="button" id="fr-original">⬇ Descargar foto sin marco</button>
+        </div>
       </div>
+      <label class="btn ${fotos.length ? "btn--fantasma" : "btn--primario"} btn--bloque" style="cursor:pointer">📷 ${fotos.length ? "Usar otra foto" : "Elegir foto"}<input type="file" accept="image/*" id="fr-archivo" hidden></label>
       <p class="texto-suave" style="margin:0;font-size:.8rem">Sale en tamaño historia (1080×1920) con el logo y el marco de Rincón Pádel. Etiquetá a @rinconpadel.vg 🎾</p>
     </div>`,
   });
   const nodo = m.nodo;
-  nodo.querySelector("#fr-archivo").onchange = async (e) => {
-    const archivo = e.target.files[0];
-    if (!archivo) return;
-    const previa = nodo.querySelector("#fr-previa");
+  const previa = nodo.querySelector("#fr-previa");
+  const armar = async (fuente) => {
+    original = fuente;
+    blob = null;
+    nodo.querySelector("#fr-acciones").hidden = true;
     previa.innerHTML = `<span class="texto-suave">Armando la imagen…</span>`;
     try {
       const { fotoConMarco } = await import("../componentes/marcoHistoria.js");
-      blob = await fotoConMarco(archivo, { titulo: ctx.torneo.nombre, resultado });
+      const hecho = await fotoConMarco(fuente, { titulo: ctx.torneo.nombre, resultado });
+      if (original !== fuente) return; // eligieron otra mientras se armaba
+      blob = hecho;
       previa.innerHTML = `<img alt="Vista previa de la historia" src="${URL.createObjectURL(blob)}">`;
       nodo.querySelector("#fr-acciones").hidden = false;
     } catch (err) {
-      previa.innerHTML = `<span class="texto-suave">No pudimos usar esa foto. Probá con otra.</span>`;
+      if (original !== fuente) return;
+      previa.innerHTML = `<span class="texto-suave">${typeof fuente === "string" ? "No pudimos cargar la foto del partido. Probá con «Usar otra foto»." : "No pudimos usar esa foto. Probá con otra."}</span>`;
       console.warn("[RinconPadel] foto resultado", err);
     }
+  };
+  nodo.querySelector("#fr-minis")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-i]");
+    if (!b) return;
+    nodo.querySelectorAll("#fr-minis [data-i]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    armar(fotos[Number(b.dataset.i)]);
+  });
+  nodo.querySelector("#fr-archivo").onchange = (e) => {
+    const archivo = e.target.files[0];
+    if (!archivo) return;
+    nodo.querySelectorAll("#fr-minis [data-i]").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    armar(archivo);
   };
   const enviar = async (soloDescargar) => {
     if (!blob) return;
     const { compartirConMarco } = await import("../componentes/marcoHistoria.js");
-    await compartirConMarco(null, { blob, titulo: ctx.torneo.nombre, soloDescargar, nombreArchivo: `rincon-padel-${ctx.torneo.slug}-resultado.jpg` });
+    await compartirConMarco(null, { blob, titulo: ctx.torneo.nombre, soloDescargar, nombreArchivo: `${base}-historia.jpg` });
   };
   nodo.querySelector("#fr-compartir").onclick = () => enviar(false);
   nodo.querySelector("#fr-descargar").onclick = () => enviar(true);
+  nodo.querySelector("#fr-original").onclick = async (e) => {
+    const b = e.currentTarget;
+    if (!original) return;
+    b.disabled = true;
+    try {
+      const archivo = typeof original === "string" ? await fetch(original, { mode: "cors" }).then((r) => { if (!r.ok) throw new Error("descarga"); return r.blob(); }) : original;
+      const ext = (archivo.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+      const url = URL.createObjectURL(archivo);
+      const a = document.createElement("a");
+      a.href = url; a.download = `${base}.${ext}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch {
+      window.open(original, "_blank", "noopener");
+    } finally { b.disabled = false; }
+  };
+  if (fotos.length) armar(fotos[0]);
 }
 
 function enlazarFotos(panel) {
