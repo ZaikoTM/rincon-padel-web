@@ -32,13 +32,18 @@ function textoAjustado(g, texto, x, y, maxAncho, tam, peso = 800) {
  * resultado (opcional): { etapa: "Zona B · 4ª fecha", filas: [{ nombre, sets: [4, 3, 7], gano: true }, …] }
  * → debajo de la foto va el marcador del partido, estilo transmisión.
  */
-export async function fotoConMarco(src, { titulo = "", subtitulo = "", resultado = null } = {}) {
+/**
+ * estilo: "marco" (foto enmarcada sobre fondo desenfocado, el de siempre) o
+ * "fondo" (la foto original a pantalla completa, logo arriba y el resultado abajo; sin foto repetida).
+ */
+export async function fotoConMarco(src, { titulo = "", subtitulo = "", resultado = null, estilo = "marco" } = {}) {
   try { await document.fonts?.load(`800 40px "Montserrat"`); } catch { /* sin fuente: usa la del sistema */ }
   const [foto, logo] = await Promise.all([bitmapDe(src), bitmapDe("assets/logo.png").catch(() => null)]);
   const c = document.createElement("canvas");
   c.width = ANCHO; c.height = ALTO;
   const g = c.getContext("2d");
   g.fillStyle = "#0a0a0a"; g.fillRect(0, 0, ANCHO, ALTO);
+  if (estilo === "fondo") return fotoDeFondo(c, g, foto, logo, { titulo, subtitulo, resultado });
   // Fondo: la foto cubriendo todo, desenfocada y oscura.
   const cubre = Math.max(ANCHO / foto.width, ALTO / foto.height);
   g.save(); g.filter = "blur(46px) brightness(.35)";
@@ -80,6 +85,35 @@ export async function fotoConMarco(src, { titulo = "", subtitulo = "", resultado
   g.fillStyle = VERDE; textoAjustado(g, subtitulo || "RINCÓN PÁDEL · VILLAGUAY", ANCHO / 2, base + 70, ANCHO - 160, 38, 800);
   g.fillStyle = "rgba(255,255,255,.75)"; g.font = `700 34px ${FUENTE}`;
   g.fillText("@rinconpadel.vg  ·  rinconpadel.com.ar", ANCHO / 2, ALTO - 90);
+  return new Promise((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo armar la imagen"))), "image/jpeg", 0.92));
+}
+
+/** Diseño "foto de fondo": la foto cubre toda la historia, logo arriba y resultado (o título) abajo. */
+function fotoDeFondo(c, g, foto, logo, { titulo, subtitulo, resultado }) {
+  const cubre = Math.max(ANCHO / foto.width, ALTO / foto.height);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(foto, (ANCHO - foto.width * cubre) / 2, (ALTO - foto.height * cubre) / 2, foto.width * cubre, foto.height * cubre);
+  // Sombras suaves arriba y abajo, solo lo justo para que se lean el logo y el marcador.
+  const arriba = g.createLinearGradient(0, 0, 0, 420); arriba.addColorStop(0, "rgba(0,0,0,.7)"); arriba.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = arriba; g.fillRect(0, 0, ANCHO, 420);
+  const abajo = g.createLinearGradient(0, ALTO - 760, 0, ALTO); abajo.addColorStop(0, "rgba(0,0,0,0)"); abajo.addColorStop(.55, "rgba(0,0,0,.55)"); abajo.addColorStop(1, "rgba(0,0,0,.9)");
+  g.fillStyle = abajo; g.fillRect(0, ALTO - 760, ANCHO, 760);
+  if (logo) {
+    const L = 200;
+    g.save(); g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 30;
+    g.drawImage(logo, (ANCHO - L) / 2, 70, L, L);
+    g.restore();
+  }
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  if (resultado) {
+    const alto = 92 + (resultado.filas || []).length * 108 + 18;
+    dibujarMarcador(g, resultado, titulo, ALTO - 150 - alto);
+  } else {
+    if (titulo) { g.fillStyle = "#fff"; textoAjustado(g, titulo.toUpperCase(), ANCHO / 2, ALTO - 260, ANCHO - 140, 60, 900); }
+    g.textAlign = "center"; g.fillStyle = VERDE; textoAjustado(g, subtitulo || "RINCÓN PÁDEL · VILLAGUAY", ANCHO / 2, ALTO - 190, ANCHO - 160, 38, 800);
+  }
+  g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,.8)"; g.font = `700 34px ${FUENTE}`;
+  g.fillText("@rinconpadel.vg  ·  rinconpadel.com.ar", ANCHO / 2, ALTO - 70);
   return new Promise((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo armar la imagen"))), "image/jpeg", 0.92));
 }
 

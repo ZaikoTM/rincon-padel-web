@@ -389,11 +389,16 @@ function fotoConResultado(p) {
   const fotos = p.fotos || [];
   const base = `rincon-padel-${[ap(1), ap(2)].join("-vs-")}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
   let blob = null, original = null; // original: URL de la foto del partido o File propio
+  let estilo = "marco"; // "marco": foto enmarcada (el de siempre) · "fondo": foto de fondo con logo y resultado
   const m = modal({
     titulo: "Resultado con foto",
     contenido: `<div class="foto-res">
       <p class="texto-suave" style="margin:0;font-size:.9rem"><strong>${escapar(nombreEn(p, 1))}</strong> vs <strong>${escapar(nombreEn(p, 2))}</strong> · ${escapar(resultadoTexto(p.sets))}</p>
       ${fotos.length > 1 ? `<div class="foto-res__minis" id="fr-minis">${fotos.map((u, i) => `<button type="button" data-i="${i}" aria-label="Usar foto ${i + 1}" aria-pressed="${i === 0}"><img src="${escapar(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
+      <div class="foto-res__estilos" id="fr-estilos" role="group" aria-label="Diseño de la historia">
+        <button type="button" data-estilo="marco" aria-pressed="true">🖼️ Foto con marco</button>
+        <button type="button" data-estilo="fondo" aria-pressed="false">🌄 Foto de fondo</button>
+      </div>
       <div class="foto-res__previa" id="fr-previa"><span class="texto-suave">${fotos.length ? "Armando la imagen…" : "Elegí una foto del partido 👇"}</span></div>
       <div class="foto-res__acciones" id="fr-acciones" hidden>
         <button class="btn btn--primario btn--bloque" type="button" id="fr-compartir">📲 Compartir en Instagram</button>
@@ -413,19 +418,27 @@ function fotoConResultado(p) {
     blob = null;
     nodo.querySelector("#fr-acciones").hidden = true;
     previa.innerHTML = `<span class="texto-suave">Armando la imagen…</span>`;
+    const pedido = estilo;
     try {
       const { fotoConMarco } = await import("../componentes/marcoHistoria.js");
-      const hecho = await fotoConMarco(fuente, { titulo: ctx.torneo.nombre, resultado });
-      if (original !== fuente) return; // eligieron otra mientras se armaba
+      const hecho = await fotoConMarco(fuente, { titulo: ctx.torneo.nombre, resultado, estilo: pedido });
+      if (original !== fuente || estilo !== pedido) return; // eligieron otra mientras se armaba
       blob = hecho;
       previa.innerHTML = `<img alt="Vista previa de la historia" src="${URL.createObjectURL(blob)}">`;
       nodo.querySelector("#fr-acciones").hidden = false;
     } catch (err) {
-      if (original !== fuente) return;
+      if (original !== fuente || estilo !== pedido) return;
       previa.innerHTML = `<span class="texto-suave">${typeof fuente === "string" ? `No pudimos cargar la foto del partido.${ctx.esAdmin ? " Probá con «Usar otra foto»." : " Probá de nuevo en un rato."}` : "No pudimos usar esa foto. Probá con otra."}</span>`;
       console.warn("[RinconPadel] foto resultado", err);
     }
   };
+  nodo.querySelector("#fr-estilos").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-estilo]");
+    if (!b || b.dataset.estilo === estilo) return;
+    estilo = b.dataset.estilo;
+    nodo.querySelectorAll("#fr-estilos [data-estilo]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (original) armar(original);
+  });
   nodo.querySelector("#fr-minis")?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-i]");
     if (!b) return;
@@ -446,7 +459,7 @@ function fotoConResultado(p) {
   const enviar = async (soloDescargar) => {
     if (!blob) return;
     const { compartirConMarco } = await import("../componentes/marcoHistoria.js");
-    await compartirConMarco(null, { blob, titulo: ctx.torneo.nombre, soloDescargar, nombreArchivo: `${base}-historia.jpg` });
+    await compartirConMarco(null, { blob, titulo: ctx.torneo.nombre, soloDescargar, nombreArchivo: `${base}-historia${estilo === "fondo" ? "-fondo" : ""}.jpg` });
   };
   nodo.querySelector("#fr-compartir").onclick = () => enviar(false);
   nodo.querySelector("#fr-descargar").onclick = () => enviar(true);

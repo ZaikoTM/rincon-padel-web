@@ -39,6 +39,9 @@
 .foto-res__minis button { flex: 0 0 auto; width: 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: none; cursor: pointer; }
 .foto-res__minis button[aria-pressed="true"] { border-color: var(--verde); }
 .foto-res__minis img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-res__estilos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.foto-res__estilos button { padding: 10px 8px; border-radius: 12px; border: 1px solid var(--borde); background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer; }
+.foto-res__estilos button[aria-pressed="true"] { border-color: var(--verde); background: rgba(91,227,58,.12); color: var(--verde); }
 .foto-res__acciones { display: grid; gap: 8px; }
 .foto-res__acciones .acciones-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .foto-res__previa img { width: 100%; max-height: 62vh; object-fit: contain; display: block; }
