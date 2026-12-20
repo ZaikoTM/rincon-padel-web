@@ -50,7 +50,7 @@ export function elegirResultado({ formato: formatoInicial = "tradicional", nombr
     const necesitaDesempate = () => sets.length >= 2 && sets.slice(0, 2).filter(([a, b]) => a > b).length === 1;
     const totalSets = () => (necesitaDesempate() ? 3 : 2);
     const valido = () => { try { validarSets(sets, formato); return true; } catch { return false; } };
-    const nombreSet = (i) => (i === 2 && !f().tercerSet ? (f().desempate === 10 ? "Súper tie-break" : "Tie-break") : `Set ${i + 1}`);
+    const nombreSet = (i) => (i === 2 && !f().tercerSet ? (f().desempate >= 10 ? "Súper tie-break" : "Tie-break") : `Set ${i + 1}`);
 
     /** Al cambiar de formato se quedan los sets que siguen valiendo y se sigue desde el primero que no. */
     function cambiarFormato(nuevo) {

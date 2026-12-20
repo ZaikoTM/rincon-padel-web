@@ -5,7 +5,7 @@
  *  - "tradicional": 2 sets a 6 games (en 6-6 se juega tie-break → 7-6). Si quedan 1 a 1, súper tie-break a 10.
  *  - "americano4": 2 sets a 4 games (en 3-3 tie-break → 4-3). Si quedan 1 a 1, tie-break a 7 y el ganador pasa.
  * Además cada partido puede tener su propio formato (partidos.formato_resultado), elegido al cargar el resultado:
- *  "g<games>-<desempate>", con games 4 o 6 y desempate tb7 (tie-break a 7), stb10 (súper tie-break a 10) o set (tercer set).
+ *  "g<games>-<desempate>", con games 4 o 6 y desempate tb7 (tie-break a 7), stb10 (súper tie-break a 10), stb11 (súper tie-break a 11) o set (tercer set).
  *  Ej. "g4-set" = sets a 4 games y tercer set; "g6-stb10" = igual que tradicional.
  */
 export const FORMATOS_PARTIDO = {
@@ -20,6 +20,7 @@ export const GAMES_POR_SET = [4, 6];
 export const DESEMPATES = {
   tb7: { corto: "Tie-break a 7", nombre: "tie-break a 7", desempate: 7 },
   stb10: { corto: "Súper tie-break a 10", nombre: "súper tie-break a 10", desempate: 10 },
+  stb11: { corto: "Súper tie-break a 11", nombre: "súper tie-break a 11", desempate: 11 },
   set: { corto: "Tercer set", nombre: "tercer set", desempate: 0 },
 };
 
@@ -33,12 +34,12 @@ export function formatoPartido(formato) {
     const f = FORMATOS_PARTIDO[formato];
     return { ...f, tercerSet: false, tipoDesempate: f.desempate === 10 ? "stb10" : "tb7" };
   }
-  const m = String(formato || "").match(/^g(\d{1,2})-(tb7|stb10|set)$/);
+  const m = String(formato || "").match(/^g(\d{1,2})-(tb7|stb10|stb11|set)$/);
   if (!m) return formatoPartido("tradicional");
   const games = Number(m[1]);
   const d = DESEMPATES[m[2]];
   const ej = games === 4 ? ["4-2", "3-4"] : ["6-4", "3-6"];
-  const ejD = m[2] === "set" ? (games === 4 ? "4-1" : "6-3") : m[2] === "tb7" ? "7-5" : "10-8";
+  const ejD = m[2] === "set" ? (games === 4 ? "4-1" : "6-3") : m[2] === "tb7" ? "7-5" : m[2] === "stb11" ? "11-8" : "10-8";
   return {
     clave: claveFormato(games, m[2]),
     nombre: `2 sets a ${games} games + ${d.nombre}`,

@@ -197,3 +197,11 @@ test("formato por partido: tercer set y sets a 6", async () => {
   assert.deepEqual(totales([[4, 1], [0, 4], [2, 4]], "g4-set"), { sets1: 1, sets2: 2, games1: 6, games2: 9 });
   assert.deepEqual(totales([[4, 1], [0, 4], [5, 7]], "americano4"), { sets1: 1, sets2: 2, games1: 4, games2: 5 });
 });
+
+test("formato por partido: súper tie-break a 11", async () => {
+  const { detectarFormato } = await import("../js/padel/resultados.js");
+  assert.deepEqual(parsearResultado("4-1 0-4 11-9", "g4-stb11"), [[4, 1], [0, 4], [11, 9]]);
+  assert.deepEqual(parsearResultado("4-1 0-4 13-11", "g4-stb11"), [[4, 1], [0, 4], [13, 11]]);
+  assert.throws(() => parsearResultado("4-1 0-4 10-8", "g4-stb11"), /súper tie-break a 11/);
+  assert.equal(detectarFormato([[4, 1], [0, 4], [11, 7]], "americano4"), "g4-stb11");
+});
