@@ -26,7 +26,7 @@ function diaClave(iso) {
   return local.toISOString().slice(0, 10);
 }
 
-const st = { torneo: null, insc: [], zonas: [], partidos: [], tipo: "cronograma", categoria: "", dia: "", ronda: "todas", formato: "historia", fondo: "neon", titulo: "", pagina: 0, paginas: 1 };
+const st = { apellidos: true, torneo: null, insc: [], zonas: [], partidos: [], tipo: "cronograma", categoria: "", dia: "", ronda: "todas", formato: "historia", fondo: "neon", titulo: "", pagina: 0, paginas: 1 };
 const imagenes = {};
 
 /** Foto de la cancha sin logo (el logo ya va en el flyer); si no está, usa la de siempre. */
@@ -57,7 +57,15 @@ const TIPOS = [["invitacion", "📣 Invitación"], ["cronograma", "🕒 Cronogra
 
 const hoy = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const pareja = (id) => st.insc.find((i) => i.id === id);
-const nombre = (id) => (id ? S.nombrePareja(pareja(id)) || "Pareja" : "A definir");
+/** Apellido de "Apellido Nombre" (en toda la web los nombres van con el apellido primero). */
+const apellido = (j) => String(j || "").trim().split(/\s+/)[0] || "";
+/** En las tarjetas, por defecto solo los apellidos: "Piñero – Piñero". */
+const nombre = (id) => {
+  if (!id) return "A definir";
+  const i = pareja(id);
+  if (!i) return "Pareja";
+  return st.apellidos ? `${apellido(i.jugador1)} – ${apellido(i.jugador2)}` : S.nombrePareja(i);
+};
 const lado = (p, k) => (p["pareja" + k] ? nombre(p["pareja" + k]) : S.lugarVacio(p, k));
 function diasConPartidos() {
   return [...new Set(st.partidos.filter((p) => p.inicio && !p.bye).map((p) => diaClave(p.inicio)))].sort();
@@ -86,6 +94,7 @@ function armarUI() {
           <div class="campo"><label class="paso-et"><span>2</span>Formato</label><div class="segmentado" id="c-formato"><button type="button" data-v="historia" aria-pressed="${st.formato === "historia"}">Historia 9:16</button><button type="button" data-v="post" aria-pressed="${st.formato === "post"}">Publicación 4:5</button></div></div>
           <div class="campo"><label class="paso-et"><span>3</span>Fondo</label><div class="segmentado" id="c-fondo">${[["neon", "Negro"], ["foto", "Cancha"], ["verde", "Verde"]].map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === st.fondo}">${v}</button>`).join("")}</div></div>
         </div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="c-apellidos" ${st.apellidos ? "checked" : ""}> Mostrar solo los apellidos de los jugadores</label>
         <div class="campo"><label for="c-titulo">Texto destacado <span class="texto-suave">(opcional)</span></label><input id="c-titulo" maxlength="60" placeholder="${st.tipo === "invitacion" ? "Ej. ¡Quedan pocos lugares!" : "Ej. ¡Arranca el torneo!"}" value="${escapar(st.titulo)}"></div>
         <div class="compartir__acciones">
           <button type="button" class="btn btn--primario btn--bloque" id="b-compartir">📤 Compartir (Instagram, WhatsApp…)</button>
@@ -115,6 +124,7 @@ function armarUI() {
   $("#c-dia").onchange = (e) => { st.dia = e.target.value; st.pagina = 0; dibujar(); };
   $("#c-ronda").onchange = (e) => { st.ronda = e.target.value; st.pagina = 0; dibujar(); };
   $("#c-titulo").oninput = (e) => { st.titulo = e.target.value; dibujar(); };
+  $("#c-apellidos").onchange = (e) => { st.apellidos = e.target.checked; dibujar(); };
   $("#w-dia").hidden = st.tipo !== "cronograma" || !dias.length;
   $("#w-cat").hidden = st.tipo === "invitacion";
   $("#w-ronda").hidden = st.tipo !== "llave";
