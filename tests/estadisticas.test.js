@@ -43,3 +43,52 @@ test("estadísticas de reservas: turnos, horas y clases", () => {
   assert.equal(e.turnos, 2); assert.equal(e.horas, 3.5); assert.equal(e.clases, 1);
   assert.equal(e.diaFavorito, 3); assert.equal(e.horaFavorita, "20:30"); assert.equal(e.proximos, 1);
 });
+
+import { logrosJugador } from "../js/padel/estadisticasJugador.js";
+import { historialJugador } from "../js/padel/ranking.js";
+
+test("estadísticas: fases, finales, tie-breaks, remontadas, invicto y logros", () => {
+  const h = {
+    torneos: [{ torneo: "Copa", puntos: 100, instancia: "campeon" }],
+    partidos: [
+      { jugado: true, gano: true, torneoId: "t1", categoria: "8C", fase: "zona", inicio: "2026-12-01T20:00:00Z", sets: [[3, 6], [6, 4], [10, 8]], companero: "Luis", rival: "A" },
+      { jugado: true, gano: true, torneoId: "t1", categoria: "8C", fase: "zona", inicio: "2026-12-02T20:00:00Z", sets: [[6, 0], [6, 2]], companero: "Luis", rival: "B" },
+      { jugado: true, gano: true, torneoId: "t1", categoria: "8C", fase: "llave", esFinal: true, inicio: "2026-12-03T20:00:00Z", sets: [[6, 4], [6, 4]], companero: "Luis", rival: "C" },
+      { jugado: true, gano: false, torneoId: "t2", categoria: "8C", fase: "zona", inicio: "2026-12-10T20:00:00Z", sets: [[4, 6], [4, 6]], companero: "Tito", rival: "D" },
+    ],
+  };
+  const t = estadisticasTorneos(h);
+  assert.deepEqual(t.zona, { pj: 3, pg: 2, pp: 1 });
+  assert.deepEqual(t.llave, { pj: 1, pg: 1, pp: 0 });
+  assert.equal(t.finales, 1); assert.equal(t.finalesG, 1);
+  assert.deepEqual([t.tbG, t.tbP], [1, 0]);
+  assert.equal(t.remontadas, 1); assert.equal(t.setsEnCero, 1); assert.equal(t.dosACero, 2);
+  assert.equal(t.invicto, 1); assert.equal(t.titulos, 1); assert.equal(t.mejorRacha, 3); assert.equal(t.peorRacha, 1);
+  assert.deepEqual(t.duplaDeOro, { nombre: "Luis", veces: 3 });
+  assert.deepEqual(t.forma, ["G", "G", "G", "P"]);
+  const l = Object.fromEntries(logrosJugador(t, [{ de: "8C", a: "7C", tipo: "ascenso" }]).map((x) => [x.id, x]));
+  for (const id of ["debut", "primera", "racha3", "remontada", "tiebreak", "rosco", "invicto", "final", "campeon", "ascenso"]) assert.ok(l[id].logrado, id);
+  assert.equal(l.racha5.logrado, false); assert.equal(l.racha5.actual, 3);
+  assert.equal(l.dupla.actual, 3); assert.equal(l.bicampeon.logrado, false);
+  assert.equal(logrosJugador(estadisticasTorneos({ torneos: [], partidos: [] })).filter((x) => x.logrado).length, 0);
+  assert.equal(logrosJugador(t, [{ de: "7C", a: "8C", tipo: "descenso" }]).find((x) => x.id === "ascenso").logrado, false);
+});
+
+test("historial: marca fase y final de la llave", () => {
+  const torneos = [{ id: "t", nombre: "Open", slug: "open", fecha_inicio: "2026-12-01" }];
+  const inscripciones = [
+    { id: "a", torneo_id: "t", categoria: "8C", jugador1: "Pérez Juan", jugador2: "Gómez Luis" },
+    { id: "b", torneo_id: "t", categoria: "8C", jugador1: "X Uno", jugador2: "Y Dos" },
+  ];
+  const partidos = [
+    { id: 1, torneo_id: "t", categoria: "8C", fase: "zona", pareja1: "a", pareja2: "b", ganador: "a", sets: [[6, 1], [6, 1]] },
+    { id: 2, torneo_id: "t", categoria: "8C", fase: "llave", ronda: 1, ronda_nombre: "Semifinal", pareja1: "a", pareja2: "b", ganador: "a", sets: [[6, 1], [6, 1]] },
+    { id: 3, torneo_id: "t", categoria: "8C", fase: "llave", ronda: 2, ronda_nombre: "Final", pareja1: "b", pareja2: "a", ganador: "b", sets: [[6, 1], [6, 1]] },
+  ];
+  const h = historialJugador({ nombre: "Juan Perez", torneos, inscripciones, partidos });
+  const por = Object.fromEntries(h.partidos.map((p) => [p.id, p]));
+  assert.equal(por[1].fase, "zona"); assert.equal(por[1].esFinal, false);
+  assert.equal(por[2].esFinal, false); assert.equal(por[3].esFinal, true); assert.equal(por[3].gano, false);
+  const t = estadisticasTorneos(h);
+  assert.equal(t.finales, 1); assert.equal(t.finalesG, 0); assert.equal(t.llave.pj, 2);
+});

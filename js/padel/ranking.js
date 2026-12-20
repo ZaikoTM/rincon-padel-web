@@ -168,6 +168,9 @@ export function historialJugador({ nombre, torneos = [], inscripciones = [], par
     return { torneo: t, slug: t.slug, categoria: i.categoria, companero: companero(i), instancia: d ? d.instancia : null, puntos: d ? d.puntos : 0, estado: t.estado };
   }).sort((a, b) => ((a.torneo.fecha_inicio || "") < (b.torneo.fecha_inicio || "") ? 1 : -1));
 
+  // Ronda de la final de cada llave (torneo|categoría) para marcar las finales.
+  const rondaFinal = new Map();
+  for (const p of partidos) if (p.fase === "llave") { const k = p.torneo_id + "|" + p.categoria; rondaFinal.set(k, Math.max(rondaFinal.get(k) ?? 0, Number(p.ronda) || 0)); }
   const lp = [];
   for (const p of partidos) {
     if (p.bye) continue;
@@ -179,8 +182,10 @@ export function historialJugador({ nombre, torneos = [], inscripciones = [], par
     const sets = jugado ? p.sets.map(([a, b]) => (yoPrimero ? [a, b] : [b, a])) : [];
     const t = torneoPorId.get(p.torneo_id);
     lp.push({
-      id: p.id, torneo: t.nombre, slug: t.slug, categoria: p.categoria, inicio: p.inicio || null,
-      instancia: p.fase === "zona" ? "Zona" : p.ronda_nombre || "Llave",
+      id: p.id, torneo: t.nombre, torneoId: t.id, slug: t.slug, categoria: p.categoria, inicio: p.inicio || null, fecha: p.inicio || t.fecha_inicio || null,
+      fase: p.fase === "llave" ? "llave" : "zona",
+      esFinal: p.fase === "llave" && rondaFinal.get(p.torneo_id + "|" + p.categoria) === (Number(p.ronda) || 0),
+      instancia: p.fase === "zona" ? "Zona" : p.ronda_nombre || p.nombre_partido || "Llave",
       companero: companero(pareja.get(mio)), rival: nombrePareja(rival), jugado, gano: jugado ? p.ganador === mio : null, sets,
     });
   }

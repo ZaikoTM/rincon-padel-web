@@ -63,3 +63,7 @@ export async function inscripcionesDe(jugador) {
   const todas = await repo.listar("inscripciones");
   return todas.filter((i) => i.jugador1_id === jugador.id || i.jugador2_id === jugador.id || [i.jugador1, i.jugador2].some((n) => claveJugador(n) === clave));
 }
+
+/** Ascensos de categoría de una ficha (públicos; los anota la base al ascender desde el Panel). */
+export const ascensosDe = (jugadorId) =>
+  jugadorId ? repo.listar("jugador_ascensos", { eq: { jugador_id: jugadorId }, orden: "fecha" }).catch(() => []) : Promise.resolve([]);

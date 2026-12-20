@@ -3,7 +3,7 @@ import { montarLayout } from "../nav.js";
 import { requerirSesion, obtenerPerfil, actualizarPerfil, salir, cambiarClave, celularLegible, esDemo } from "../auth.js";
 import { misReservas, puedeCancelar, cancelarReserva, horariosParaMiCambio, moverMiReserva, diaDeTurno } from "../servicios/turnos.js";
 import { listarCategorias, historialDe, obtenerRanking } from "../servicios/torneos.js";
-import { miJugador, reclamarJugador, listarJugadoresPublicos, nombreJugador } from "../servicios/jugadores.js";
+import { miJugador, reclamarJugador, listarJugadoresPublicos, nombreJugador, ascensosDe } from "../servicios/jugadores.js";
 import { nombreLargo } from "../padel/categorias.js";
 import { elegirYSubirFotoPerfil } from "../servicios/archivos.js";
 import { NOMBRE_INSTANCIA, nivelJugador, claveJugador } from "../padel/ranking.js";
@@ -12,7 +12,8 @@ import { formatoPesos, duracionTexto, hoyAR, sumarDias, partesDia, etiquetaDia, 
 import { $, escapar, conBoton, toast, confirmar, cargando, datosFormulario, htmlAvatar, modal } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { animarContadores } from "../animaciones.js";
-import { estadisticasTorneos, estadisticasReservas } from "../padel/estadisticasJugador.js";
+import { estadisticasTorneos, estadisticasReservas, logrosJugador } from "../padel/estadisticasJugador.js";
+import { htmlResumen, htmlForma, htmlDesglose, htmlLogros, htmlAscensos } from "../componentes/statsJugador.js";
 import { repo } from "../datos/index.js";
 
 montarLayout();
@@ -381,12 +382,16 @@ const DIAS = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", 
 async function pintarEstadisticas(perfil, historial) {
   const cont = $("#mis-estadisticas");
   if (!cont) return;
-  const reservas = await repo.listar("reservas", { eq: { perfil_id: perfil.id }, orden: "inicio", desc: true, limite: 500 }).catch(() => []);
+  const [reservas, mio] = await Promise.all([
+    repo.listar("reservas", { eq: { perfil_id: perfil.id }, orden: "inicio", desc: true, limite: 500 }).catch(() => []),
+    perfil.rol === "admin" ? null : miJugador().catch(() => null),
+  ]);
+  const ascensos = mio?.asociado ? await ascensosDe(mio.asociado.id) : [];
   const r = estadisticasReservas(reservas);
   const t = estadisticasTorneos(historial || { torneos: [], partidos: [] });
+  const logros = logrosJugador(t, ascensos);
   const caja = (titulo, valor, sub = "") => `<div class="stat-jugador"><dt>${titulo}</dt><dd>${valor}</dd>${sub ? `<small>${sub}</small>` : ""}</div>`;
   const nombres = (lista) => lista.map((x) => `${escapar(x.nombre)} <span class="texto-suave">(${x.veces})</span>`).join("<br>");
-  const racha = t.racha ? `${t.racha.cantidad} ${t.racha.tipo === "ganados" ? (t.racha.cantidad === 1 ? "ganado" : "ganados") : (t.racha.cantidad === 1 ? "perdido" : "perdidos")}` : "—";
   cont.innerHTML = `
     <h3 class="historial__sub">En la cancha</h3>
     <dl class="stats-jugador">
@@ -398,20 +403,17 @@ async function pintarEstadisticas(perfil, historial) {
     ${r.turnos ? `<p class="texto-suave stats-jugador__nota">Jugás más los <strong>${DIAS[r.diaFavorito]}</strong>${r.horaFavorita ? `, sobre todo a las <strong>${r.horaFavorita}</strong>` : ""}.</p>` : `<p class="texto-suave stats-jugador__nota">Cuando juegues tus turnos reservados con tu cuenta, acá vas a ver tus horas en la cancha. <a href="turnos.html">Reservar</a></p>`}
     <h3 class="historial__sub">En torneos</h3>
     ${t.pj || t.torneos ? `
-    <dl class="stats-jugador">
-      ${caja("Partidos", t.pj, `${t.pg} G · ${t.pp} P`)}
-      ${caja("Efectividad", `${t.efectividad}%`)}
-      ${caja("Sets", `${t.setsG}-${t.setsP}`, "ganados-perdidos")}
-      ${caja("Games", `${t.gamesG}-${t.gamesP}`, "sin super tie-break")}
-      ${caja("Racha actual", racha, t.mejorRacha ? `mejor racha: ${t.mejorRacha} ganados` : "")}
-      ${caja("Puntos ranking", t.puntos, `${t.torneos} ${t.torneos === 1 ? "torneo" : "torneos"}`)}
-    </dl>
-    ${t.ultimos.length ? `<div class="stats-ultimos" aria-label="Últimos partidos, del más viejo al más nuevo">Últimos partidos: ${t.ultimos.map((x) => `<span class="stats-ultimos__${x === "G" ? "g" : "p"}" title="${x === "G" ? "Ganado" : "Perdido"}">${x}</span>`).join("")}</div>` : ""}
+    ${htmlResumen(t)}
+    ${htmlForma(t)}
+    ${htmlDesglose(t)}
     <div class="stats-listas">
       ${t.companeros.length ? `<div class="tarjeta"><h4>Compañeros más frecuentes</h4><p>${nombres(t.companeros)}</p></div>` : ""}
       ${t.rivales.length ? `<div class="tarjeta"><h4>Rivales más enfrentados</h4><p>${nombres(t.rivales)}</p></div>` : ""}
       ${t.mejorResultado ? `<div class="tarjeta"><h4>Mejor resultado</h4><p>${escapar(NOMBRE_INSTANCIA[t.mejorResultado.instancia] || t.mejorResultado.instancia)} · ${escapar(t.mejorResultado.torneo?.nombre ?? t.mejorResultado.torneo)}${t.mejorResultado.puntos ? ` <span class="texto-suave">(${t.mejorResultado.puntos} pts)</span>` : ""}</p></div>` : ""}
-    </div>` : `<p class="texto-suave stats-jugador__nota">Cuando juegues un torneo del club con tu nombre y apellido, acá vas a ver tus partidos, sets, racha y compañeros. <a href="torneos.html">Ver torneos</a></p>`}`;
+      ${t.duplaDeOro && t.duplaDeOro.veces > 1 ? `<div class="tarjeta"><h4>Dupla de oro</h4><p>${escapar(t.duplaDeOro.nombre)} <span class="texto-suave">(${t.duplaDeOro.veces} ganados juntos)</span></p></div>` : ""}
+    </div>` : `<p class="texto-suave stats-jugador__nota">Cuando juegues un torneo del club con tu nombre y apellido, acá vas a ver tus partidos, victorias, derrotas, rachas y logros. <a href="torneos.html">Ver torneos</a></p>`}
+    ${ascensos.length ? `<h3 class="historial__sub">Mis ascensos</h3>${htmlAscensos(ascensos)}` : ""}
+    ${perfil.rol === "admin" ? "" : `<h3 class="historial__sub">Mis logros</h3>${htmlLogros(logros)}`}`;
 }
 
 /* ---------- Cambiar el horario de un turno (hasta 24 h antes; la seña pasa al nuevo horario) ---------- */
