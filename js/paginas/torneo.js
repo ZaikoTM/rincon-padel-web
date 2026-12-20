@@ -101,11 +101,16 @@ function pintar() {
         <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador · ` : ""}${escapar(formato().nombre)}</div>
         ${t.estado === "inscripcion" ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
         ${ctx.partidos.some((p) => p.en_vivo) ? `<div><span class="en-vivo-chip">● Hay partidos en vivo</span></div>` : ""}
+        <div class="link-torneo">
+          <span class="link-torneo__url" title="${escapar(enlaceTorneo())}">${escapar(enlaceTorneo().replace(/^https?:\/\//, ""))}</span>
+          <button class="btn btn--primario btn--chico" type="button" id="btn-copiar-link">🔗 Copiar link</button>
+          <button class="btn btn--secundario btn--chico" type="button" id="btn-compartir-link">📲 Compartir</button>
+        </div>
         <div class="acciones-fila">${ins.abierta ? `<button class="btn btn--primario btn--chico btn-invitar" type="button" id="btn-invitar">📣 Invitar a inscribirse</button>` : ""}<a class="btn btn--secundario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}">📤 Compartir ${hayZonas ? "cruces y horarios" : "en historias"}</a>
           <a class="btn btn--fantasma btn--chico" target="_blank" rel="noopener" href="${escapar(linkGoogleCalendarDias({ titulo: `${t.nombre} · Rincón Pádel`, desde: t.fecha_inicio, hasta: t.fecha_fin || t.fecha_inicio, detalle: `Torneo de pádel en Rincón Pádel. Categorías: ${t.categorias.join(", ")}. Info y horarios: ${CLUB.sitio}/torneo.html?t=${t.slug}`, lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}` }))}">📅 Agregar a Google Calendar</a></div>
       </div>
     </section>
-    <div class="subpestanas" role="tablist" id="tabs-torneo">
+    <div class="subpestanas pestanas-torneo" role="tablist" id="tabs-torneo">
       ${tabs.map(([k, txt]) => `<button role="tab" data-tab="${k}" aria-selected="${k === activa}">${txt}</button>`).join("")}
     </div>
     <div id="panel-torneo"></div>`;
@@ -118,7 +123,41 @@ function pintar() {
   );
   $("#ver-flyer")?.addEventListener("click", () => abrirGaleria([{ src: t.afiche_url, alt: t.nombre }]));
   $("#btn-invitar")?.addEventListener("click", abrirInvitacion);
+  $("#btn-copiar-link").addEventListener("click", copiarLinkTorneo);
+  $("#btn-compartir-link").addEventListener("click", compartirLinkTorneo);
   abrir(activa);
+}
+
+/** Link público del torneo (sirve para cualquier torneo). */
+const enlaceTorneo = () => `${CLUB.sitio || location.origin}/torneo.html?t=${encodeURIComponent(ctx.torneo.slug)}`;
+const textoLink = () => `🎾 ${ctx.torneo.nombre} en Rincón Pádel: cruces, horarios, zonas y resultados acá 👉 ${enlaceTorneo()}`;
+
+async function copiarLinkTorneo() {
+  try {
+    await navigator.clipboard.writeText(enlaceTorneo());
+    toast("Link copiado. Pegalo en WhatsApp, Instagram o donde quieras.");
+  } catch {
+    // Sin permiso de portapapeles: se muestra el link para copiarlo a mano.
+    modal({ titulo: "Link del torneo", contenido: `<p style="margin-top:0">Mantené apretado para copiarlo:</p><input readonly value="${escapar(enlaceTorneo())}" style="width:100%;padding:10px;background:var(--superficie-2);border:1px solid var(--borde);border-radius:8px;color:var(--texto)" onfocus="this.select()">` });
+  }
+}
+
+/** Menú de compartir del celular (WhatsApp, Instagram, etc.); en la compu, opciones a mano. */
+async function compartirLinkTorneo() {
+  if (navigator.share) {
+    try { await navigator.share({ title: ctx.torneo.nombre, text: textoLink(), url: enlaceTorneo() }); return; }
+    catch (e) { if (e?.name === "AbortError") return; }
+  }
+  const m = modal({
+    titulo: "Compartir torneo",
+    contenido: `<div style="display:grid;gap:10px">
+      <input readonly value="${escapar(enlaceTorneo())}" aria-label="Link del torneo" style="width:100%;padding:10px;background:var(--superficie-2);border:1px solid var(--borde);border-radius:8px;color:var(--texto)">
+      <a class="btn btn--wsp btn--bloque" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(textoLink())}">WhatsApp</a>
+      <button class="btn btn--primario btn--bloque" type="button" data-copiar>🔗 Copiar link</button>
+      <p class="texto-suave" style="margin:0;font-size:.85rem">Para Instagram: copiá el link y pegalo en tu historia con el sticker de "Enlace", o en un mensaje directo.</p>
+    </div>`,
+  });
+  m.nodo.querySelector("[data-copiar]").onclick = copiarLinkTorneo;
 }
 
 function abrir(tab) {

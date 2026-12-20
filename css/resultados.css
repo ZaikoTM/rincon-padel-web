@@ -36,3 +36,19 @@
 .foto-res { display: grid; gap: 12px; }
 .foto-res__previa { display: grid; place-items: center; background: var(--negro); border: 1px dashed var(--borde); border-radius: var(--radio); min-height: 220px; overflow: hidden; }
 .foto-res__previa img { width: 100%; max-height: 62vh; object-fit: contain; display: block; }
+/* ---------- Página del torneo: pestañas visibles sin deslizar + link para compartir ---------- */
+#tabs-torneo.pestanas-torneo {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+  overflow: visible; -webkit-mask-image: none; mask-image: none; scroll-snap-type: none; padding-bottom: 0;
+}
+#tabs-torneo.pestanas-torneo button { white-space: normal; text-align: center; padding: 10px 8px; line-height: 1.2; min-height: 44px; }
+@media (max-width: 560px) {
+  #tabs-torneo.pestanas-torneo { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #tabs-torneo.pestanas-torneo button { font-size: .78rem; padding: 8px 4px; border-radius: 14px; }
+}
+.link-torneo { min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--negro); border: 1px solid var(--borde); border-radius: var(--radio-chico); padding: 8px; }
+.link-torneo__url { flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; color: var(--texto-suave); padding: 0 4px; }
+@media (max-width: 560px) {
+  .link-torneo__url { flex-basis: 100%; }
+  .link-torneo .btn { flex: 1 1 0; }
+}
