@@ -1,6 +1,7 @@
 /* ---------- Cargar resultado con botones (Panel → Torneos → Resultados) ---------- */
 .resultado-chip { font: 800 .95rem var(--fuente-titulos); color: var(--verde); background: var(--verde-tenue); border: 1px solid rgba(91, 227, 58, .35); border-radius: 999px; padding: 5px 12px; letter-spacing: .04em; }
-.sel-res { display: grid; gap: 14px; min-width: min(520px, 82vw); }
+.sel-res { display: grid; gap: 14px; min-width: 0; }
+.modal--resultado { width: min(96vw, 600px); max-width: 600px; }
 .sel-res__marcador { background: var(--negro); border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 12px; display: grid; gap: 6px; }
 .sel-res__cab, .sel-res__fila { display: grid; grid-template-columns: 1fr repeat(3, 48px); align-items: center; gap: 6px; }
 .sel-res__cab span { text-align: center; font: 700 .7rem var(--fuente-texto); color: var(--texto-tenue); text-transform: uppercase; letter-spacing: .06em; }
@@ -60,4 +61,16 @@
 @media (max-width: 560px) {
   .link-torneo__url { flex-basis: 100%; }
   .link-torneo .btn { flex: 1 1 0; }
+}
+
+/* Formato de este partido (sets a 4/6, tie-break o tercer set) */
+.sel-res__formato { display: grid; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: var(--radio-chico); background: rgba(255, 255, 255, .02); }
+.sel-res__formato-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sel-res__formato-fila > span { font-size: .8rem; color: var(--texto-suave, #9aa3a0); min-width: 104px; }
+.sel-res__formato .segmentado { flex-wrap: wrap; }
+.sel-res__formato .segmentado button { font-size: .8rem; padding: 6px 10px; }
+.sel-res__aviso { margin: 8px 0 0; font-size: .85rem; color: var(--verde, #5be33a); }
+.sel-res__final-formato { font-size: .75rem; opacity: .75; margin-top: 2px; }
+@media (max-width: 520px) {
+  .sel-res__formato-fila > span { min-width: 100%; }
 }

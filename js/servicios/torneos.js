@@ -5,7 +5,7 @@
 import { repo, esDemo, servidor } from "../datos/index.js";
 import { armarZonas, cruces, tablaPosiciones, zonaTerminada, crucesGP, ronda2GP, posicionesGP, esZonaGP, clasificanPorDefecto } from "../padel/zonas.js";
 import { generarLlave as armarLlave, sembrarDesdeZonas, byesDisponibles, llaveDesdeCruces } from "../padel/llaves.js";
-import { parsearResultado, ganador } from "../padel/resultados.js";
+import { parsearResultado, ganador, formatoDePartido, formatoPartido } from "../padel/resultados.js";
 import { programarPartidos } from "../padel/fixture.js";
 import { aISO, horaAMinutos, minutosDesde, sumarDias } from "../padel/tiempo.js";
 import { ocupadosDelDia } from "../padel/disponibilidad.js";
@@ -353,11 +353,22 @@ export async function programarFixture(torneo, jornadas, { categoria = null, rep
   return r;
 }
 
-/** Carga resultado ("6-4 3-6 10-8"), termina el "en vivo" y avanza: ronda 2 de zona GP o siguiente partido de llave. */
-export async function cargarResultado(partido, texto, todosLosPartidos, torneo = null) {
-  const sets = parsearResultado(texto, torneo?.formato_partido || "tradicional");
+/**
+ * Carga resultado ("6-4 3-6 10-8"), termina el "en vivo" y avanza: ronda 2 de zona GP o siguiente partido de llave.
+ * `formato`: el que eligió el admin para ESTE partido (ej. "g6-set" en una final a 6 games con tercer set).
+ * Si no se pasa, vale el que ya tenía el partido o el del torneo.
+ */
+export async function cargarResultado(partido, texto, todosLosPartidos, torneo = null, formato = null) {
+  const delTorneo = torneo?.formato_partido || "tradicional";
+  const elegido = formato || formatoDePartido(partido, torneo);
+  const sets = parsearResultado(texto, elegido);
   const g = ganador(sets) === 1 ? partido.pareja1 : partido.pareja2;
-  await repo.actualizar("partidos", partido.id, { sets, ganador: g, estado: "finalizado", en_vivo: false, marcador_vivo: null });
+  const cambios = { sets, ganador: g, estado: "finalizado", en_vivo: false, marcador_vivo: null };
+  // Solo se guarda el formato propio si es distinto del torneo (o si el partido ya tenía uno).
+  const distinto = formatoPartido(elegido).clave !== formatoPartido(delTorneo).clave;
+  if (distinto) cambios.formato_resultado = formatoPartido(elegido).clave;
+  else if (partido.formato_resultado) cambios.formato_resultado = null;
+  await repo.actualizar("partidos", partido.id, cambios);
   if (partido.fase === "zona" && partido.zona_ronda === 1) {
     const zona = await repo.obtener("zonas", "id", partido.zona_id);
     if (zona && esZonaGP(zona)) await sincronizarZonaGP(zona);
@@ -407,8 +418,8 @@ export async function borrarResultado(partido, todosLosPartidos = []) {
 }
 
 /** Vista previa de un resultado antes de confirmarlo: valida el texto y dice quién gana. */
-export function previaResultado(partido, texto, torneo = null) {
-  const sets = parsearResultado(texto, torneo?.formato_partido || "tradicional");
+export function previaResultado(partido, texto, torneo = null, formato = null) {
+  const sets = parsearResultado(texto, formato || formatoDePartido(partido, torneo));
   return { sets, ganador: ganador(sets) === 1 ? partido.pareja1 : partido.pareja2 };
 }
 

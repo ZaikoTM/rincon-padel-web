@@ -6,7 +6,7 @@ import { requerirSesion, celularLegible, normalizarCelular } from "../auth.js";
 import * as S from "../servicios/torneos.js";
 import { ESTADOS_TORNEO, rangoFechas } from "../componentes/tarjetaTorneo.js";
 import { dibujarLlave } from "../componentes/llave.js";
-import { resultadoTexto, FORMATOS_PARTIDO } from "../padel/resultados.js";
+import { resultadoTexto, FORMATOS_PARTIDO, formatoPartido, formatoDePartido } from "../padel/resultados.js";
 import { subirImagen } from "../servicios/archivos.js";
 import { abrirGaleria } from "../componentes/galeria.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
@@ -647,6 +647,7 @@ function resultados() {
       return (a.zona_ronda || 0) - (b.zona_ronda || 0) || ((a.inicio || "9") > (b.inicio || "9") ? 1 : -1);
     });
   $("#seccion").innerHTML = `<p class="texto-suave">${escapar(f.nombre)}. Tocá <strong>Cargar resultado</strong> y elegí cómo salió cada set (también se puede escribir a mano).
+    Si un partido se jugó distinto (a 6 games, con tercer set o súper tie-break), cambiá el formato arriba en la misma ventana: vale solo para ese partido.
     Durante el partido podés marcarlo <strong>En vivo</strong> y actualizar el marcador: lo ven todos en la página del torneo.</p>
     <div class="lista">${lista.map((p) => {
       const listo = p.pareja1 && p.pareja2;
@@ -654,7 +655,7 @@ function resultados() {
         <span class="item__sub">${escapar(S.etapaPartido(p, ctx.zonas))}${p.inicio ? " · " + escapar(fechaHoraTexto(p.inicio, p.fin)) : ""}${p.en_vivo ? ` · <span class="en-vivo-chip">EN VIVO ${escapar(p.marcador_vivo || "")}</span>` : ""}</span>
         <span class="item__titulo">${escapar(p.pareja1 ? nombre(p.pareja1) : S.lugarVacio(p, 1))}</span><span class="item__titulo">${escapar(p.pareja2 ? nombre(p.pareja2) : S.lugarVacio(p, 2))}</span></div>
         <div class="item__acciones" style="align-items:center">
-          ${listo ? `${p.sets ? `<span class="resultado-chip">${escapar(resultadoTexto(p.sets))}</span>` : ""}
+          ${listo ? `${p.sets ? `<span class="resultado-chip">${escapar(resultadoTexto(p.sets))}</span>${p.formato_resultado ? `<span class="chip" title="Formato de este partido">${escapar(formatoPartido(p.formato_resultado).nombre)}</span>` : ""}` : ""}
           <button class="btn ${p.sets ? "btn--secundario" : "btn--primario"} btn--chico" type="button" data-cargar="${p.id}">${p.sets ? "✏️ Editar resultado" : "🎾 Cargar resultado"}</button>
           ${p.sets ? `<span class="estado estado--ok">Confirmado ✔</span><button class="btn btn--fantasma btn--chico" type="button" data-borrar="${p.id}">Borrar resultado</button>` : `<button class="btn btn--vivo btn--chico" type="button" data-vivo="${p.id}">${p.en_vivo ? "Marcador" : "En vivo"}</button>`}
           <button class="btn btn--fantasma btn--chico" type="button" data-fotos="${p.id}">📷 ${(p.fotos || []).length || ""}</button>` : `<span class="texto-suave" style="font-size:.85rem">Esperando ronda anterior</span>`}
@@ -669,10 +670,10 @@ function resultados() {
     const p = ctx.partidos.find((x) => x.id === (b.dataset.cargar || b.dataset.borrar || b.dataset.vivo || b.dataset.fotos || b.dataset.cruce || b.dataset.horario || b.dataset.eliminar));
     if (!p) return;
     if (b.dataset.cargar) {
-      const texto = await elegirResultado({ formato: ctx.torneo.formato_partido, nombre1: nombre(p.pareja1), nombre2: nombre(p.pareja2), sets: p.sets, titulo: p.sets ? "Editar resultado" : "Cargar resultado" });
-      if (!texto) return;
+      const r = await elegirResultado({ formato: formatoDePartido(p, ctx.torneo), nombre1: nombre(p.pareja1), nombre2: nombre(p.pareja2), sets: p.sets, titulo: p.sets ? "Editar resultado" : "Cargar resultado" });
+      if (!r) return;
       await conBoton(b, async () => {
-        await S.cargarResultado(p, texto, ctx.partidos, ctx.torneo);
+        await S.cargarResultado(p, r.texto, ctx.partidos, ctx.torneo, r.formato);
         await refrescar("Resultado confirmado.");
       });
       return;

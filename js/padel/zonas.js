@@ -85,7 +85,7 @@ export function tablaPosiciones(parejas, partidos) {
   for (const p of jugados) {
     const a = fila.get(p.pareja1), b = fila.get(p.pareja2);
     if (!a || !b) continue;
-    const t = totales(p.sets);
+    const t = totales(p.sets, p.formato_resultado);
     const g = ganador(p.sets);
     a.pj++; b.pj++;
     a.sf += t.sets1; a.sc += t.sets2; b.sf += t.sets2; b.sc += t.sets1;

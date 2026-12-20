@@ -180,3 +180,20 @@ test("llave a mano despareja: 9 clasificados con lugares vacíos y byes encadena
   assert.deepEqual([c3.pareja1, c3.pareja2, c3.siguiente, c3.slot], ["D1", "B2", "R2-1", 2]);
   assert.throws(() => llaveDesdeCruces([["A", "B"], [null, null]]), /no hay final/);
 });
+
+test("formato por partido: tercer set y sets a 6", async () => {
+  const { validarSets, detectarFormato, formatoPartido } = await import("../js/padel/resultados.js");
+  // Sets a 4 con tercer set completo (no tie-break)
+  assert.deepEqual(parsearResultado("4-1 0-4 2-4", "g4-set"), [[4, 1], [0, 4], [2, 4]]);
+  assert.throws(() => parsearResultado("4-1 0-4 2-4", "americano4"), /tie-break a 7/);
+  assert.equal(detectarFormato([[4, 1], [0, 4], [2, 4]], "americano4"), "g4-set");
+  // Final a 6 games con tie-break a 7 en un torneo americano
+  assert.deepEqual(parsearResultado("6-4 4-6 7-5", "g6-tb7"), [[6, 4], [4, 6], [7, 5]]);
+  assert.throws(() => parsearResultado("6-4 6-3", "americano4"), /sets a 4/);
+  assert.equal(detectarFormato([[6, 4], [6, 3]], "americano4"), "g6-tb7");
+  assert.ok(validarSets([[7, 6], [3, 6], [7, 5]], "g6-set"));
+  assert.equal(formatoPartido("tradicional").clave, "g6-stb10");
+  // El tercer set completo suma games; el tie-break no
+  assert.deepEqual(totales([[4, 1], [0, 4], [2, 4]], "g4-set"), { sets1: 1, sets2: 2, games1: 6, games2: 9 });
+  assert.deepEqual(totales([[4, 1], [0, 4], [5, 7]], "americano4"), { sets1: 1, sets2: 2, games1: 4, games2: 5 });
+});
