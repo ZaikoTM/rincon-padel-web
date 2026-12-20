@@ -11,7 +11,7 @@ const ENCUADRE = { aspecto: 16 / 9, ancho: 1600, titulo: "Encuadrá la foto", te
 export function seccionFotosClases(contenedor) {
   contenedor.innerHTML = `
     <div class="seccion__titulo"><h2>Fotos con alumnos</h2>
-      <label class="btn btn--primario btn--chico" style="cursor:pointer">📷 Subir foto<input type="file" accept="image/*" id="fc-archivo" hidden></label></div>
+      <label class="btn btn--primario btn--chico" style="cursor:pointer">📷 Subir foto<input type="file" accept="image/*,.heic,.heif" id="fc-archivo" hidden></label></div>
     <p class="texto-suave">Se ven en el carrusel de la página Clases, después de la foto del Profe con sus alumnos. Al subir, podés moverla y hacer zoom para encuadrarla.</p>
     <div id="fc-lista" class="fc-lista"></div>`;
   const lista = contenedor.querySelector("#fc-lista");

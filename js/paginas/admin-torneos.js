@@ -78,7 +78,7 @@ function formTorneo(t = null) {
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="ventaja_primero" ${t?.ventaja_primero === false ? "" : "checked"}> El 1º de cada zona de 4 arranca la llave una ronda más adelante</label>
       <div class="campo"><label>Flyer del torneo</label>
         <div class="flyer-previa" id="flyer-previa">${t?.afiche_url ? `<img src="${escapar(t.afiche_url)}" alt="Flyer">` : `<span class="texto-suave">Sin flyer</span>`}</div>
-        <input type="file" name="flyer" accept="image/*">
+        <input type="file" name="flyer" accept="image/*,.heic,.heif">
         ${t?.afiche_url ? `<label style="display:flex;gap:8px;align-items:center;font-size:.85rem"><input type="checkbox" name="quitar_flyer"> Quitar flyer</label>` : ""}
       </div>
       <div class="campo"><label>Descripción, premios, reglas</label><textarea name="descripcion" rows="4">${escapar(t?.descripcion || "")}</textarea></div>
@@ -97,16 +97,23 @@ function formTorneo(t = null) {
   };
   for (const n of ["sena_modo", "sena_valor", "precio_inscripcion", "cierre_local"]) f[n].addEventListener("input", pintarSena);
   pintarSena();
-  f.flyer.onchange = () => {
+  let flyerListo = null; // la foto ya convertida (HEIC del iPhone → JPEG) para no convertirla dos veces
+  f.flyer.onchange = async () => {
     const a = f.flyer.files[0];
-    if (a) $("#flyer-previa").innerHTML = `<img src="${URL.createObjectURL(a)}" alt="Flyer">`;
+    flyerListo = null;
+    if (!a) return;
+    try {
+      const { asegurarCompatible } = await import("../servicios/archivos.js");
+      flyerListo = await asegurarCompatible(a);
+      $("#flyer-previa").innerHTML = `<img src="${URL.createObjectURL(flyerListo)}" alt="Flyer">`;
+    } catch (err) { toast(err.message, "error"); }
   };
   f.onsubmit = (e) => {
     e.preventDefault();
     const d = datosFormulario(f);
     conBoton(e.submitter, async () => {
       let afiche_url = d.quitar_flyer ? "" : t?.afiche_url || "";
-      if (f.flyer.files[0]) afiche_url = await subirImagen(f.flyer.files[0], "flyers", { maximo: 1400 });
+      if (f.flyer.files[0]) afiche_url = await subirImagen(flyerListo || f.flyer.files[0], "flyers", { maximo: 1400 });
       const cierre_inscripcion = d.cierre_local ? new Date(d.cierre_local + ":00-03:00").toISOString() : null;
       delete d.flyer; delete d.quitar_flyer; delete d.cierre_local;
       // Sin seña y sin la columna todavía (migración sin correr): no se manda, así no falla.
@@ -709,7 +716,7 @@ function fotosPartido(p) {
     const fotos = actual.fotos || [];
     m.nodo.innerHTML = `<p style="margin-top:0"><strong>${escapar(nombre(actual.pareja1))}</strong> vs <strong>${escapar(nombre(actual.pareja2))}</strong></p>
       <div class="fotos-admin">${fotos.map((u, i) => `<div><img src="${escapar(u)}" alt="" data-ver="${i}"><button class="btn btn--fantasma btn--chico" data-quitar="${i}">Quitar</button></div>`).join("") || `<span class="texto-suave">Todavía no hay fotos.</span>`}</div>
-      <label class="btn btn--primario btn--bloque" style="margin-top:12px">Subir fotos<input type="file" accept="image/*" multiple hidden id="fotos-input"></label>`;
+      <label class="btn btn--primario btn--bloque" style="margin-top:12px">Subir fotos<input type="file" accept="image/*,.heic,.heif" multiple hidden id="fotos-input"></label>`;
     m.nodo.querySelector("#fotos-input").onchange = async (e) => {
       const archivos = [...e.target.files];
       if (!archivos.length) return;

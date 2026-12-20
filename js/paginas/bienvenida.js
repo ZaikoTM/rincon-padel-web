@@ -9,7 +9,7 @@ import { marcarBienvenidaHecha, omitirBienvenida } from "../bienvenida-estado.js
 
 montarLayout();
 
-const FOTO_MAX_MB = 8;
+const FOTO_MAX_MB = 25;
 const volverParam = new URLSearchParams(location.search).get("volver") || "mi-cuenta.html";
 const volver = /^[\w\-./?=&%#]+$/.test(volverParam) && !volverParam.includes("//") && !volverParam.startsWith("bienvenida") ? volverParam : "mi-cuenta.html";
 
@@ -147,7 +147,7 @@ async function subirFoto(e) {
   const archivo = e.target.files && e.target.files[0];
   e.target.value = "";
   if (!archivo) return;
-  if (!archivo.type.startsWith("image/")) return toast("Elegí una imagen (JPG, PNG o similar).", "error");
+  if (archivo.type && !archivo.type.startsWith("image/") && !/\.hei[cf]$/i.test(archivo.name || "")) return toast("Elegí una imagen (JPG, PNG o similar).", "error");
   if (archivo.size > FOTO_MAX_MB * 1024 * 1024) return toast(`La foto pesa demasiado (máximo ${FOTO_MAX_MB} MB).`, "error");
   const btn = $("#bv-foto-btn");
   try {

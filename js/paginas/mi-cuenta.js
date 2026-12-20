@@ -19,7 +19,7 @@ montarLayout();
 
 const ESTADOS = { confirmada: "Confirmada", pendiente_pago: "Falta pagar", cancelada: "Cancelada", expirada: "Vencida", jugada: "Jugada", ausente: "Ausente" };
 const POSICION = { drive: "Drive", reves: "Revés", ambos: "Drive y revés" };
-const FOTO_MAX_MB = 12;
+const FOTO_MAX_MB = 25;
 let historialActual = null;
 let ultimoNivel = null;
 
@@ -128,7 +128,7 @@ function pintarCabecera(p, historial = historialActual, nivel = ultimoNivel) {
     <div class="perfil-jugador__foto">
       ${htmlAvatar(p, "avatar-grande")}
       <label class="perfil-jugador__cambiar" id="pf-foto-btn">
-        <input type="file" id="pf-foto" accept="image/*" class="sr-only">
+        <input type="file" id="pf-foto" accept="image/*,.heic,.heif" class="sr-only">
         <span aria-hidden="true">📷</span><span>${p.foto_url ? "Cambiar foto" : "Subir foto"}</span>
       </label>
       ${p.foto_url ? `<button type="button" class="enlace-suave" id="pf-foto-quitar">Quitar</button>` : ""}

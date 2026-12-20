@@ -8,6 +8,7 @@ import { listarPreciosClases } from "../servicios/preciosClases.js";
 import { listarFotosClases } from "../servicios/fotosClases.js";
 import { listarProfes } from "../servicios/clases.js";
 import { escapar, toast } from "../ui.js";
+import { asegurarCompatible } from "../servicios/archivos.js";
 
 const FIJAS = [
   { id: "f-cancha-2", url: "assets/fotos/cancha-2.webp", mini: "assets/fotos/cancha-2-chica.webp", pie: "Cancha", x: 100 },
@@ -29,7 +30,7 @@ export function seccionFlyersClases(contenedor) {
           `<button type="button" class="chip-btn" data-modelo="${k}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
         <h3 class="ff__sub">Foto de fondo</h3>
         <div class="ff__fotos" id="ff-fotos"><div class="texto-suave">Cargando fotos…</div></div>
-        <label class="btn btn--fantasma btn--chico" style="cursor:pointer;justify-self:start">📷 Usar otra foto (sin subirla)<input type="file" accept="image/*" id="ff-archivo" hidden></label>
+        <label class="btn btn--fantasma btn--chico" style="cursor:pointer;justify-self:start">📷 Usar otra foto (sin subirla)<input type="file" accept="image/*,.heic,.heif" id="ff-archivo" hidden></label>
         <div class="campo"><label for="ff-x">Mover foto ↔</label><input type="range" id="ff-x" min="0" max="100" value="100"></div>
         <div class="campo"><label for="ff-y">Mover foto ↕</label><input type="range" id="ff-y" min="0" max="100" value="50"></div>
         <div class="evento-acciones">
@@ -96,10 +97,11 @@ export function seccionFlyersClases(contenedor) {
   };
   $("#ff-x").oninput = (e) => { estado.x = +e.target.value; redibujar(); };
   $("#ff-y").oninput = (e) => { estado.y = +e.target.value; redibujar(); };
-  $("#ff-archivo").onchange = (e) => {
-    const archivo = e.target.files[0];
+  $("#ff-archivo").onchange = async (e) => {
+    let archivo = e.target.files[0];
     e.target.value = "";
     if (!archivo) return;
+    try { archivo = await asegurarCompatible(archivo); } catch (err) { return toast(err.message, "error"); }
     if (estado.propiaUrl) URL.revokeObjectURL(estado.propiaUrl);
     estado.propia = archivo; estado.propiaUrl = URL.createObjectURL(archivo);
     estado.fotoId = "propia"; estado.elegidaAMano = true; encuadreInicial();

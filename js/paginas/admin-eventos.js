@@ -72,7 +72,7 @@ export async function pestañaEventos(panel) {
             <img class="ev-prev" id="ev-prev" src="${escapar(img(e.imagen_url) || "assets/logo.webp")}" alt="Vista previa del flyer">
             <div style="display:grid;gap:8px;flex:1;min-width:180px">
               <label for="ev-formato">Formato</label><select id="ev-formato">${Object.entries(FORMATOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-              <label class="btn btn--secundario btn--chico" style="cursor:pointer">📷 Elegir imagen<input type="file" accept="image/*" id="ev-archivo" hidden></label>
+              <label class="btn btn--secundario btn--chico" style="cursor:pointer">📷 Elegir imagen<input type="file" accept="image/*,.heic,.heif" id="ev-archivo" hidden></label>
               ${e.imagen_url ? `<button type="button" class="btn btn--fantasma btn--chico" id="ev-quitar">Quitar flyer</button>` : ""}
             </div>
           </div>

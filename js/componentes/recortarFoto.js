@@ -5,6 +5,7 @@
  * (ej. aspecto 16/9, ancho 1600 → 1600×900). Devuelve null si se cancela.
  */
 import { modal } from "../ui.js";
+import { asegurarCompatible } from "../servicios/archivos.js";
 
 const SALIDA = 512;
 
@@ -19,7 +20,8 @@ function abrirImagen(archivo) {
 }
 
 export async function recortarFoto(archivo, { titulo = "Ajustá tu foto", aspecto = 1, ancho = SALIDA, redondo = aspecto === 1, textoListo = "Usar esta foto" } = {}) {
-  if (!archivo || !archivo.type?.startsWith("image/")) throw new Error("Elegí una imagen (JPG, PNG o similar).");
+  archivo = await asegurarCompatible(archivo); // fotos HEIC del iPhone → JPEG si hace falta
+  if (!archivo || !(archivo.type?.startsWith("image/") || !archivo.type)) throw new Error("Elegí una imagen (foto).");
   const { img, url } = await abrirImagen(archivo);
 
   return new Promise((resolve) => {

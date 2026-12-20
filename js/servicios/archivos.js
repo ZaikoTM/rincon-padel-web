@@ -4,10 +4,55 @@
  * Antes de subir, la imagen se achica en el navegador para que cargue rápido.
  */
 import { servidor } from "../datos/index.js";
+import { conCarga } from "../componentes/cargaSubida.js";
+
+/* ---------- Fotos de iPhone (HEIC / HEIF) ---------- */
+const MARCAS_HEIF = ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1", "avci"];
+
+/** ¿Es una foto HEIC/HEIF (formato de iPhone)? Mira el tipo, la extensión y, si hace falta, los primeros bytes. */
+export async function esHeic(archivo) {
+  if (!archivo) return false;
+  if (/^image\/hei[cf](-sequence)?$/i.test(archivo.type || "")) return true;
+  if (/\.hei[cf]$/i.test(archivo.name || "")) return true;
+  if (archivo.type && archivo.type !== "application/octet-stream") return false;
+  try {
+    const cab = new Uint8Array(await archivo.slice(0, 16).arrayBuffer());
+    const txt = String.fromCharCode(...cab.slice(4, 12));
+    return txt.startsWith("ftyp") && MARCAS_HEIF.includes(txt.slice(4, 8));
+  } catch { return false; }
+}
+
+const puedeAbrir = (blob) => new Promise((ok) => {
+  const url = URL.createObjectURL(blob);
+  const i = new Image();
+  i.onload = () => { URL.revokeObjectURL(url); ok(true); };
+  i.onerror = () => { URL.revokeObjectURL(url); ok(false); };
+  i.src = url;
+});
+
+/**
+ * Devuelve una imagen que el navegador puede abrir. Si es HEIC y el navegador no la entiende
+ * (Chrome, Windows, Android), la convierte a JPEG acá mismo, sin carteles de "formato no compatible".
+ */
+export async function asegurarCompatible(archivo) {
+  if (!(await esHeic(archivo))) return archivo;
+  if (await puedeAbrir(archivo)) return archivo; // Safari (iPhone/Mac) abre HEIC directo
+  return conCarga(async () => {
+    const { heicTo } = await import("../vendor/heic-to.js");
+    const jpg = await heicTo({ blob: archivo, type: "image/jpeg", quality: 0.9 });
+    const nombre = String(archivo.name || "foto").replace(/\.[^.]+$/, "") + ".jpg";
+    return new File([jpg], nombre, { type: "image/jpeg" });
+  }, "Preparando foto del iPhone…").catch((e) => {
+    console.warn("[RinconPadel] HEIC", e);
+    throw new Error("No pudimos abrir esa foto del iPhone. Probá con otra o sacale una captura.");
+  });
+}
+
 
 /** Achica una imagen (File) a `maximo` px de lado y la devuelve como Blob JPEG. */
 export async function achicarImagen(archivo, maximo = 1280, calidad = 0.78) {
-  if (!archivo || !archivo.type?.startsWith("image/")) throw new Error("Elegí un archivo de imagen (JPG o PNG).");
+  archivo = await asegurarCompatible(archivo);
+  if (!archivo || !(archivo.type?.startsWith("image/") || !archivo.type)) throw new Error("Elegí un archivo de imagen (foto).");
   const url = URL.createObjectURL(archivo);
   try {
     const img = await new Promise((res, rej) => {
@@ -29,8 +74,11 @@ export async function achicarImagen(archivo, maximo = 1280, calidad = 0.78) {
 
 /** Achica y sube. Devuelve la URL pública. */
 export async function subirImagen(archivo, carpeta, { maximo = 1280 } = {}) {
-  const blob = await achicarImagen(archivo, maximo);
-  return servidor.subirImagen(blob, carpeta);
+  // El círculo de carga queda visible todo el proceso (convertir HEIC, achicar y subir).
+  return conCarga(async () => {
+    const blob = await achicarImagen(archivo, maximo);
+    return servidor.subirImagen(blob, carpeta);
+  }, "Subiendo foto…");
 }
 
 export const VIDEO_MAX_MB = 50;
@@ -55,7 +103,7 @@ export const esVideo = (url) => /\.(mp4|webm|mov)(\?|$)/i.test(url || "") || /^d
 /** Abre el editor (mover/zoom/recorte circular) y sube el resultado. null si se cancela. */
 export async function elegirYSubirFotoPerfil(archivo, carpeta, alSubir) {
   const { recortarFoto } = await import("../componentes/recortarFoto.js");
-  const blob = await recortarFoto(archivo);
+  const blob = await recortarFoto(await asegurarCompatible(archivo));
   if (!blob) return null;
   alSubir && alSubir();
   return servidor.subirImagen(blob, carpeta);

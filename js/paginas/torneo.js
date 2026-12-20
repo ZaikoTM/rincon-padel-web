@@ -401,7 +401,7 @@ function fotoConResultado(p) {
           <button class="btn btn--fantasma" type="button" id="fr-original">⬇ Descargar foto sin marco</button>
         </div>
       </div>
-      <label class="btn ${fotos.length ? "btn--fantasma" : "btn--primario"} btn--bloque" style="cursor:pointer">📷 ${fotos.length ? "Usar otra foto" : "Elegir foto"}<input type="file" accept="image/*" id="fr-archivo" hidden></label>
+      <label class="btn ${fotos.length ? "btn--fantasma" : "btn--primario"} btn--bloque" style="cursor:pointer">📷 ${fotos.length ? "Usar otra foto" : "Elegir foto"}<input type="file" accept="image/*,.heic,.heif" id="fr-archivo" hidden></label>
       <p class="texto-suave" style="margin:0;font-size:.8rem">Sale en tamaño historia (1080×1920) con el logo y el marco de Rincón Pádel. Etiquetá a @rinconpadel.vg 🎾</p>
     </div>`,
   });
@@ -431,10 +431,15 @@ function fotoConResultado(p) {
     nodo.querySelectorAll("#fr-minis [data-i]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     armar(fotos[Number(b.dataset.i)]);
   });
-  nodo.querySelector("#fr-archivo").onchange = (e) => {
-    const archivo = e.target.files[0];
-    if (!archivo) return;
+  nodo.querySelector("#fr-archivo").onchange = async (e) => {
+    const elegido = e.target.files[0];
+    if (!elegido) return;
     nodo.querySelectorAll("#fr-minis [data-i]").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    let archivo = elegido;
+    try {
+      const { asegurarCompatible } = await import("../servicios/archivos.js");
+      archivo = await asegurarCompatible(elegido); // fotos HEIC del iPhone → JPEG si hace falta
+    } catch (err) { console.warn("[RinconPadel] foto resultado", err); }
     armar(archivo);
   };
   const enviar = async (soloDescargar) => {

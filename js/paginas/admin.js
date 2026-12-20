@@ -316,7 +316,7 @@ async function formMarcarOcupado(alGuardar = null) {
       <div id="oc-publico" hidden>
         ${torneos.length ? `<div class="campo"><label>Torneo del club (opcional)</label><select id="oc-torneo"><option value="">— Otro / externo —</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>` : ""}
         <div class="campo"><label>Nombre que ve la gente</label><input name="etiqueta" maxlength="90" placeholder="Ej. CPV · Tu Bazar en Línea vs Veremos que sale"></div>
-        <div class="campo"><label>Flyer (opcional)</label><input type="file" name="flyer" accept="image/*"><small class="texto-suave">Se ve en Turnos y en el Calendario al tocar "Ver flyer y equipos".</small></div>
+        <div class="campo"><label>Flyer (opcional)</label><input type="file" name="flyer" accept="image/*,.heic,.heif"><small class="texto-suave">Se ve en Turnos y en el Calendario al tocar "Ver flyer y equipos".</small></div>
         <div class="campo"><label>Equipos / jugadores (opcional, se ve en la web)</label><textarea name="detalle" rows="4" maxlength="1500" placeholder="Ej. VEREMOS QUE SALE&#10;5ª López&#10;…"></textarea></div>
       </div>
       <div class="campo"><label>Nota privada (solo la ves vos)</label><input name="motivo" value="Ocupado">
@@ -753,7 +753,7 @@ async function club() {
           <div class="campo"><label>Torneo (opcional)</label><select name="torneo_id"><option value="">Sin torneo</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>
           <div class="campo"><label>Texto (opcional)</label><input name="titulo" placeholder="Ej. Final 6ta categoría"></div>
         </div>
-        <div class="campo"><label>Fotos o videos</label><input name="fotos" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple required>
+        <div class="campo"><label>Fotos o videos</label><input name="fotos" type="file" accept="image/*,.heic,.heif,video/mp4,video/webm,video/quicktime" multiple required>
           <small class="texto-suave">Videos MP4 de hasta 50 MB. Si elegís un torneo, aparecen en su álbum y en la galería.</small></div>
         <button class="btn btn--primario" type="submit">Subir</button>
       </form>
@@ -1118,7 +1118,7 @@ function formProfe(p = {}) {
       <div class="campo"><label>WhatsApp</label><input name="whatsapp" type="tel" value="${escapar(celularLegible(p.whatsapp) || "")}"></div>
       <div class="campo"><label>Foto del profe</label>
         ${p.foto_url ? `<img src="${escapar(p.foto_url)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover">` : ""}
-        <input name="foto" type="file" accept="image/*"></div>
+        <input name="foto" type="file" accept="image/*,.heic,.heif"></div>
       <div class="campo"><label>Precio por clase ($)</label><input name="precio_clase" type="number" min="0" step="500" value="${p.precio_clase || ""}"></div>
       <div class="campo"><label>Descripción</label><textarea name="descripcion" rows="3">${escapar(p.descripcion || "")}</textarea></div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="activo" ${p.activo === false ? "" : "checked"}> Visible en la web</label>
