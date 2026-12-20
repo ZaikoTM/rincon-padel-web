@@ -464,6 +464,9 @@ function fotoConResultado(p) {
 }
 
 function enlazarFotos(panel) {
+  // El panel se repinta (pestañas, en vivo): el listener se engancha una sola vez.
+  if (panel.dataset.fotosEnlazadas) return;
+  panel.dataset.fotosEnlazadas = "1";
   panel.addEventListener("click", (e) => {
     const fr = e.target.closest("[data-foto-res]");
     if (fr) return fotoConResultado(ctx.partidos.find((x) => x.id === fr.dataset.fotoRes));
