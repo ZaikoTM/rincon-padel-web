@@ -109,6 +109,7 @@ async function pintarAgenda() {
     const items = [];
     for (const o of ocupados) {
       if (o.tipo === "reserva") continue;
+      if (o.desde < 0 && o.hasta <= 480) continue; // empezó el día anterior y terminó de madrugada: se ve en ese día
       items.push({ desde: o.desde, hasta: o.hasta, tipo: o.tipo, ref: o.ref });
     }
     // Las eliminadas (canceladas) y vencidas no se muestran: quedan guardadas en la base como historial.
