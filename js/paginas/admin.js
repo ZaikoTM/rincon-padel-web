@@ -225,13 +225,17 @@ async function formReservaManual() {
   const hoy = hoyAR();
   const base = fechaAgenda < hoy ? hoy : fechaAgenda;
   const dias = Array.from({ length: 28 }, (_, i) => sumarDias(hoy, i));
+  // El turno de 1 h solo lo agenda el admin (para huecos cortos): si no tiene tarifa cargada, el precio se escribe a mano.
+  const duraciones = reglas.duraciones.some((d) => d.minutos === 60) ? reglas.duraciones : [{ minutos: 60, precio: null }, ...reglas.duraciones];
+  const precioDe = (min) => duraciones.find((d) => d.minutos === min)?.precio ?? null;
   const estado = { fecha: dias.includes(base) ? base : hoy, duracion: reglas.duraciones[0]?.minutos || 90, inicio: null, pago: "nada", canal: "WhatsApp" };
   const m = modal({
     titulo: "Agendar turno",
     contenido: `<form class="form carga-clases" id="f-manual">
       <p class="texto-suave" style="margin:0">Para turnos vendidos por WhatsApp, teléfono o en persona. El horario queda ocupado en la web al instante.</p>
       <div class="campo"><label>Día</label><div class="dias" id="rm-dias">${dias.map((f) => { const p = partesDia(f); return `<button type="button" class="dia" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${p.corto}<strong>${p.numero}</strong>${p.mes}</button>`; }).join("")}</div></div>
-      <div class="campo"><label>Duración</label><div class="segmentado" id="rm-dur">${reglas.duraciones.map((d) => `<button type="button" data-dur="${d.minutos}" aria-pressed="${d.minutos === estado.duracion}">${duracionTexto(d.minutos)} · ${formatoPesos(d.precio)}</button>`).join("")}</div></div>
+      <div class="campo"><label>Duración</label><div class="segmentado" id="rm-dur">${duraciones.map((d) => `<button type="button" data-dur="${d.minutos}" aria-pressed="${d.minutos === estado.duracion}">${duracionTexto(d.minutos)}${d.precio === null ? "" : " · " + formatoPesos(d.precio)}</button>`).join("")}</div></div>
+      <div class="campo" id="rm-precio" hidden><label for="rm-precio-valor">Precio del turno ($)</label><input id="rm-precio-valor" name="precio" type="number" inputmode="numeric" min="0" step="1" placeholder="Ej. 15000"></div>
       <div class="campo"><label>Horario</label><div class="horarios horarios--carga" id="rm-horas"></div></div>
       <div class="fila-2">
         <div class="campo"><label>Apellido y nombre</label><input name="nombre" required autocomplete="off" placeholder="Ej. Pérez Juan"></div>
@@ -266,7 +270,7 @@ async function formReservaManual() {
     boton();
   };
   $m("#rm-dias").onclick = (e) => { const b = e.target.closest("[data-fecha]"); if (!b) return; estado.fecha = b.dataset.fecha; marcar("#rm-dias", "data-fecha", estado.fecha); pintarHoras(); };
-  $m("#rm-dur").onclick = (e) => { const b = e.target.closest("[data-dur]"); if (!b) return; estado.duracion = Number(b.dataset.dur); marcar("#rm-dur", "data-dur", estado.duracion); pintarHoras(); };
+  $m("#rm-dur").onclick = (e) => { const b = e.target.closest("[data-dur]"); if (!b) return; estado.duracion = Number(b.dataset.dur); marcar("#rm-dur", "data-dur", estado.duracion); $m("#rm-precio").hidden = precioDe(estado.duracion) !== null; pintarHoras(); };
   $m("#rm-horas").onclick = (e) => { const b = e.target.closest("[data-ini]"); if (!b || b.disabled) return; estado.inicio = Number(b.dataset.ini); pintarHoras(); };
   $m("#rm-canal").onclick = (e) => { const b = e.target.closest("[data-canal]"); if (!b) return; estado.canal = b.dataset.canal; marcar("#rm-canal", "data-canal", estado.canal); };
   $m("#rm-pago").onclick = (e) => { const b = e.target.closest("[data-pago]"); if (!b) return; estado.pago = b.dataset.pago; marcar("#rm-pago", "data-pago", estado.pago); };
@@ -279,12 +283,13 @@ async function formReservaManual() {
     if (!d.nombre.trim()) return toast("Poné el nombre de quién reservó.", "error");
     const cel = d.celular ? normalizarCelular(d.celular) : null;
     if (d.celular && !cel) return toast("Revisá el celular.", "error");
+    const precio = precioDe(estado.duracion) ?? Number(d.precio);
+    if (!(precio > 0)) { toast("Poné el precio del turno.", "error"); return f.precio.focus(); }
     const notas = [`Vendido por ${estado.canal}`, d.notas].filter(Boolean).join(" · ");
     conBoton(e.submitter, async () => {
-      await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", notas });
+      await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, precio, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", notas });
       m.cerrar();
       toast("Turno agendado. Ya figura ocupado en la web.");
-      if (alGuardar) return alGuardar();
       fechaAgenda = estado.fecha;
       agenda();
     });
@@ -368,6 +373,7 @@ async function formMarcarOcupado(alGuardar = null) {
       await T.crearBloqueo({ fecha: estado.fecha, desde, hasta, motivo: f.motivo.value.trim() || etiqueta || "Ocupado", etiqueta, torneo_id: estado.tipo === "torneo" ? estado.torneo_id : null, imagen_url, detalle });
       m.cerrar();
       toast(etiqueta ? `Listo: "${etiqueta}" ocupa de ${minutosAHora(desde)} a ${minutosAHora(hasta)}.` : `Listo: ${minutosAHora(desde)} a ${minutosAHora(hasta)} figura ocupado.`);
+      if (alGuardar) return alGuardar();
       fechaAgenda = estado.fecha;
       agenda();
     });
@@ -1050,14 +1056,10 @@ async function formCargarClases() {
     const cont = $m("#cc-horas");
     cont.innerHTML = `<div class="texto-suave">Cargando…</div>`;
     const horarios = await T.horariosDelDia(estado.fecha, estado.duracion);
-    // Un horario elegido bloquea los que se pisan con él.
-    const elegidos = [...estado.inicios];
     cont.innerHTML = horarios
       .map((h) => {
         const sel = estado.inicios.has(h.inicio);
-        const pisa = !sel && elegidos.some((x) => h.inicio < x + estado.duracion && x < h.inicio + estado.duracion);
-        const ok = h.libre && !pisa;
-        return `<button type="button" class="horario ${sel ? "horario--elegido" : ok ? "horario--libre" : pisa && h.libre ? "horario--pisa" : "horario--ocupado"}" data-ini="${h.inicio}" ${ok || sel ? "" : "disabled"}>${minutosAHora(h.inicio)}<small>${sel ? "✔ " + minutosAHora(h.inicio + estado.duracion) : ok ? "a " + minutosAHora(h.inicio + estado.duracion) : pisa && h.libre ? "se pisa" : "ocupado"}</small></button>`;
+        return `<button type="button" class="horario ${sel ? "horario--elegido" : h.libre ? "horario--libre" : "horario--ocupado"}" data-ini="${h.inicio}" ${h.libre || sel ? "" : "disabled"}>${minutosAHora(h.inicio)}<small>${sel ? "✔ " + minutosAHora(h.inicio + estado.duracion) : h.libre ? "a " + minutosAHora(h.inicio + estado.duracion) : "ocupado"}</small></button>`;
       })
       .join("");
     actualizarBoton();
@@ -1082,7 +1084,11 @@ async function formCargarClases() {
     const b = e.target.closest("[data-ini]");
     if (!b || b.disabled) return;
     const ini = Number(b.dataset.ini);
-    estado.inicios.has(ini) ? estado.inicios.delete(ini) : estado.inicios.add(ini);
+    if (!estado.inicios.delete(ini)) {
+      // Tocar un horario libre que se cruza con otro ya elegido cambia la elección en vez de bloquearlo.
+      for (const x of estado.inicios) if (ini < x + estado.duracion && x < ini + estado.duracion) estado.inicios.delete(x);
+      estado.inicios.add(ini);
+    }
     pintarHoras();
   };
   if (f.profe) f.profe.onchange = () => { estado.profe = profes.find((p) => p.id === f.profe.value); };

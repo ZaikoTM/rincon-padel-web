@@ -5,7 +5,7 @@
 import { repo, servidor } from "../datos/index.js";
 import { TURNOS } from "../config.js";
 import { aISO, hoyAR, minutosDesde, horaAMinutos, diaSemana, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
-import { calcularHorarios, ocupadosDelDia, seSuperponen, ocurrenciaFijo } from "../padel/disponibilidad.js";
+import { calcularHorarios, ocupadosDelDia, seSuperponen, ocurrenciaFijo, reservaActiva } from "../padel/disponibilidad.js";
 
 const FIN_DIA = 1440 + 180; // el día de turnos se extiende hasta las 03:00 del día siguiente
 
@@ -189,14 +189,17 @@ export async function agendaDia(fecha) {
 
 /** Verifica superposición contra todo lo ocupado del día. */
 export async function verificarLibre(fecha, inicio, fin, ignorarId = null) {
-  const { ocupados } = await agendaDia(fecha);
+  const { reservas, ocupados } = await agendaDia(fecha);
   const choque = ocupados.find((o) => (!ignorarId || o.ref?.id !== ignorarId) && seSuperponen(inicio, fin, o.desde, o.hasta));
   if (choque) throw new Error("Ese horario se superpone con otra reserva, un bloqueo o un turno fijo.");
+  // Una seña online que venció sin pagarse ya no ocupa la cancha, pero la base la sigue contando hasta marcarla vencida.
+  const vencidas = reservas.filter((r) => r.estado === "pendiente_pago" && !reservaActiva(r) && seSuperponen(inicio, fin, minutosDesde(fecha, r.inicio), minutosDesde(fecha, r.fin)));
+  for (const r of vencidas) await repo.actualizar("reservas", r.id, { estado: "expirada" });
 }
 
-export async function crearReservaManual({ fecha, inicio, duracion, nombre, celular, senaPagada, saldoCobrado = false, notas }) {
+export async function crearReservaManual({ fecha, inicio, duracion, precio = null, nombre, celular, senaPagada, saldoCobrado = false, notas }) {
   const reglas = await obtenerReglas();
-  const tarifa = reglas.duraciones.find((d) => d.minutos === duracion);
+  const total = precio ?? reglas.duraciones.find((d) => d.minutos === duracion)?.precio ?? 0;
   await verificarLibre(fecha, inicio, inicio + duracion);
   const reserva = await repo.insertar("reservas", {
     inicio: aISO(fecha, inicio),
@@ -206,8 +209,8 @@ export async function crearReservaManual({ fecha, inicio, duracion, nombre, celu
     celular: celular || null,
     canal: "admin",
     estado: "confirmada",
-    precio_total: tarifa ? tarifa.precio : 0,
-    sena: tarifa ? sena(tarifa.precio, reglas.porcentajeSena) : 0,
+    precio_total: total,
+    sena: sena(total, reglas.porcentajeSena),
     sena_pagada: Boolean(senaPagada || saldoCobrado),
     saldo_cobrado: Boolean(saldoCobrado),
     notas: notas || null,
