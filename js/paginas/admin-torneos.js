@@ -4,13 +4,14 @@
 import { montarLayout } from "../nav.js";
 import { requerirSesion, celularLegible, normalizarCelular } from "../auth.js";
 import * as S from "../servicios/torneos.js";
-import { ESTADOS_TORNEO, rangoFechas } from "../componentes/tarjetaTorneo.js";
+import { ESTADOS_TORNEO, etiquetaTorneo, rangoFechas } from "../componentes/tarjetaTorneo.js";
 import { dibujarLlave } from "../componentes/llave.js";
 import { resultadoTexto, FORMATOS_PARTIDO, formatoPartido, formatoDePartido } from "../padel/resultados.js";
 import { subirImagen } from "../servicios/archivos.js";
 import { abrirGaleria } from "../componentes/galeria.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { hoyAR, sumarDias, formatoPesos } from "../padel/tiempo.js";
+import { torneoTerminado } from "../padel/vigencia.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
 import { planilla as pintarPlanilla } from "./admin-planilla.js";
 import { elegirResultado } from "../componentes/selectorResultado.js";
@@ -34,7 +35,7 @@ async function lista() {
   raiz.innerHTML = `<div class="acciones-fila" style="justify-content:flex-start;margin:0 0 14px"><button class="btn btn--primario" id="nuevo">+ Nuevo torneo</button></div>
     <div class="lista">${torneos.length ? torneos.map((t) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(t.nombre)}</span>
       <span class="item__sub">${rangoFechas(t)} · ${t.categorias.join(", ")}</span></div>
-      <div class="item__acciones"><span class="estado estado--${t.estado}">${t.estado === "inscripcion" && !inscripcionAbierta(t) ? "Inscripción cerrada" : ESTADOS_TORNEO[t.estado]}</span><button class="btn btn--secundario btn--chico" data-abrir="${t.id}">Gestionar</button></div></div>`).join("") : `<div class="tarjeta vacio">Todavía no hay torneos.</div>`}</div>`;
+      <div class="item__acciones"><span class="estado estado--${etiquetaTorneo(t).estado}">${etiquetaTorneo(t).texto}</span><button class="btn btn--secundario btn--chico" data-abrir="${t.id}">Gestionar</button></div></div>`).join("") : `<div class="tarjeta vacio">Todavía no hay torneos.</div>`}</div>`;
   $("#nuevo").onclick = () => formTorneo();
   raiz.onclick = (e) => { const b = e.target.closest("[data-abrir]"); if (b) abrirTorneo(b.dataset.abrir); };
 }
@@ -129,7 +130,7 @@ function formTorneo(t = null) {
 /* ---------------- Abrir / cerrar inscripciones con un toque ---------------- */
 const inscripcionAbierta = (t) => t.estado === "inscripcion" && !(t.cierre_inscripcion && new Date(t.cierre_inscripcion) <= new Date());
 function botonInscripcion(t) {
-  if (t.estado === "finalizado" || t.estado === "en_curso") return "";
+  if (torneoTerminado(t) || t.estado === "en_curso") return "";
   if (inscripcionAbierta(t)) return `<button class="btn btn--primario btn--chico" id="btn-inscripcion" data-accion="cerrar">🔒 Cerrar inscripciones</button>`;
   return `<button class="btn btn--secundario btn--chico" id="btn-inscripcion" data-accion="abrir">🔓 ${t.estado === "borrador" ? "Abrir" : "Reabrir"} inscripciones</button>`;
 }
@@ -175,7 +176,7 @@ function pintarTorneo() {
   raiz.innerHTML = `
     <div class="tarjeta" style="display:grid;gap:8px;margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-        <div><h2 style="margin:0">${escapar(t.nombre)}</h2><div class="texto-suave">${rangoFechas(t)} · <span class="estado estado--${t.estado}">${ESTADOS_TORNEO[t.estado]}</span></div>
+        <div><h2 style="margin:0">${escapar(t.nombre)}</h2><div class="texto-suave">${rangoFechas(t)} · <span class="estado estado--${etiquetaTorneo(t).estado}">${etiquetaTorneo(t).texto}</span></div>
           <div class="texto-suave" style="font-size:.85rem">${escapar((FORMATOS_PARTIDO[t.formato_partido] || FORMATOS_PARTIDO.tradicional).nombre)} · Zonas de 4: ${t.formato_zonas === "todos" ? "todos contra todos" : "ganadores/perdedores"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} por categoría` : ""}${t.cierre_inscripcion ? ` · Cierra ${escapar(fechaHoraTexto(t.cierre_inscripcion))}` : ""}</div></div>
         <div class="chips"><button class="btn btn--fantasma btn--chico" id="volver">← Torneos</button>${botonInscripcion(t)}<button class="btn btn--fantasma btn--chico" id="editar">Editar</button><button class="btn btn--fantasma btn--chico btn--peligro-suave" id="eliminar-torneo">Eliminar</button><a class="btn btn--secundario btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}" target="_blank">Ver página</a><a class="btn btn--primario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}&cat=${encodeURIComponent(ctx.categoria || "")}">📤 Compartir</a></div>
       </div>

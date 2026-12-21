@@ -49,7 +49,7 @@ const TIPOS = [["flyer", "🖼️ Flyer del torneo"], ["invitacion", "📣 Invit
   try { await Promise.all(["900 60px Montserrat", "800 40px Montserrat", "700 30px Inter", "400 30px Inter"].map((f) => document.fonts.load(f))); } catch {}
   const cats = st.torneo.categorias;
   st.categoria = cats.includes(q.get("cat")) ? q.get("cat") : cats[0];
-  st.tipo = TIPOS.some(([k]) => k === q.get("tipo")) ? q.get("tipo") : st.torneo.estado === "inscripcion" && !st.zonas.length ? "invitacion" : st.partidos.length ? "cronograma" : "inscriptos";
+  st.tipo = TIPOS.some(([k]) => k === q.get("tipo")) ? q.get("tipo") : S.estadoInscripcion(st.torneo).abierta && !st.zonas.length ? "invitacion" : st.partidos.length ? "cronograma" : "inscriptos";
   const dias = diasConPartidos();
   st.dia = dias.find((d) => d >= hoy()) || dias[dias.length - 1] || "";
   armarUI();

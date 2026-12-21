@@ -9,6 +9,7 @@ import { parsearResultado, ganador, formatoDePartido, formatoPartido } from "../
 import { programarPartidos } from "../padel/fixture.js";
 import { aISO, horaAMinutos, minutosDesde, sumarDias } from "../padel/tiempo.js";
 import { ocupadosDelDia } from "../padel/disponibilidad.js";
+import { torneoTerminado } from "../padel/vigencia.js";
 import { claveJugador } from "../padel/ranking.js";
 
 /** "  juan  PÉREZ " → "Juan Pérez" (respeta "de", "del", "la" en minúscula). */
@@ -83,6 +84,7 @@ export const listarInscripcionesAdmin = (torneoId) => repo.listar("inscripciones
 
 /** ¿Se puede inscribir ahora? Devuelve {abierta, motivo}. */
 export function estadoInscripcion(torneo, inscriptos = [], categoria = null) {
+  if (torneoTerminado(torneo)) return { abierta: false, motivo: "El torneo ya se jugó." };
   if (torneo.estado !== "inscripcion") return { abierta: false, motivo: "La inscripción está cerrada." };
   if (torneo.cierre_inscripcion && new Date(torneo.cierre_inscripcion) < new Date()) return { abierta: false, motivo: "La inscripción cerró." };
   if (categoria && torneo.limite_parejas) {

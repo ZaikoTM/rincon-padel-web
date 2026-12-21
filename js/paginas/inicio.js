@@ -3,8 +3,11 @@ import { montarLayout } from "../nav.js";
 import { CLUB } from "../config.js";
 import { obtenerReglas, horariosDelDia, sena } from "../servicios/turnos.js";
 import { listarTorneos } from "../servicios/torneos.js";
+import { albumesDeFotos } from "../padel/albumes.js";
+import { separarTorneos } from "../padel/vigencia.js";
 import { tarjetaTorneo } from "../componentes/tarjetaTorneo.js";
 import { ICONOS } from "../componentes/iconos.js";
+import { mosaicoTorneo } from "../componentes/mosaicoTorneo.js";
 import { abrirGaleria } from "../componentes/galeria.js";
 import { postsInstagram, postsConFoto, feedAutomatico, fotosDeTorneos } from "../servicios/club.js";
 import { hoyAR, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
@@ -124,18 +127,12 @@ async function instagram() {
   }
 }
 
+/** Un mosaico por torneo (los 3 últimos); al tocarlo se abre su álbum completo en la galería. */
 async function fotosTorneos() {
-  const fotos = await fotosDeTorneos(12).catch(() => []);
-  if (!fotos.length) return;
+  const albumes = albumesDeFotos(await fotosDeTorneos(Infinity).catch(() => [])).slice(0, 3);
+  if (!albumes.length) return;
   $("#fotos-torneos-sec").hidden = false;
-  $("#fotos-torneos").classList.toggle("fotos-torneos--pocas", fotos.length < 7);
-  $("#fotos-torneos").innerHTML = fotos
-    .map((f, i) => `<button class="fotos-torneos__item" data-i="${i}" aria-label="${f.tipo === "video" ? "Ver video" : "Ver foto"}: ${escapar(f.alt)}">${f.tipo === "video" ? `<video src="${escapar(f.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="galeria-grid__play"><span>▶</span></span>` : `<img src="${escapar(f.src)}" alt="${escapar(f.alt)}" loading="lazy">`}${f.torneo ? `<span>${escapar(f.torneo)}</span>` : ""}</button>`)
-    .join("");
-  $("#fotos-torneos").onclick = (e) => {
-    const b = e.target.closest("[data-i]");
-    if (b) abrirGaleria(fotos, Number(b.dataset.i));
-  };
+  $("#fotos-torneos").innerHTML = albumes.map(mosaicoTorneo).join("");
 }
 
 /** Las secciones aparecen suave al bajar (respeta "reducir movimiento"). */
@@ -186,8 +183,9 @@ async function libresHoy() {
 async function torneos() {
   const cont = $("#proximos-torneos");
   try {
-    const lista = (await listarTorneos()).filter((t) => t.estado !== "finalizado").slice(0, 3);
-    cont.innerHTML = lista.length ? lista.map(tarjetaTorneo).join("") : `<div class="tarjeta vacio">No hay torneos publicados por ahora.</div>`;
+    const { proximos, historicos } = separarTorneos(await listarTorneos());
+    const lista = proximos.slice(0, 3);
+    cont.innerHTML = lista.length ? lista.map(tarjetaTorneo).join("") : `<div class="tarjeta vacio">No hay torneos próximos por ahora.${historicos.length ? ` <a href="torneos.html#historicos">Mirá los resultados de los anteriores</a>.` : ""}</div>`;
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }

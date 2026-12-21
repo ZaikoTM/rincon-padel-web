@@ -564,17 +564,24 @@ body.con-portada .header { background: rgba(8, 8, 8, 0.55); }
 .paso span { font-size: 0.88rem; color: var(--texto-suave); }
 
 /* Fotos de los torneos */
-.fotos-torneos { display: grid; gap: 6px; grid-template-columns: repeat(3, 1fr); }
-@media (min-width: 760px) { .fotos-torneos { grid-template-columns: repeat(6, 1fr); } }
-.fotos-torneos__item { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #111; cursor: zoom-in; }
-.fotos-torneos__item img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
-.fotos-torneos__item:hover img { transform: scale(1.06); }
-.fotos-torneos__item span {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; text-align: left;
-  font-size: 0.7rem; font-weight: 700; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.fotos-torneos__item:first-child { grid-column: span 2; grid-row: span 2; }
+.fotos-torneos { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.mosaico { display: block; border: 1px solid var(--borde); border-radius: 16px; overflow: hidden; background: var(--superficie); color: inherit; text-decoration: none; transition: border-color .25s, transform .25s; }
+.mosaico:hover { border-color: var(--verde); transform: translateY(-2px); }
+.mosaico:focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
+.mosaico__fotos { display: grid; gap: 3px; height: 200px; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.mosaico__foto { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #111; }
+.mosaico__foto img, .mosaico__foto video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mosaico__foto:first-child { grid-row: span 2; }
+.mosaico__fotos--1 { grid-template-columns: 1fr; }
+.mosaico__fotos--2 { grid-template-columns: 1fr 1fr; }
+.mosaico__fotos--2 .mosaico__foto { grid-row: span 2; }
+.mosaico__fotos--3 { grid-template-columns: 2fr 1fr; }
+.mosaico__fotos--4 .mosaico__foto:nth-child(2) { grid-column: span 2; }
+.mosaico__mas { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .6); color: #fff; font-weight: 800; font-size: 1.15rem; }
+.mosaico__pie { display: grid; gap: 2px; padding: 12px 14px; }
+.mosaico__pie strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mosaico__pie small { color: var(--texto-suave); font-size: .85rem; }
+@media (min-width: 760px) { .mosaico:only-child .mosaico__fotos { height: 320px; } }
 
 /* Instagram: carrusel de publicaciones */
 .instagram__posts { display: flex !important; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: thin; }
@@ -615,8 +622,6 @@ body.con-portada .header { background: rgba(8, 8, 8, 0.55); }
 .pub-admin--ig { display: grid; place-items: center; aspect-ratio: 1; padding: 10px; text-align: center; font-size: 0.75rem; word-break: break-all; }
 .pub-admin--ig svg { width: 30px; height: 30px; fill: none; stroke: #dc2743; stroke-width: 1.9; }
 .paso, .paso span, .paso strong { text-align: left; }
-.fotos-torneos--pocas { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
-.fotos-torneos--pocas .fotos-torneos__item:first-child { grid-column: auto; grid-row: auto; }
 .instagram__post .instagram-media { background: #111 !important; border: 1px solid #262626 !important; min-height: 120px; display: grid; place-items: center; }
 .instagram__post .instagram-media a { color: var(--verde); font-weight: 700; }
 

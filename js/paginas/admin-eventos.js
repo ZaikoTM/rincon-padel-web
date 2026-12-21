@@ -2,6 +2,7 @@
 import { listarEventosAdmin, guardarEvento, actualizarEvento, borrarEvento, moverEvento } from "../servicios/eventos.js";
 import { horarioEvento } from "../componentes/proximosEventos.js";
 import { listarTorneos } from "../servicios/torneos.js";
+import { torneoTerminado } from "../padel/vigencia.js";
 import { achicarImagen } from "../servicios/archivos.js";
 import { recortarFoto } from "../componentes/recortarFoto.js";
 import { hoyAR, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
@@ -22,7 +23,7 @@ export async function pestañaEventos(panel) {
   const lista = panel.querySelector("#ev-lista");
   let datos = { proximos: [], pasados: [] };
   let torneos = [];
-  listarTorneos().then((t) => { torneos = t.filter((x) => x.estado !== "finalizado"); }).catch(() => {});
+  listarTorneos().then((t) => { torneos = t.filter((x) => !torneoTerminado(x)); }).catch(() => {});
 
   const item = (e, i, total, pasado) => `<div class="tarjeta ev-admin ${pasado ? "ev-admin--pasado" : ""} ${e.activo ? "" : "ev-admin--oculto"}" data-id="${e.id}">
       ${img(e.imagen_url) ? `<img class="ev-admin__img" src="${escapar(img(e.imagen_url))}" alt="" loading="lazy">` : `<span class="ev-admin__img" aria-hidden="true"></span>`}

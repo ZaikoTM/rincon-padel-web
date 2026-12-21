@@ -17,9 +17,10 @@ export default async function handler(req, res) {
     });
     if (r.ok) torneos = await r.json();
   } catch {}
-  const hoy = new Date().toISOString().slice(0, 10);
+  // Día en Argentina con el corte de las 06:00 (misma regla que js/padel/vigencia.js).
+  const hoy = new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10);
   const urls = (Array.isArray(torneos) ? torneos : []).filter((t) => t && t.slug).map((t) => {
-    const vigente = (t.fecha_fin || t.fecha_inicio || "") >= hoy;
+    const vigente = t.estado !== "finalizado" && (t.fecha_fin || t.fecha_inicio || "") >= hoy;
     const lastmod = vigente ? hoy : (t.fecha_fin || t.fecha_inicio || hoy);
     return `  <url><loc>${SITIO}/torneo.html?t=${escaparXml(encodeURIComponent(t.slug))}</loc><lastmod>${lastmod}</lastmod><changefreq>${vigente ? "daily" : "monthly"}</changefreq><priority>${vigente ? "0.8" : "0.4"}</priority></url>`;
   });

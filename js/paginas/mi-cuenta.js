@@ -6,6 +6,7 @@ import { listarCategorias, historialDe, obtenerRanking } from "../servicios/torn
 import { miJugador, reclamarJugador, listarJugadoresPublicos, nombreJugador, ascensosDe } from "../servicios/jugadores.js";
 import { nombreLargo } from "../padel/categorias.js";
 import { elegirYSubirFotoPerfil } from "../servicios/archivos.js";
+import { torneoTerminado } from "../padel/vigencia.js";
 import { NOMBRE_INSTANCIA, nivelJugador, claveJugador } from "../padel/ranking.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { formatoPesos, duracionTexto, hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
@@ -208,7 +209,8 @@ async function pintarHistorial(perfil) {
       cont.innerHTML = `<div class="tarjeta vacio">Todavía no jugaste torneos con el nombre <strong>${escapar(nombreCompleto(perfil))}</strong>. <a href="torneos.html">Mirá los próximos torneos</a>.</div>`;
       return;
     }
-    const proximos = h.partidos.filter((p) => !p.jugado);
+    const terminados = new Set(h.torneos.filter((t) => torneoTerminado(t.torneo)).map((t) => t.torneo.id));
+    const proximos = h.partidos.filter((p) => !p.jugado && !terminados.has(p.torneoId));
     const jugados = h.partidos.filter((p) => p.jugado);
     cont.innerHTML = `
       ${proximos.length ? `
@@ -254,7 +256,7 @@ function itemTorneo(t) {
   const fecha = t.torneo.fecha_inicio ? new Date(t.torneo.fecha_inicio + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }) : "";
   const inst = t.instancia
     ? `<span class="estado ${t.instancia === "campeon" ? "estado--confirmada" : ""}">${t.instancia === "campeon" ? "🏆 " : ""}${NOMBRE_INSTANCIA[t.instancia]}</span>`
-    : `<span class="estado">${t.estado === "finalizado" ? "Terminado" : "En juego"}</span>`;
+    : `<span class="estado">${torneoTerminado(t.torneo) ? "Terminado" : "En juego"}</span>`;
   return `
     <a class="item item--enlace" href="torneo.html?t=${encodeURIComponent(t.slug)}">
       <div class="item__principal">

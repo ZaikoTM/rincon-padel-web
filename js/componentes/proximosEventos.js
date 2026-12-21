@@ -15,7 +15,7 @@ export function horarioEvento(e) {
 
 function cuando(e) {
   const hoy = hoyAR();
-  if (e.fecha <= hoy && (e.fecha_fin || e.fecha) >= hoy) return { txt: "HOY", cls: "evento-card__cuando--hoy" };
+  if (e.fecha <= hoy) return { txt: "HOY", cls: "evento-card__cuando--hoy" };
   if (e.fecha === sumarDias(hoy, 1)) return { txt: "MAÑANA", cls: "evento-card__cuando--pronto" };
   return { txt: etiquetaDia(e.fecha, true).split(" ")[0].toUpperCase(), cls: "" };
 }

@@ -18,6 +18,7 @@ import { abrirCobroClase, resumenCobroClase } from "../componentes/cobroClase.js
 import { subirImagen, subirMedio, esVideo } from "../servicios/archivos.js";
 import * as Club from "../servicios/club.js";
 import { listarTorneos } from "../servicios/torneos.js";
+import { torneoTerminado } from "../padel/vigencia.js";
 import { ICONOS } from "../componentes/iconos.js";
 import { montarMenuAdmin, TABS } from "../componentes/menuAdmin.js";
 import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
@@ -347,7 +348,7 @@ async function formMarcarOcupado(alGuardar = null) {
   const base = fechaAgenda < hoy ? hoy : fechaAgenda;
   const dias = Array.from({ length: 60 }, (_, i) => sumarDias(hoy, i));
   const horas = []; for (let x = 480; x <= 1590; x += 30) horas.push(x);
-  const torneos = (await listarTorneos().catch(() => [])).filter((t) => t.estado !== "finalizado");
+  const torneos = (await listarTorneos().catch(() => [])).filter((t) => !torneoTerminado(t));
   const estado = { fecha: dias.includes(base) ? base : hoy, tipo: "ocupado", torneo_id: null };
   const m = modal({
     titulo: "Marcar horario ocupado",

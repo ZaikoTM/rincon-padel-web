@@ -96,12 +96,13 @@ export async function fotosDeTorneos(limite = 12) {
   };
   const nombre = new Map(torneos.map((t) => [t.id, t.nombre]));
   const slug = new Map(torneos.map((t) => [t.id, t.slug]));
+  const fechas = new Map(torneos.map((t) => [t.id, { fecha_inicio: t.fecha_inicio, fecha_fin: t.fecha_fin }]));
   const subidas = pubs
     .filter((p) => p.tipo === "foto" || p.tipo === "video")
-    .map((p) => ({ src: p.url, tipo: p.tipo, alt: p.titulo || nombre.get(p.torneo_id) || "Rincón Pádel", torneo: nombre.get(p.torneo_id) || "", torneo_id: p.torneo_id || null, slug: slug.get(p.torneo_id) || null, fecha: p.creado_en || "" }));
+    .map((p) => ({ src: p.url, tipo: p.tipo, alt: p.titulo || nombre.get(p.torneo_id) || "Rincón Pádel", torneo: nombre.get(p.torneo_id) || "", torneo_id: p.torneo_id || null, slug: slug.get(p.torneo_id) || null, fechas: fechas.get(p.torneo_id) || null, fecha: p.creado_en || "" }));
   const dePartidos = partidos
     .filter((p) => (p.fotos || []).length && nombre.has(p.torneo_id))
-    .flatMap((p) => p.fotos.map((src) => ({ src, tipo: "foto", alt: describir(p), ...datosPartido(p), torneo: nombre.get(p.torneo_id), torneo_id: p.torneo_id, slug: slug.get(p.torneo_id), fecha: p.inicio || "" })));
+    .flatMap((p) => p.fotos.map((src) => ({ src, tipo: "foto", alt: describir(p), ...datosPartido(p), torneo: nombre.get(p.torneo_id), torneo_id: p.torneo_id, slug: slug.get(p.torneo_id), fechas: fechas.get(p.torneo_id), fecha: p.inicio || "" })));
   const vistas = new Set();
   return [...subidas, ...dePartidos]
     .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))

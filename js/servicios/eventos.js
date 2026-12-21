@@ -1,6 +1,6 @@
 /** Próximos eventos del club (tabla eventos). Los carga el admin en Panel → Eventos. */
 import { repo, servidor } from "../datos/index.js";
-import { hoyAR } from "../padel/tiempo.js";
+import { eventoPasado } from "../padel/vigencia.js";
 
 const TABLA = "eventos";
 const normalizar = (e) => ({
@@ -8,9 +8,6 @@ const normalizar = (e) => ({
   desde: e.desde === null || e.desde === undefined || e.desde === "" ? null : Number(e.desde),
   hasta: e.hasta === null || e.hasta === undefined || e.hasta === "" ? null : Number(e.hasta),
 });
-
-/** Ya terminó: su último día es anterior a hoy (en Argentina). */
-export const eventoPasado = (e, hoy = hoyAR()) => (e.fecha_fin || e.fecha) < hoy;
 
 /** Públicos: activos y que no pasaron, por fecha y hora. */
 export async function listarProximosEventos(limite = 12) {
@@ -23,9 +20,8 @@ export async function listarProximosEventos(limite = 12) {
 /** Admin: todos (próximos primero, después los pasados). */
 export async function listarEventosAdmin() {
   const lista = (await repo.listar(TABLA, { orden: "fecha" })).map(normalizar);
-  const hoy = hoyAR();
-  const prox = lista.filter((e) => !eventoPasado(e, hoy)).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.orden - b.orden));
-  const pas = lista.filter((e) => eventoPasado(e, hoy)).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+  const prox = lista.filter((e) => !eventoPasado(e)).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.orden - b.orden));
+  const pas = lista.filter((e) => eventoPasado(e)).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
   return { proximos: prox, pasados: pas };
 }
 

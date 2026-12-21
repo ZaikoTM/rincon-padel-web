@@ -9,7 +9,8 @@ import { htmlMiniaturas } from "../componentes/miniaturas.js";
 import { CLUB } from "../config.js";
 import { montarLayout } from "../nav.js";
 import * as S from "../servicios/torneos.js";
-import { ESTADOS_TORNEO, rangoFechas } from "../componentes/tarjetaTorneo.js";
+import { torneoTerminado } from "../padel/vigencia.js";
+import { etiquetaTorneo, rangoFechas } from "../componentes/tarjetaTorneo.js";
 import { obtenerPerfil, esAdmin, normalizarCelular, celularLegible } from "../auth.js";
 import { resultadoTexto, FORMATOS_PARTIDO } from "../padel/resultados.js";
 import { abrirGaleria } from "../componentes/galeria.js";
@@ -96,12 +97,12 @@ function pintar() {
     <section class="torneo-cab ${t.afiche_url ? "torneo-cab--flyer" : ""}">
       ${t.afiche_url ? `<button class="torneo-cab__flyer" id="ver-flyer" aria-label="Ver flyer"><img src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}"></button>` : ""}
       <div class="tarjeta tarjeta--destacada" style="display:grid;gap:8px">
-        <span class="estado estado--${t.estado}" style="justify-self:start">${t.estado === "inscripcion" && t.cierre_inscripcion && new Date(t.cierre_inscripcion) <= new Date() ? "Inscripción cerrada" : ESTADOS_TORNEO[t.estado] || t.estado}</span>
+        <span class="estado estado--${etiquetaTorneo(t).estado}" style="justify-self:start">${etiquetaTorneo(t).texto}</span>
         <h1 style="margin:0;font-size:clamp(1.5rem,5vw,2.2rem)">${escapar(t.nombre)}</h1>
         <div class="texto-suave">${rangoFechas(t)} · Rincón Pádel</div>
         <div class="chips">${t.categorias.map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
         <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador · ` : ""}${escapar(formato().nombre)}</div>
-        ${t.estado === "inscripcion" ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
+        ${t.estado === "inscripcion" && !torneoTerminado(t) ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
         ${ctx.partidos.some((p) => p.en_vivo) ? `<div><span class="en-vivo-chip">● Hay partidos en vivo</span></div>` : ""}
         <div class="link-torneo">
           <span class="link-torneo__url" title="${escapar(enlaceTorneo())}">${escapar(enlaceTorneo().replace(/^https?:\/\//, ""))}</span>
@@ -678,7 +679,7 @@ function datosParaGoogle(t) {
       image: [t.afiche_url ? new URL(t.afiche_url, location.href).href : "https://rinconpadel.com.ar/assets/og-rinconpadel.jpg"],
       location: { "@type": "SportsActivityLocation", name: "Rincón Pádel", address: { "@type": "PostalAddress", streetAddress: "Buenos Aires y Cinto", addressLocality: "Villaguay", addressRegion: "Entre Ríos", addressCountry: "AR" } },
       organizer: { "@type": "Organization", name: "Rincón Pádel", url: "https://rinconpadel.com.ar/" },
-      ...(t.precio_inscripcion ? { offers: { "@type": "Offer", price: t.precio_inscripcion, priceCurrency: "ARS", url, availability: t.estado === "inscripcion" ? "https://schema.org/InStock" : "https://schema.org/SoldOut" } } : {}),
+      ...(t.precio_inscripcion ? { offers: { "@type": "Offer", price: t.precio_inscripcion, priceCurrency: "ARS", url, availability: S.estadoInscripcion(t).abierta ? "https://schema.org/InStock" : "https://schema.org/SoldOut" } } : {}),
     };
     const s = document.createElement("script");
     s.type = "application/ld+json"; s.textContent = JSON.stringify(ld);
