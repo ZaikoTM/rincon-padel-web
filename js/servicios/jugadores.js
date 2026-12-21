@@ -30,12 +30,6 @@ export function normalizarCategorias(cats) {
   return [...porRama.values()].sort((a, b) => ramaDe(a).localeCompare(ramaDe(b)) || parseInt(b) - parseInt(a));
 }
 
-/** Sube un escalón (8C → 7C). Devuelve null si ya está en 1ª. */
-export function ascender(cat) {
-  const n = parseInt(cat);
-  return n > 1 ? `${n - 1}${cat.slice(-1)}` : null;
-}
-
 export async function guardarJugador(j, existentes = []) {
   const nombre = txt(j.nombre), apellido = txt(j.apellido);
   if (!nombre) throw new Error("Poné el nombre del jugador.");
@@ -64,6 +58,6 @@ export async function inscripcionesDe(jugador) {
   return todas.filter((i) => i.jugador1_id === jugador.id || i.jugador2_id === jugador.id || [i.jugador1, i.jugador2].some((n) => claveJugador(n) === clave));
 }
 
-/** Ascensos de categoría de una ficha (públicos; los anota la base al ascender desde el Panel). */
+/** Ascensos y descensos de una ficha (públicos; los anota la base al recategorizar desde el Panel). */
 export const ascensosDe = (jugadorId) =>
   jugadorId ? repo.listar("jugador_ascensos", { eq: { jugador_id: jugadorId }, orden: "fecha" }).catch(() => []) : Promise.resolve([]);
