@@ -4,6 +4,7 @@
 import { calcularEstadisticas } from "../servicios/estadisticas.js";
 import { repo } from "../datos/index.js";
 import { hoyAR, sumarDias, aISO, formatoPesos } from "../padel/tiempo.js";
+import { textoSaldo, formaSena, textoForma } from "../padel/pagos.js";
 import { celularLegible } from "../auth.js";
 import { escapar, cargando, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
@@ -88,9 +89,10 @@ export async function pestañaInformes(panel) {
         <div class="inf-grilla">
           <div class="tarjeta inf-bloque"><h4>Plata</h4>
             <table class="inf-tabla"><tbody>
-              <tr><td>Señas cobradas online</td><td>${formatoPesos(e.ingresos.senas)}</td></tr>
+              <tr><td>Señas cobradas</td><td>${formatoPesos(e.ingresos.senas)}</td></tr>
               <tr><td>Saldos cobrados en cancha</td><td>${formatoPesos(e.ingresos.saldos)}</td></tr>
               <tr class="inf-tabla__total"><td>Total cobrado</td><td>${formatoPesos(e.ingresos.cobrado)}</td></tr>
+              ${e.ingresos.formas.map((f) => `<tr class="inf-tabla__detalle"><td>${f.texto}</td><td>${formatoPesos(f.monto)}</td></tr>`).join("")}
               <tr><td>Saldos sin marcar como cobrados</td><td class="inf-alerta">${formatoPesos(e.ingresos.pendiente)}</td></tr>
               <tr><td>Turnos fijos (${e.ingresos.fijosCantidad}), estimado</td><td>${formatoPesos(e.ingresos.fijosEstimado)}</td></tr>
               ${e.torneos.length ? `<tr><td>Inscripciones de torneos confirmadas</td><td>${formatoPesos(torneosCobrado)}</td></tr>` : ""}
@@ -141,7 +143,7 @@ export async function pestañaInformes(panel) {
   panel.querySelector("#inf-respaldo").onclick = (e) => descargarRespaldo(e.currentTarget);
   panel.querySelector("#inf-csv").onclick = () => {
     if (!datos) return;
-    const cols = ["Fecha", "Hora", "Duración (min)", "Tipo", "Nombre", "Celular", "Estado", "Canal", "Precio", "Seña", "Seña pagada", "Saldo cobrado"];
+    const cols = ["Fecha", "Hora", "Duración (min)", "Tipo", "Nombre", "Celular", "Estado", "Canal", "Precio", "Seña", "Seña pagada", "Saldo cobrado", "Forma de pago de la seña", "Forma de pago del saldo"];
     const fechaHora = (iso) => {
       const d = new Date(iso);
       return [d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }), d.toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false })];
@@ -149,6 +151,7 @@ export async function pestañaInformes(panel) {
     const filas = datos.reservas.map((r) => [
       ...fechaHora(r.inicio), r.duracion_min, r.tipo === "clase" ? "Clase" : "Turno", r.nombre || "", r.celular ? celularLegible(r.celular) : "",
       ESTADO[r.estado] || r.estado, r.canal === "admin" ? "Panel" : "Web", r.precio_total ?? "", r.sena ?? "", r.sena_pagada ? "Sí" : "No", r.saldo_cobrado ? "Sí" : "No",
+      r.sena_pagada && r.tipo !== "clase" ? textoForma(formaSena(r)) : "", r.saldo_cobrado && r.tipo !== "clase" ? textoSaldo(r) || "Sin detallar" : "",
     ]);
     const celda = (v) => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const csv = "\ufeff" + [cols, ...filas].map((f) => f.map(celda).join(";")).join("\r\n");

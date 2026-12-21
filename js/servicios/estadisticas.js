@@ -5,6 +5,7 @@
 import { repo } from "../datos/index.js";
 import { aISO, sumarDias, diaSemana, minutosDesde } from "../padel/tiempo.js";
 import { ocurrenciaFijo } from "../padel/disponibilidad.js";
+import { totalesPorForma } from "../padel/pagos.js";
 import { obtenerReglas } from "./turnos.js";
 
 const INICIO_DIA = 8 * 60; // 08:00
@@ -129,7 +130,7 @@ export async function calcularEstadisticas(desde, hasta) {
     porDiaSemana: porDiaSemana.map((d) => (d.disponible ? d.ocupado / d.disponible : null)),
     mapa: mapa.map((fila) => fila.map((c) => (c.dias ? c.ocupado / c.dias : null))),
     turnos: { cantidad: turnos.length, web: turnos.filter((r) => r.canal !== "admin").length, manual: turnos.filter((r) => r.canal === "admin").length, ausentes: turnos.filter((r) => r.estado === "ausente").length, canceladas: reservas.filter((r) => r.estado === "cancelada" && r.tipo !== "clase").length },
-    ingresos: { senas, saldos, pendiente, cobrado: senas + saldos, fijosCantidad, fijosEstimado },
+    ingresos: { senas, saldos, pendiente, cobrado: senas + saldos, formas: totalesPorForma(turnos), fijosCantidad, fijosEstimado },
     clases: { cantidad: clases.length, horas: clases.reduce((s, r) => s + Number(r.duracion_min), 0) / 60 },
     frecuentes,
     torneos: torneosRes,

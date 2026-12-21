@@ -21,6 +21,8 @@ import { listarTorneos } from "../servicios/torneos.js";
 import { ICONOS } from "../componentes/iconos.js";
 import { montarMenuAdmin, TABS } from "../componentes/menuAdmin.js";
 import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
+import { FORMAS_PAGO, montoSaldo, textoSaldo, totalesPorForma } from "../padel/pagos.js";
+import { abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
 import { estadoPush, activarPush, desactivarPush, probarPush } from "../push.js";
 
 montarLayout();
@@ -130,7 +132,7 @@ async function pintarAgenda() {
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">📌</span><div class="stat__valor">${items.filter((i) => i.tipo === "fijo").length}</div><div class="stat__etiqueta">Turnos fijos</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">💵</span><div class="stat__valor">${formatoPesos(activas.filter((r) => !r.saldo_cobrado && r.tipo !== "clase").reduce((t, r) => t + (r.precio_total - (r.sena_pagada ? r.sena : 0)), 0))}</div><div class="stat__etiqueta">Falta cobrar</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">🟢</span><div class="stat__valor">${calcularHorarios({ duracion: 90, ocupados }).filter((h) => h.libre).length}</div><div class="stat__etiqueta">Inicios libres (1:30 h)</div></div>
-    </div>`;
+    </div>${htmlCobradoDia(reservas)}`;
 
     if (!items.length) {
       cont.innerHTML = resumen + `<div class="vacio">No hay nada agendado este día.</div>`;
@@ -152,6 +154,13 @@ const ICO = {
   wsp: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3.2 17l-1.2 4.5 4.6-1.2A11 11 0 1 0 20.5 3.5Zm-8.5 17a9 9 0 0 1-4.6-1.3l-.3-.2-2.7.7.7-2.6-.2-.3a9 9 0 1 1 7.1 3.7Zm5-6.7c-.3-.1-1.6-.8-1.8-.9-.3-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1a7.4 7.4 0 0 1-3.7-3.2c-.3-.5.3-.4.8-1.4.1-.2 0-.3 0-.5l-.8-2c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.4.8 3.2.6.5-.1 1.6-.6 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3Z" fill="currentColor"/></svg>`,
   ok: "✓",
 };
+
+/** Renglón de la Agenda con lo cobrado de los turnos del día, separado por forma de pago. */
+function htmlCobradoDia(reservas) {
+  const formas = totalesPorForma(reservas.filter((r) => r.tipo !== "clase" && ["confirmada", "jugada", "ausente"].includes(r.estado)));
+  if (!formas.length) return "";
+  return `<p class="ag-cobrado"><strong>Cobrado ${formatoPesos(formas.reduce((s, f) => s + f.monto, 0))}</strong>${formas.map((f) => `<span>${f.texto} <b>${formatoPesos(f.monto)}</b></span>`).join("")}</p>`;
+}
 
 function minutosHasta(iso) { return Math.round((new Date(iso).getTime() - Date.now()) / 60000); }
 
@@ -187,7 +196,6 @@ function itemAgenda(i, clases) {
         <div class="ag-acciones"><button class="btn btn--fantasma btn--chico" data-liberar-bloqueo="${i.ref.id}">Liberar horario</button></div></div></article>`;
   }
   const r = i.ref;
-  const saldo = r.precio_total - (r.sena_pagada ? r.sena : 0);
   const esClase = r.tipo === "clase";
   let estadoTxt = ETQ[r.estado] || r.estado;
   if (r.estado === "pendiente_pago" && r.vence_retencion) {
@@ -200,7 +208,9 @@ function itemAgenda(i, clases) {
     : `${r.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${escapar(r.nombre)}">${ICO.wsp}${celularLegible(r.celular)}</a>` : ""}
        <span>${r.canal === "admin" ? "Manual" : "Web"}</span>
        <span class="ag-plata ${r.sena_pagada ? "ag-plata--ok" : ""}">Seña ${r.sena_pagada ? `${formatoPesos(r.sena)} ${ICO.ok}` : "sin pagar"}</span>
-       <span class="ag-plata ${r.saldo_cobrado ? "ag-plata--ok" : "ag-plata--cobrar"}">${r.saldo_cobrado ? `Saldo cobrado ${ICO.ok}` : `Cobrar ${formatoPesos(saldo)}`}</span>`;
+       ${r.saldo_cobrado
+      ? `<button type="button" class="ag-plata ag-plata--ok ag-plata--editar" data-saldo="${r.id}" title="Cambiar la forma de pago">Saldo cobrado · ${textoSaldo(r) || "¿cómo pagó?"} ${ICO.ok}</button>`
+      : `<span class="ag-plata ag-plata--cobrar">Cobrar ${formatoPesos(montoSaldo(r))}</span>`}`;
   return `<article class="ag-item ag-item--${esClase ? "clase" : r.estado}">${hora}
     <div class="ag-cuerpo">
       <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--${r.estado}">${escapar(estadoTxt)}</span></div>
@@ -222,10 +232,10 @@ async function accionAgenda(e, reservas, clases) {
   if (!b) return;
   const buscar = (id) => reservas.find((r) => r.id === id);
   if (b.dataset.cobroClase) return abrirCobroClase(clases.get(b.dataset.cobroClase).clase, pintarAgenda);
+  if (b.dataset.saldo) return abrirCobrarSaldo(buscar(b.dataset.saldo), pintarAgenda);
   if (b.dataset.cobreClase) {
     if (!(await conBoton(b, async () => { await Cobros.marcarVarios(clases.get(b.dataset.cobreClase).cobros); return true; }))) return;
-  } else if (b.dataset.saldo) await conBoton(b, () => T.actualizarReserva(b.dataset.saldo, { saldo_cobrado: true }));
-  else if (b.dataset.ausente) {
+  } else if (b.dataset.ausente) {
     if (!(await confirmar("¿Marcar que no se presentó? La seña no se devuelve."))) return;
     await conBoton(b, () => T.actualizarReserva(b.dataset.ausente, { estado: "ausente" }));
   } else if (b.dataset.editarRes) {
@@ -259,7 +269,7 @@ async function formReservaManual() {
   // El turno de 1 h solo lo agenda el admin (para huecos cortos): si no tiene tarifa cargada, el precio se escribe a mano.
   const duraciones = reglas.duraciones.some((d) => d.minutos === 60) ? reglas.duraciones : [{ minutos: 60, precio: null }, ...reglas.duraciones];
   const precioDe = (min) => duraciones.find((d) => d.minutos === min)?.precio ?? null;
-  const estado = { fecha: dias.includes(base) ? base : hoy, duracion: reglas.duraciones[0]?.minutos || 90, inicio: null, pago: "nada", canal: "WhatsApp" };
+  const estado = { fecha: dias.includes(base) ? base : hoy, duracion: reglas.duraciones[0]?.minutos || 90, inicio: null, pago: "nada", forma: null, canal: "WhatsApp" };
   const m = modal({
     titulo: "Agendar turno",
     contenido: `<form class="form carga-clases" id="f-manual">
@@ -277,6 +287,7 @@ async function formReservaManual() {
         <button type="button" data-pago="nada" aria-pressed="true">Paga en la cancha</button>
         <button type="button" data-pago="sena" aria-pressed="false">Pagó la seña</button>
         <button type="button" data-pago="todo" aria-pressed="false">Pagó todo</button></div></div>
+      <div class="campo" id="rm-forma" hidden><label>¿Cómo te pagó?</label><div class="segmentado">${FORMAS_PAGO.map((x) => `<button type="button" data-forma="${x.id}" aria-pressed="false">${x.texto}</button>`).join("")}</div></div>
       <div class="campo"><label>Notas</label><input name="notas" placeholder="Opcional"></div>
       <div class="carga-clases__pie"><button class="btn btn--primario btn--bloque btn--grande" type="submit" id="rm-guardar" disabled>Elegí un horario</button></div>
     </form>`,
@@ -304,7 +315,8 @@ async function formReservaManual() {
   $m("#rm-dur").onclick = (e) => { const b = e.target.closest("[data-dur]"); if (!b) return; estado.duracion = Number(b.dataset.dur); marcar("#rm-dur", "data-dur", estado.duracion); $m("#rm-precio").hidden = precioDe(estado.duracion) !== null; pintarHoras(); };
   $m("#rm-horas").onclick = (e) => { const b = e.target.closest("[data-ini]"); if (!b || b.disabled) return; estado.inicio = Number(b.dataset.ini); pintarHoras(); };
   $m("#rm-canal").onclick = (e) => { const b = e.target.closest("[data-canal]"); if (!b) return; estado.canal = b.dataset.canal; marcar("#rm-canal", "data-canal", estado.canal); };
-  $m("#rm-pago").onclick = (e) => { const b = e.target.closest("[data-pago]"); if (!b) return; estado.pago = b.dataset.pago; marcar("#rm-pago", "data-pago", estado.pago); };
+  $m("#rm-pago").onclick = (e) => { const b = e.target.closest("[data-pago]"); if (!b) return; estado.pago = b.dataset.pago; marcar("#rm-pago", "data-pago", estado.pago); $m("#rm-forma").hidden = estado.pago === "nada"; };
+  $m("#rm-forma").onclick = (e) => { const b = e.target.closest("[data-forma]"); if (!b) return; estado.forma = b.dataset.forma; marcar("#rm-forma", "data-forma", estado.forma); };
   pintarHoras();
   setTimeout(() => $m(`#rm-dias [data-fecha="${estado.fecha}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }), 50);
   f.onsubmit = (e) => {
@@ -316,9 +328,10 @@ async function formReservaManual() {
     if (d.celular && !cel) return toast("Revisá el celular.", "error");
     const precio = precioDe(estado.duracion) ?? Number(d.precio);
     if (!(precio > 0)) { toast("Poné el precio del turno.", "error"); return f.precio.focus(); }
+    if (estado.pago !== "nada" && !estado.forma) return toast("Elegí cómo te pagó.", "error");
     const notas = [`Vendido por ${estado.canal}`, d.notas].filter(Boolean).join(" · ");
     conBoton(e.submitter, async () => {
-      await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, precio, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", notas });
+      await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, precio, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", formaPago: estado.forma, notas });
       m.cerrar();
       toast("Turno agendado. Ya figura ocupado en la web.");
       fechaAgenda = estado.fecha;
@@ -552,7 +565,10 @@ async function caja() {
       <div class="stat"><div class="stat__valor">${formatoPesos(r.saldos)}</div><div class="stat__etiqueta">Saldos cobrados en cancha</div></div>
       <div class="stat"><div class="stat__valor">${formatoPesos(r.total)}</div><div class="stat__etiqueta">Total cobrado</div></div>
       <div class="stat"><div class="stat__valor" style="color:var(--naranja)">${formatoPesos(r.pendiente)}</div><div class="stat__etiqueta">Saldos sin marcar</div></div>
-    </div>`;
+    </div>
+    ${r.formas.length ? `<h3 style="margin:18px 0 8px">Por forma de pago</h3>
+    <div class="lista-datos">${r.formas.map((f) => `<div><span>${f.texto}</span><b>${formatoPesos(f.monto)}</b></div>`).join("")}</div>
+    <p class="texto-suave" style="margin:8px 0 0;font-size:.82rem">Suma señas y saldos según el día del turno. Las señas de la web entran por Mercado Pago.${r.formas.some((f) => f.id === "sin_detallar") ? " “Sin detallar” es lo cobrado sin anotar cómo: se completa desde la Agenda, tocando “Saldo cobrado”." : ""}</p>` : ""}`;
   };
   $("#cj-ver").onclick = ver;
   ver();

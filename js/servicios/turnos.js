@@ -5,6 +5,7 @@
 import { repo, servidor } from "../datos/index.js";
 import { TURNOS } from "../config.js";
 import { aISO, hoyAR, minutosDesde, horaAMinutos, diaSemana, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
+import { totalesPorForma } from "../padel/pagos.js";
 import { calcularHorarios, ocupadosDelDia, seSuperponen, ocurrenciaFijo, reservaActiva } from "../padel/disponibilidad.js";
 
 const FIN_DIA = 1440 + 180; // el día de turnos se extiende hasta las 03:00 del día siguiente
@@ -197,9 +198,10 @@ export async function verificarLibre(fecha, inicio, fin, ignorarId = null) {
   for (const r of vencidas) await repo.actualizar("reservas", r.id, { estado: "expirada" });
 }
 
-export async function crearReservaManual({ fecha, inicio, duracion, precio = null, nombre, celular, senaPagada, saldoCobrado = false, notas }) {
+export async function crearReservaManual({ fecha, inicio, duracion, precio = null, nombre, celular, senaPagada, saldoCobrado = false, formaPago = null, notas }) {
   const reglas = await obtenerReglas();
   const total = precio ?? reglas.duraciones.find((d) => d.minutos === duracion)?.precio ?? 0;
+  const montoSena = sena(total, reglas.porcentajeSena);
   await verificarLibre(fecha, inicio, inicio + duracion);
   const reserva = await repo.insertar("reservas", {
     inicio: aISO(fecha, inicio),
@@ -210,9 +212,11 @@ export async function crearReservaManual({ fecha, inicio, duracion, precio = nul
     canal: "admin",
     estado: "confirmada",
     precio_total: total,
-    sena: sena(total, reglas.porcentajeSena),
+    sena: montoSena,
     sena_pagada: Boolean(senaPagada || saldoCobrado),
+    sena_forma: senaPagada || saldoCobrado ? formaPago : null,
     saldo_cobrado: Boolean(saldoCobrado),
+    saldo_pagos: saldoCobrado && formaPago ? { [formaPago]: total - montoSena } : null,
     notas: notas || null,
   });
   try { await servidor.notificarEncargados(reserva); } catch (e) { console.warn("[turnos] aviso", e); }
@@ -328,7 +332,7 @@ export async function caja(desdeFecha, hastaFecha) {
     if (r.saldo_cobrado) saldos += resto;
     else if (r.estado !== "ausente") pendiente += resto;
   }
-  return { cantidad: reservas.length, senas, saldos, pendiente, total: senas + saldos };
+  return { cantidad: reservas.length, senas, saldos, pendiente, total: senas + saldos, formas: totalesPorForma(reservas) };
 }
 
 export { horaAMinutos };
