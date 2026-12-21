@@ -1,0 +1,63 @@
+/**
+ * RINCÓN PÁDEL — padel/cobrosClases.js
+ * Reglas puras del cobro de clases: qué precio de la lista corresponde y resúmenes por alumno.
+ */
+const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export const esPack = (p) => /pack|mensual/.test(sinTildes(p?.nombre));
+
+/** Para cuántas personas es un precio de adultos: "Individual" → 1, "2 personas" → 2. null si no lo dice. */
+export function personasDe(p) {
+  if (/individual/.test(sinTildes(p?.nombre))) return 1;
+  const n = String(p?.nombre || "").match(/\d+/);
+  return n ? Number(n[0]) : null;
+}
+
+/** Nombre del tipo de clase. El precio de grupo más grande vale también para más gente ("3 o más personas"). */
+export function etiquetaTipo(p, precios = []) {
+  if (p.grupo === "ninos") return /^clase$/i.test(p.nombre.trim()) ? "Niños" : `Niños · ${p.nombre}`;
+  const n = personasDe(p);
+  const mayor = Math.max(...precios.filter((x) => x.grupo !== "ninos").map((x) => personasDe(x) || 0));
+  return n >= 3 && n === mayor && /^\d+ personas$/i.test(p.nombre.trim()) ? `${n} o más personas` : p.nombre;
+}
+
+/** Precio de la lista según si son niños y cuántos alumnos hay en la clase. */
+export function precioPara(precios, { ninos = false, cantidad = 1 } = {}) {
+  const lista = precios.filter((p) => !esPack(p) && (p.grupo === "ninos") === ninos);
+  if (ninos) return lista[0] || null;
+  const conN = lista.filter((p) => personasDe(p)).sort((a, b) => personasDe(a) - personasDe(b));
+  return conN.filter((p) => personasDe(p) <= Math.max(1, cantidad)).at(-1) || conN[0] || lista[0] || null;
+}
+
+export const precioPack = (precios) => precios.find((p) => p.grupo === "ninos" && esPack(p)) || null;
+
+/** ¿El grupo es de niños? Se reconoce por el nombre o la descripción ("Niños principiantes"). */
+export const esGrupoNinos = (g) => /\bnin[oa]s?\b|\bnenes?\b|\bnenas?\b|infantil|escuelita|menores/.test(sinTildes(`${g?.nombre || ""} ${g?.descripcion || ""}`));
+
+export const mesDe = (fecha) => fecha.slice(0, 7) + "-01";
+
+/** Totales de una lista de cobros. Lo pendiente de fechas futuras todavía no es deuda. */
+export function totales(cobros, hoy = "9999-12-31") {
+  let cobrado = 0, pendiente = 0;
+  for (const c of cobros) {
+    if (c.cobrado) cobrado += Number(c.monto);
+    else if (c.fecha <= hoy) pendiente += Number(c.monto);
+  }
+  return { cobrado, pendiente };
+}
+
+/** Clave de la clase a la que pertenece un cobro (null si es un pack). */
+export const claveClase = (c) => (c.concepto === "pack" ? null : c.reserva_id ? "r:" + c.reserva_id : c.fijo_id ? `f:${c.fijo_id}:${c.fecha}` : "c:" + c.id);
+
+/** Agrupa por alumno: primero los que más deben, después por apellido. */
+export function porAlumno(cobros, hoy, nombreActual = () => null) {
+  const mapa = new Map();
+  for (const c of cobros) {
+    const k = c.alumno_id ? "a:" + c.alumno_id : "n:" + sinTildes(c.nombre).trim();
+    if (!mapa.has(k)) mapa.set(k, { clave: k, alumno_id: c.alumno_id || null, nombre: (c.alumno_id && nombreActual(c.alumno_id)) || c.nombre || "Sin nombre", cobros: [] });
+    mapa.get(k).cobros.push(c);
+  }
+  return [...mapa.values()]
+    .map((a) => ({ ...a, ...totales(a.cobros, hoy), clases: a.cobros.filter((c) => c.concepto !== "pack").length, cobros: a.cobros.sort((x, y) => y.fecha.localeCompare(x.fecha)) }))
+    .sort((a, b) => b.pendiente - a.pendiente || a.nombre.localeCompare(b.nombre, "es"));
+}

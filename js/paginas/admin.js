@@ -5,6 +5,7 @@ import { animarContadores } from "../animaciones.js";
 import { montarLayout } from "../nav.js";
 import { requerirSesion, normalizarCelular, celularLegible, esDemo } from "../auth.js";
 import * as T from "../servicios/turnos.js";
+import { claveClase } from "../padel/cobrosClases.js";
 import { calcularHorarios } from "../padel/disponibilidad.js";
 import { hoyAR, sumarDias, etiquetaDia, partesDia, minutosAHora, minutosDesde, formatoPesos, duracionTexto, horaAMinutos } from "../padel/tiempo.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
@@ -12,6 +13,8 @@ import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormu
 import { cartelError } from "../errores.js";
 import { servidor } from "../datos/index.js";
 import * as C from "../servicios/clases.js";
+import * as Cobros from "../servicios/cobrosClases.js";
+import { abrirCobroClase, resumenCobroClase } from "../componentes/cobroClase.js";
 import { subirImagen, subirMedio, esVideo } from "../servicios/archivos.js";
 import * as Club from "../servicios/club.js";
 import { listarTorneos } from "../servicios/torneos.js";
@@ -58,13 +61,14 @@ function abrir(tab) {
   const consultas = cargar("./admin-consultas.js", "pestañaConsultas");
   const registro = cargar("./admin-consultas.js", "pestañaRegistro");
   const alumnos = cargar("./admin-alumnos.js", "pestañaAlumnos");
+  const cobros = cargar("./admin-cobros.js", "pestañaCobros");
   const jugadores = cargar("./admin-jugadores.js", "pestañaJugadores");
   const disponibles = cargar("./admin-disponibles.js", "pestañaDisponibles");
   const resenas = cargar("./admin-resenas.js", "pestañaResenas");
   const informes = cargar("./admin-informes.js", "pestañaInformes");
   const difusion = cargar("./admin-difusion.js", "pestañaDifusion");
   const eventos = cargar("./admin-eventos.js", "pestañaEventos");
-  ({ agenda, clientes, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, jugadores, club, caja, estadisticas, config, registro })[tab]();
+  ({ agenda, clientes, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, estadisticas, config, registro })[tab]();
 }
 
 /* =================== AGENDA =================== */
@@ -106,7 +110,10 @@ async function pintarAgenda() {
   const cont = $("#ag-lista");
   cargando(cont);
   try {
-    const { reservas, ocupados } = await T.agendaDia(fechaAgenda);
+    const [{ reservas, ocupados }, cobros] = await Promise.all([
+      T.agendaDia(fechaAgenda),
+      Cobros.cobrosEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[cobros]", e); return []; }), // la agenda se ve igual si esto falla
+    ]);
     const items = [];
     for (const o of ocupados) {
       if (o.tipo === "reserva") continue;
@@ -129,8 +136,13 @@ async function pintarAgenda() {
       cont.innerHTML = resumen + `<div class="vacio">No hay nada agendado este día.</div>`;
       return;
     }
-    cont.innerHTML = resumen + items.map(itemAgenda).join("");
-    cont.onclick = (e) => accionAgenda(e, reservas);
+    const clases = new Map(items.filter((i) => i.ref?.tipo === "clase").map((i) => {
+      const clase = i.tipo === "fijo" ? Cobros.claseDeFijo(i.ref, fechaAgenda, i.desde) : Cobros.claseDeReserva(i.ref);
+      const clave = Cobros.claveDe(clase);
+      return [clave, { clase, cobros: cobros.filter((c) => claveClase(c) === clave) }];
+    }));
+    cont.innerHTML = resumen + items.map((i) => itemAgenda(i, clases)).join("");
+    cont.onclick = (e) => accionAgenda(e, reservas, clases);
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }
@@ -143,17 +155,29 @@ const ICO = {
 
 function minutosHasta(iso) { return Math.round((new Date(iso).getTime() - Date.now()) / 60000); }
 
-function itemAgenda(i) {
+/** Datos y botones de cobro de una clase en la Agenda. */
+function cobroAgenda(clave, clases) {
+  const { cobros } = clases.get(clave);
+  const falta = cobros.some((c) => !c.cobrado);
+  return {
+    datos: resumenCobroClase(cobros),
+    botones: `${falta ? `<button class="btn btn--primario btn--chico" data-cobre-clase="${clave}">Cobré todo</button>` : ""}
+      <button class="btn btn--${cobros.length ? "secundario" : "primario"} btn--chico" data-cobro-clase="${clave}">${cobros.length ? "Ver cobro" : "Anotar cobro"}</button>`,
+  };
+}
+
+function itemAgenda(i, clases) {
   const desde = minutosAHora(i.desde), hasta = minutosAHora(i.hasta);
   const dur = duracionTexto(i.hasta - i.desde);
   const hora = `<div class="ag-hora"><strong>${desde}</strong><span>${hasta}</span><small>${dur}</small></div>`;
   if (i.tipo === "fijo") {
     const f = i.ref;
+    const cobro = f.tipo === "clase" ? cobroAgenda(`f:${f.id}:${fechaAgenda}`, clases) : { datos: "", botones: "" };
     return `<article class="ag-item ag-item--fijo">${hora}
       <div class="ag-cuerpo">
         <div class="ag-cabeza"><h3>${escapar(f.nombre)}</h3><span class="estado estado--fijo">${f.tipo === "clase" ? "Clase fija" : "Fijo"}</span></div>
-        <div class="ag-datos"><span>Todos los ${DIAS_SEMANA[f.dia_semana].toLowerCase()}</span>${f.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(f.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(f.celular)}</a>` : ""}</div>
-        <div class="ag-acciones"><button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">No viene esta semana</button></div>
+        <div class="ag-datos"><span>Todos los ${DIAS_SEMANA[f.dia_semana].toLowerCase()}</span>${f.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(f.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(f.celular)}</a>` : ""}${cobro.datos}</div>
+        <div class="ag-acciones">${cobro.botones}<button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">No viene esta semana</button></div>
       </div></article>`;
   }
   if (i.tipo === "bloqueo") {
@@ -170,8 +194,9 @@ function itemAgenda(i) {
     const m = minutosHasta(r.vence_retencion);
     estadoTxt = m > 0 ? `Esperando pago · ${m} min` : "Pago no completado";
   }
+  const cobro = esClase ? cobroAgenda(`r:${r.id}`, clases) : null;
   const datos = esClase
-    ? `<span>Clase · se paga al profe</span>`
+    ? `<span>Clase</span>${cobro.datos}`
     : `${r.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${escapar(r.nombre)}">${ICO.wsp}${celularLegible(r.celular)}</a>` : ""}
        <span>${r.canal === "admin" ? "Manual" : "Web"}</span>
        <span class="ag-plata ${r.sena_pagada ? "ag-plata--ok" : ""}">Seña ${r.sena_pagada ? `${formatoPesos(r.sena)} ${ICO.ok}` : "sin pagar"}</span>
@@ -183,7 +208,8 @@ function itemAgenda(i) {
       ${r.notas && !esClase ? `<p class="ag-nota">📝 ${escapar(r.notas)}</p>` : ""}
       ${r.estado === "confirmada" ? `<div class="ag-acciones">
         ${!r.saldo_cobrado && !esClase ? `<button class="btn btn--primario btn--chico" data-saldo="${r.id}">Cobré el saldo</button>` : ""}
-        <button class="btn btn--secundario btn--chico" data-editar-res="${r.id}">Editar</button>
+        ${esClase ? cobro.botones : ""}
+        <button class="btn btn--${esClase ? "fantasma" : "secundario"} btn--chico" data-editar-res="${r.id}">Editar</button>
         ${esClase ? "" : `<button class="btn btn--fantasma btn--chico" data-ausente="${r.id}">No vino</button>`}
         <button class="btn btn--fantasma btn--chico btn--peligro-suave" data-cancelar="${r.id}">Eliminar</button>
       </div>` : ""}
@@ -191,11 +217,14 @@ function itemAgenda(i) {
   </article>`;
 }
 
-async function accionAgenda(e, reservas) {
+async function accionAgenda(e, reservas, clases) {
   const b = e.target.closest("button");
   if (!b) return;
   const buscar = (id) => reservas.find((r) => r.id === id);
-  if (b.dataset.saldo) await conBoton(b, () => T.actualizarReserva(b.dataset.saldo, { saldo_cobrado: true }));
+  if (b.dataset.cobroClase) return abrirCobroClase(clases.get(b.dataset.cobroClase).clase, pintarAgenda);
+  if (b.dataset.cobreClase) {
+    if (!(await conBoton(b, async () => { await Cobros.marcarVarios(clases.get(b.dataset.cobreClase).cobros); return true; }))) return;
+  } else if (b.dataset.saldo) await conBoton(b, () => T.actualizarReserva(b.dataset.saldo, { saldo_cobrado: true }));
   else if (b.dataset.ausente) {
     if (!(await confirmar("¿Marcar que no se presentó? La seña no se devuelve."))) return;
     await conBoton(b, () => T.actualizarReserva(b.dataset.ausente, { estado: "ausente" }));
@@ -876,6 +905,7 @@ async function pintarClasesProgramadas() {
   const cont = $("#cl-lista");
   cargando(cont);
   const lista = await C.listarClasesProgramadas();
+  const cobros = lista.length ? await Cobros.cobrosEntre(hoyAR(), T.diaDeTurno(lista.at(-1).inicio)).catch(() => []) : [];
   if (!lista.length) {
     cont.innerHTML = `<div class="tarjeta vacio">No hay clases programadas.</div>`;
     return;
@@ -890,12 +920,14 @@ async function pintarClasesProgramadas() {
       .map((r) => {
         const ini = minutosDesde(fecha, r.inicio);
         const fin = minutosDesde(fecha, r.fin);
-        return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${minutosAHora(ini)} – ${minutosAHora(fin)}</span><span class="item__sub">${escapar(r.nombre)}${r.celular ? " · " + celularLegible(r.celular) : ""}${r.alumno_id ? ` · <a href="#alumnos?alumno=${r.alumno_id}">Ver ficha</a>` : r.grupo_id ? ` · <a href="#alumnos?grupo=${r.grupo_id}">Ver grupo</a>` : ""}</span></div>
-          <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-editar-clase="${r.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-cancelar-clase="${r.id}">Eliminar</button></div></div>`;
+        return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${minutosAHora(ini)} – ${minutosAHora(fin)}</span><span class="item__sub">${escapar(r.nombre)}${r.celular ? " · " + celularLegible(r.celular) : ""}${r.alumno_id ? ` · <a href="#alumnos?alumno=${r.alumno_id}">Ver ficha</a>` : r.grupo_id ? ` · <a href="#alumnos?grupo=${r.grupo_id}">Ver grupo</a>` : ""}</span><span class="cob-chips">${resumenCobroClase(cobros.filter((c) => c.reserva_id === r.id))}</span></div>
+          <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-cobro-clase="${r.id}">Cobro</button><button class="btn btn--fantasma btn--chico" data-editar-clase="${r.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-cancelar-clase="${r.id}">Eliminar</button></div></div>`;
       })
       .join("")}</div>`)
     .join("");
   cont.onclick = async (e) => {
+    const co = e.target.closest("[data-cobro-clase]");
+    if (co) return abrirCobroClase(Cobros.claseDeReserva(lista.find((r) => r.id === co.dataset.cobroClase)), pintarClasesProgramadas);
     const ed = e.target.closest("[data-editar-clase]");
     if (ed) return formEditarReserva(lista.find((r) => r.id === ed.dataset.editarClase), pintarClasesProgramadas);
     const b = e.target.closest("[data-cancelar-clase]");

@@ -10,6 +10,7 @@ const REGLAS = [
   [/jwt expired|invalid jwt|refresh token|session.*(expired|missing)/i, "Tu sesión venció. Ingresá de nuevo para seguir."],
   [/row-level security|permission denied|not authorized|forbidden|42501/i, "No tenés permiso para hacer eso. Si sos del club, ingresá con tu cuenta de administrador."],
   [/reservas_sin_superposicion|exclusion constraint|conflicting key value/i, "Ese horario se acaba de ocupar. Elegí otro, por favor."],
+  [/clase_cobros.*schema cache|relation .*clase_cobros.* does not exist/i, "Falta activar el cobro de clases en la base de datos (paso de SQL en Supabase)."],
   [/violates foreign key/i, "No se puede borrar porque tiene otros datos asociados."],
   [/duplicate key|already exists|unique constraint/i, "Eso ya estaba cargado."],
   [/quota|storage.*full|sin espacio/i, "No queda espacio para guardar. Borrá alguna foto vieja o avisá al club."],

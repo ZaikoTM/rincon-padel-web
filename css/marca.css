@@ -2126,3 +2126,47 @@ main > .turnos-cab { margin-bottom: 12px; }
 .ascensos__item small { font-size: .75rem; }
 .ascensos__item--baja { opacity: .75; }
 @media (max-width: 420px) { .logros { grid-template-columns: 1fr; } }
+
+/* ---------- Cobro de clases (panel) ---------- */
+.cob-tipos { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.cob-tipo { display: grid; gap: 2px; padding: 10px 12px; text-align: left; border-radius: 12px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font: inherit; cursor: pointer; }
+.cob-tipo span { font-size: .84rem; color: var(--texto-suave); }
+.cob-tipo[aria-pressed="true"] { border-color: var(--verde); background: var(--verde-tenue); }
+.cob-tipo[aria-pressed="true"] span { color: var(--verde); }
+.cob-filas { display: grid; gap: 8px; margin-bottom: 8px; }
+.cob-fila { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--borde); }
+.cob-fila__quien { display: grid; gap: 6px; min-width: 0; }
+.cob-fila__nombre { overflow-wrap: anywhere; }
+.cob-fila__crear { display: flex; gap: 8px; align-items: center; font-size: .84rem; color: var(--texto-suave); }
+.cob-fila__crear input { width: auto; }
+.cob-fila__quitar { width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--texto-suave); font-size: 1rem; cursor: pointer; }
+.cob-fila__pago { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cob-monto { display: flex !important; align-items: center; gap: 6px; margin: 0; }
+.cob-monto input { width: 96px; min-height: 40px; padding: 8px 10px; }
+.cob-pago { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 170, 60, .4); background: none; color: #ffd28a; font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.cob-pago[aria-pressed="true"] { border-color: var(--verde); background: var(--verde-tenue); color: var(--verde); }
+.cob-pago[data-pack][aria-pressed="false"] { border-color: var(--borde); color: var(--texto-suave); }
+.cob-fila__pack { font-size: .86rem; color: var(--verde); }
+.cob-total, .cob-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .84rem; }
+.cob-total { margin-bottom: 8px; gap: 12px; }
+.cob-chips > span { padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid transparent; text-transform: none; }
+.cob-lista { display: grid; }
+.cob-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, .07); }
+.cob-item:first-child { border-top: 0; }
+.cob-item__txt { display: grid; gap: 1px; flex: 1 1 130px; min-width: 0; }
+.cob-item__txt small { color: var(--texto-suave); }
+.cob-item__monto { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cob-periodo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0; }
+.cob-nav { display: flex; align-items: center; gap: 10px; }
+.al-stats b.cob-debe { color: #ffd28a; }
+.cob .al-bloque { margin-top: 14px; }
+.cob-alumnos { display: grid; gap: 8px; }
+.cob-alumno summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; cursor: pointer; list-style: none; }
+.cob-alumno summary::-webkit-details-marker { display: none; }
+.cob-alumno[open] summary { margin-bottom: 8px; }
+.cob-alumno__pie { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.al-clase { flex-wrap: wrap; align-items: center; }
+#f-cobro .carga-clases__pie { background: var(--superficie); border-top: 1px solid var(--borde); }
+.ag-cuerpo { min-width: 0; }
+.ag-cabeza { flex-wrap: wrap; }
+.ag-cabeza h3 { min-width: 0; overflow-wrap: anywhere; white-space: normal; }

@@ -221,6 +221,12 @@ function bajaInscripcionDemo(d, ins) {
   (d.notificaciones ||= []).push({ id: uid(), leida: false, creado_en: ahora(), tipo: "inscripcion", titulo: "✅ Entró de la lista de espera", detalle: `${e.jugador1} y ${e.jugador2} · ${e.categoria}. Avisales por WhatsApp.`, enlace: `admin-torneos.html?id=${t.id}` });
 }
 
+/** En la demo imita el trigger de clase_cobros: el cobro sigue a la clase si se mueve y se borra (si no se cobró) si se elimina. */
+function cobrosSiguenReservaDemo(d, r) {
+  d.clase_cobros = (d.clase_cobros || []).filter((c) => c.reserva_id !== r.id || r.estado !== "cancelada" || (c.cobrado && !c.con_pack));
+  for (const c of d.clase_cobros) if (c.reserva_id === r.id) c.fecha = new Date(new Date(r.inicio).getTime() - 6 * 3600e3).toISOString().slice(0, 10);
+}
+
 export const repo = {
   async listar(tabla, filtro) { return filtrar(leer()[tabla] || [], filtro); },
   async obtener(tabla, campo, valor) { return (leer()[tabla] || []).find((x) => x[campo] === valor) || null; },
@@ -248,6 +254,7 @@ export const repo = {
     const antes = { ...fila };
     Object.assign(fila, cambios);
     registroDemo(d, tabla, "update", antes, fila);
+    if (tabla === "reservas" && fila.tipo === "clase") cobrosSiguenReservaDemo(d, fila);
     escribir(d);
     return fila;
   },

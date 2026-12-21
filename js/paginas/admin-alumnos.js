@@ -9,6 +9,9 @@ import { hoyAR, sumarDias } from "../padel/tiempo.js";
 import { $, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { nombreLargo } from "../padel/categorias.js";
+import * as Cobros from "../servicios/cobrosClases.js";
+import { claveClase } from "../padel/cobrosClases.js";
+import { abrirCobroClase, bloqueCobrosAlumno, bloqueCobrosGrupo, escucharCobros, resumenCobroClase } from "../componentes/cobroClase.js";
 
 const WSP = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3Z"/></svg>`;
 
@@ -368,7 +371,10 @@ async function ficha(dueno) {
   if (!alumno && !grupo) { toast("No se encontró.", "error"); return lista(); }
   history.replaceState(null, "", `#alumnos?${dueno.alumno_id ? "alumno=" + alumno.id : "grupo=" + grupo.id}`);
   cargando(panelRef);
-  const [planes, semanas, clases] = await Promise.all([A.planesDe(dueno), A.semanasDe(dueno), A.clasesDe(dueno)]);
+  const [planes, semanas, clases, cobros] = await Promise.all([
+    A.planesDe(dueno), A.semanasDe(dueno), A.clasesDe(dueno),
+    (alumno ? Cobros.cobrosDeAlumno(alumno.id) : Cobros.cobrosDeGrupo(grupo.id)).catch((e) => { console.warn("[cobros]", e); return null; }), // null: la ficha se ve igual
+  ]);
   const titulo = alumno ? A.nombreAlumno(alumno) : grupo.nombre;
   const miembros = grupo ? st.miembros.filter((x) => x.grupo_id === grupo.id).map((x) => st.alumnos.find((a) => a.id === x.alumno_id)).filter(Boolean).sort(A.porNombre) : [];
   const susGrupos = alumno ? st.miembros.filter((x) => x.alumno_id === alumno.id).map((x) => st.grupos.find((g) => g.id === x.grupo_id)).filter(Boolean) : [];
@@ -381,6 +387,9 @@ async function ficha(dueno) {
   const estaSemana = A.lunesDe();
   const semanaActual = semanas.find((s) => s.semana === estaSemana);
   const av = Math.round(A.avancePlan(activo) * 100);
+  const cobrosDe = (r) => (cobros || []).filter((c) => claveClase(c) === "r:" + r.id);
+  const filaClase = (r, pasada) => `<div class="al-clase${pasada ? " al-clase--pasada" : ""}"><b>${escapar(fechaHoraClase(r.inicio))}</b><span>${r.duracion_min} min</span>
+    <span class="cob-chips">${resumenCobroClase(cobrosDe(r))}</span><button type="button" class="enlace-suave" data-cobro-clase="${r.id}">${cobrosDe(r).length ? "Ver cobro" : "Anotar cobro"}</button></div>`;
 
   panelRef.innerHTML = `
     <section class="al al-ficha">
@@ -453,10 +462,12 @@ async function ficha(dueno) {
         }).join("")}</ol>` : `<div class="al-vacio-mini"><span aria-hidden="true">🗓️</span><span>Anotá qué van a trabajar esta semana y, después de la clase, cómo le fue. Queda todo el historial acá.</span></div>`}
       </div>
 
+      ${cobros ? (alumno ? bloqueCobrosAlumno(cobros) : bloqueCobrosGrupo(cobros)) : ""}
+
       <div class="tarjeta al-bloque">
         <div class="al-bloque__tit"><h3>🎾 Clases</h3><a class="btn btn--secundario btn--chico" href="#clases">Cargar clases</a></div>
-        ${futuras.length ? `<div class="al-clases">${futuras.map((r) => `<div class="al-clase"><b>${escapar(fechaHoraClase(r.inicio))}</b><span>${r.duracion_min} min</span></div>`).join("")}</div>` : `<p class="texto-suave" style="margin:0">No tiene clases próximas. Al cargar clases, elegí ${alumno ? "este alumno" : "este grupo"} en la lista.</p>`}
-        ${pasadas.length ? `<details class="al-anteriores"><summary>Clases anteriores (${pasadas.length})</summary><div class="al-clases">${pasadas.map((r) => `<div class="al-clase al-clase--pasada"><b>${escapar(fechaHoraClase(r.inicio))}</b><span>${r.duracion_min} min</span></div>`).join("")}</div></details>` : ""}
+        ${futuras.length ? `<div class="al-clases">${futuras.map((r) => filaClase(r)).join("")}</div>` : `<p class="texto-suave" style="margin:0">No tiene clases próximas. Al cargar clases, elegí ${alumno ? "este alumno" : "este grupo"} en la lista.</p>`}
+        ${pasadas.length ? `<details class="al-anteriores"><summary>Clases anteriores (${pasadas.length})</summary><div class="al-clases">${pasadas.map((r) => filaClase(r, true)).join("")}</div></details>` : ""}
       </div>
     </section>`;
 
@@ -487,6 +498,8 @@ async function ficha(dueno) {
     const b = e.target.closest("button");
     if (!b) return;
     const d = b.dataset;
+    if (await escucharCobros(b, { cobros: cobros || [], alumno, alCambiar: volverAFicha })) return;
+    if (d.cobroClase) return abrirCobroClase(Cobros.claseDeReserva(clases.find((r) => r.id === d.cobroClase)), volverAFicha);
     if (d.irGrupo) return ficha({ grupo_id: d.irGrupo });
     if (d.irAlumno) return ficha({ alumno_id: d.irAlumno });
     if (d.quitarMiembro) {
