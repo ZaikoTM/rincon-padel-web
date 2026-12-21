@@ -10,7 +10,7 @@ import { calcularHorarios } from "../padel/disponibilidad.js";
 import { hoyAR, sumarDias, etiquetaDia, partesDia, minutosAHora, minutosDesde, formatoPesos, duracionTexto, horaAMinutos } from "../padel/tiempo.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
-import { cartelError } from "../errores.js";
+import { cartelError, mensajeAmigable } from "../errores.js";
 import { servidor } from "../datos/index.js";
 import * as C from "../servicios/clases.js";
 import * as Cobros from "../servicios/cobrosClases.js";
@@ -24,6 +24,8 @@ import { montarMenuAdmin, TABS } from "../componentes/menuAdmin.js";
 import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
 import { FORMAS_PAGO, montoSaldo, textoSaldo, totalesPorForma } from "../padel/pagos.js";
 import { abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
+import { encender, estadoSinc } from "../offline/sinc.js";
+import { abrirPendientes, montarEstadoSinc } from "../componentes/estadoSinc.js";
 import { estadoPush, activarPush, desactivarPush, probarPush } from "../push.js";
 
 montarLayout();
@@ -33,8 +35,13 @@ const panel = $("#panel-admin");
 let fechaAgenda = hoyAR();
 
 (async function iniciar() {
-  const perfil = await requerirSesion({ admin: true });
+  cargando(panel);
+  let perfil;
+  try { perfil = await requerirSesion({ admin: true }); } catch (e) {
+    return cartelError(panel, e, { titulo: "No se pudo abrir el panel", reintentar: () => location.reload() });
+  }
   if (!perfil) return;
+  if (await encender()) montarEstadoSinc($(".panel-titulo"), refrescarPantalla);
   const menu = montarMenuAdmin($("#tabs-admin"), (t) => { menu.marcar(t); abrir(t); scrollTo({ top: 0, behavior: "smooth" }); });
   const inicial = location.hash.slice(1).split("?")[0];
   const tabInicial = TABS.includes(inicial) ? inicial : "agenda";
@@ -46,6 +53,11 @@ let fechaAgenda = hoyAR();
   });
 })();
 
+/** Llegaron datos nuevos (volvió la conexión, se subió algo): se actualiza la Agenda sin parpadeos. */
+function refrescarPantalla() {
+  if (tabActual === "agenda" && $("#ag-lista")) pintarAgenda(true);
+}
+
 let tabActual = null;
 function abrir(tab) {
   tabActual = tab;
@@ -54,8 +66,10 @@ function abrir(tab) {
   // Si una sección no carga (por ejemplo, justo después de una actualización), se muestra el aviso en su lugar.
   const cargar = (archivo, fn) => () => {
     cargando(panel);
-    return import(archivo).then((m) => m[fn](panel)).catch(() => {
+    return import(archivo).then((m) => m[fn](panel)).catch((e) => {
       if (tabActual !== tab) return;
+      console.warn("[panel]", tab, e);
+      if (!estadoSinc().enLinea || /conexión/i.test(e?.message)) return sinInternet(e);
       panel.innerHTML = `<div class="tarjeta vacio"><strong>No se pudo abrir esta sección.</strong><span class="texto-suave">Seguramente la web se actualizó recién. Recargá la página.</span><button class="btn btn--primario" id="pa-recargar">Recargar</button></div>`;
       $("#pa-recargar").onclick = () => location.reload();
     });
@@ -72,7 +86,9 @@ function abrir(tab) {
   const difusion = cargar("./admin-difusion.js", "pestañaDifusion");
   const caja = cargar("./admin-caja.js", "pestañaCaja");
   const eventos = cargar("./admin-eventos.js", "pestañaEventos");
-  ({ agenda, clientes, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, estadisticas, config, registro })[tab]();
+  ({ agenda, clientes, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, estadisticas, config, registro })[tab]()
+    ?.catch?.((e) => { if (tabActual === tab) sinInternet(e); });
+  function sinInternet(e) { cartelError(panel, e, { titulo: "No se pudo abrir esta sección", reintentar: () => abrir(tab) }); }
 }
 
 /* =================== AGENDA =================== */
@@ -109,15 +125,18 @@ async function agenda() {
 
 const ETQ = { confirmada: "Confirmada", pendiente_pago: "Esperando pago", cancelada: "Cancelada", expirada: "Vencida", jugada: "Jugada", ausente: "No vino" };
 
-async function pintarAgenda() {
+let pedidoAgenda = 0;
+async function pintarAgenda(silencioso = false) {
+  const n = ++pedidoAgenda; // si se cambia de día mientras carga, vale el último
   $("#ag-titulo").textContent = etiquetaDia(fechaAgenda, true);
   const cont = $("#ag-lista");
-  cargando(cont);
+  if (silencioso !== true) cargando(cont);
   try {
     const [{ reservas, ocupados }, cobros] = await Promise.all([
       T.agendaDia(fechaAgenda),
       Cobros.cobrosEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[cobros]", e); return []; }), // la agenda se ve igual si esto falla
     ]);
+    if (n !== pedidoAgenda || !cont.isConnected) return;
     const items = [];
     for (const o of ocupados) {
       if (o.tipo === "reserva") continue;
@@ -148,7 +167,9 @@ async function pintarAgenda() {
     cont.innerHTML = resumen + items.map((i) => itemAgenda(i, clases)).join("");
     cont.onclick = (e) => accionAgenda(e, reservas, clases);
   } catch (e) {
-    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
+    if (n !== pedidoAgenda || !cont.isConnected) return;
+    if (silencioso === true && cont.querySelector(".ag-item, .vacio")) return console.warn("[agenda]", e);
+    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => pintarAgenda() });
   }
 }
 
@@ -177,6 +198,9 @@ function cobroAgenda(clave, clases) {
   };
 }
 
+/** Marca de los cambios que todavía no llegaron a la web. */
+const sinSubir = (x) => (x._conflicto ? `<button type="button" class="estado estado--revisar" data-revisar>⚠️ Para revisar</button>` : x._pendiente ? `<span class="estado estado--sin-subir">⏳ Sin subir</span>` : "");
+
 function itemAgenda(i, clases) {
   const desde = minutosAHora(i.desde), hasta = minutosAHora(i.hasta);
   const dur = duracionTexto(i.hasta - i.desde);
@@ -193,7 +217,7 @@ function itemAgenda(i, clases) {
   }
   if (i.tipo === "bloqueo") {
     return `<article class="ag-item ag-item--bloqueo">${hora}
-      <div class="ag-cuerpo"><div class="ag-cabeza"><h3>${escapar(i.ref.etiqueta || i.ref.motivo || "Cancha bloqueada")}</h3><span class="estado estado--bloqueo">${i.ref.etiqueta ? (i.ref.torneo_id || /torneo|copa|cpv/i.test(i.ref.etiqueta) ? "🏆 Torneo" : "📣 Evento") : "Ocupado"}</span></div>
+      <div class="ag-cuerpo"><div class="ag-cabeza"><h3>${escapar(i.ref.etiqueta || i.ref.motivo || "Cancha bloqueada")}</h3><span class="estado estado--bloqueo">${i.ref.etiqueta ? (i.ref.torneo_id || /torneo|copa|cpv/i.test(i.ref.etiqueta) ? "🏆 Torneo" : "📣 Evento") : "Ocupado"}</span>${sinSubir(i.ref)}</div>
         ${i.ref.etiqueta ? `<p class="texto-suave" style="margin:2px 0 0;font-size:.85rem">Se ve en la web${i.ref.imagen_url ? " · 🖼️ con flyer" : ""}${i.ref.motivo && i.ref.motivo !== i.ref.etiqueta ? ` · Nota: ${escapar(i.ref.motivo)}` : ""}</p>` : ""}
         <div class="ag-acciones"><button class="btn btn--fantasma btn--chico" data-liberar-bloqueo="${i.ref.id}">Liberar horario</button></div></div></article>`;
   }
@@ -215,7 +239,7 @@ function itemAgenda(i, clases) {
       : `<span class="ag-plata ag-plata--cobrar">Cobrar ${formatoPesos(montoSaldo(r))}</span>`}`;
   return `<article class="ag-item ag-item--${esClase ? "clase" : r.estado}">${hora}
     <div class="ag-cuerpo">
-      <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--${r.estado}">${escapar(estadoTxt)}</span></div>
+      <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--${r.estado}">${escapar(estadoTxt)}</span>${sinSubir(r)}</div>
       <div class="ag-datos">${datos}</div>
       ${r.notas && !esClase ? `<p class="ag-nota">📝 ${escapar(r.notas)}</p>` : ""}
       ${r.estado === "confirmada" ? `<div class="ag-acciones">
@@ -232,6 +256,7 @@ function itemAgenda(i, clases) {
 async function accionAgenda(e, reservas, clases) {
   const b = e.target.closest("button");
   if (!b) return;
+  if ("revisar" in b.dataset) return abrirPendientes();
   const buscar = (id) => reservas.find((r) => r.id === id);
   if (b.dataset.cobroClase) return abrirCobroClase(clases.get(b.dataset.cobroClase).clase, pintarAgenda);
   if (b.dataset.saldo) return abrirCobrarSaldo(buscar(b.dataset.saldo), pintarAgenda);
@@ -260,6 +285,11 @@ async function accionAgenda(e, reservas, clases) {
   } else return;
   toast("Listo.");
   pintarAgenda();
+}
+
+function sinHorarios(cont, e) {
+  console.warn("[horarios]", e);
+  cont.innerHTML = `<div class="texto-suave">${escapar(mensajeAmigable(e))}</div>`;
 }
 
 /** Agendar un turno vendido por WhatsApp, teléfono o en persona: ocupa la cancha igual que una reserva online. */
@@ -305,7 +335,8 @@ async function formReservaManual() {
   const pintarHoras = async () => {
     const cont = $m("#rm-horas");
     cont.innerHTML = `<div class="texto-suave">Cargando…</div>`;
-    const horarios = await T.horariosDelDia(estado.fecha, estado.duracion);
+    const horarios = await T.horariosDelDia(estado.fecha, estado.duracion).catch((e) => sinHorarios(cont, e));
+    if (!horarios) return;
     if (estado.inicio !== null && !horarios.some((h) => h.inicio === estado.inicio && h.libre)) estado.inicio = null;
     cont.innerHTML = horarios.map((h) => {
       const sel = h.inicio === estado.inicio;
@@ -333,9 +364,9 @@ async function formReservaManual() {
     if (estado.pago !== "nada" && !estado.forma) return toast("Elegí cómo te pagó.", "error");
     const notas = [`Vendido por ${estado.canal}`, d.notas].filter(Boolean).join(" · ");
     conBoton(e.submitter, async () => {
-      await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, precio, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", formaPago: estado.forma, notas });
+      const nueva = await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, precio, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", formaPago: estado.forma, notas });
       m.cerrar();
-      toast("Turno agendado. Ya figura ocupado en la web.");
+      if (!nueva._pendiente) toast("Turno agendado. Ya figura ocupado en la web.");
       fechaAgenda = estado.fecha;
       agenda();
     });
@@ -979,7 +1010,8 @@ async function formEditarReserva(r, alGuardar) {
   const pintar = async () => {
     const cont = $m("#ed-horas");
     cont.innerHTML = `<div class="texto-suave">Cargando…</div>`;
-    const horarios = await T.horariosParaMover(estado.fecha, estado.duracion, r.id);
+    const horarios = await T.horariosParaMover(estado.fecha, estado.duracion, r.id).catch((e) => sinHorarios(cont, e));
+    if (!horarios) return;
     if (estado.inicio !== null && !horarios.some((h) => h.inicio === estado.inicio && h.libre)) estado.inicio = null;
     cont.innerHTML = horarios
       .map((h) => {
@@ -1080,7 +1112,8 @@ async function formCargarClases() {
   const pintarHoras = async () => {
     const cont = $m("#cc-horas");
     cont.innerHTML = `<div class="texto-suave">Cargando…</div>`;
-    const horarios = await T.horariosDelDia(estado.fecha, estado.duracion);
+    const horarios = await T.horariosDelDia(estado.fecha, estado.duracion).catch((e) => sinHorarios(cont, e));
+    if (!horarios) return;
     cont.innerHTML = horarios
       .map((h) => {
         const sel = estado.inicios.has(h.inicio);
@@ -1134,7 +1167,7 @@ async function formCargarClases() {
     conBoton(e.submitter, async () => {
       const creadas = await C.crearClasesProgramadas({ profe: estado.profe, fecha: estado.fecha, inicios: [...estado.inicios], duracion: estado.duracion, ...datos });
       m.cerrar();
-      toast(`${creadas.length} clase${creadas.length > 1 ? "s" : ""} cargada${creadas.length > 1 ? "s" : ""}. Ya figuran ocupadas en Turnos.`);
+      toast(`${creadas.length} clase${creadas.length > 1 ? "s" : ""} cargada${creadas.length > 1 ? "s" : ""}.${creadas.some((c) => c._pendiente) ? "" : " Ya figuran ocupadas en Turnos."}`);
       pintarClasesProgramadas();
     });
   };

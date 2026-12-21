@@ -13,14 +13,15 @@ let reglasCache = null;
 /** Reglas y tarifas desde la base (con valores por defecto de config.js si todavía no hay datos). */
 export async function obtenerReglas() {
   if (reglasCache) return reglasCache;
-  let conf = null, tarifas = [];
+  let conf = null, tarifas = [], fallo = false;
   try {
     [conf] = await repo.listar("config_club", { eq: { id: 1 } });
     tarifas = await repo.listar("tarifas", { eq: { activo: true }, orden: "duracion_min" });
   } catch (e) {
     console.warn("[turnos] usando reglas por defecto", e);
+    fallo = true;
   }
-  reglasCache = {
+  const reglas = {
     primerInicio: conf?.primer_inicio?.slice(0, 5) || TURNOS.primerInicio,
     ultimoInicio: conf?.ultimo_inicio?.slice(0, 5) || TURNOS.ultimoInicio,
     pasoMinutos: conf?.paso_min || TURNOS.pasoMinutos,
@@ -30,7 +31,8 @@ export async function obtenerReglas() {
       ? tarifas.map((t) => ({ minutos: t.duracion_min, precio: Number(t.precio) }))
       : TURNOS.duraciones.map(({ minutos, precio }) => ({ minutos, precio })),
   };
-  return reglasCache;
+  if (!fallo) reglasCache = reglas; // si falló la conexión, la próxima vez se vuelve a intentar
+  return reglas;
 }
 
 export function sena(precio, porcentaje) {
@@ -218,11 +220,14 @@ export async function crearReservaManual({ fecha, inicio, duracion, precio = nul
     saldo_pagos: saldoCobrado && formaPago ? { [formaPago]: total - montoSena } : null,
     notas: notas || null,
   });
-  try { await servidor.notificarEncargados(reserva); } catch (e) { console.warn("[turnos] aviso", e); }
+  // Si quedó sin subir, el aviso sale cuando se sube (offline/sinc.js).
+  if (!reserva._pendiente) try { await servidor.notificarEncargados(reserva); } catch (e) { console.warn("[turnos] aviso", e); }
   return reserva;
 }
 
 export const actualizarReserva = (id, cambios) => repo.actualizar("reservas", id, cambios);
+
+export const rangoISO = (fecha, inicio, duracion) => ({ inicio: aISO(fecha, inicio), fin: aISO(fecha, inicio + duracion) });
 
 /** Día de turnos al que pertenece un horario (lo que empieza antes de las 03:00 es del día anterior). */
 export function diaDeTurno(iso) {

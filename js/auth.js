@@ -116,6 +116,8 @@ export async function ingresarConTokenGoogle(token) {
 }
 
 export async function salir() {
+  // Las copias del panel no quedan en el dispositivo. Los cambios sin subir sí, para no perderlos.
+  if (!esDemo) await import("./offline/almacen.js").then((m) => m.borrarCopias()).catch(() => {});
   await authBackend.salir();
   cachePerfil = undefined;
 }

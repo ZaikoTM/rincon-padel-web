@@ -33,12 +33,18 @@
     <div class="seccion__titulo panel-titulo"><h1 style="margin:0">Panel del club</h1></div>
     <div class="panel-layout">
       <aside class="panel-menu" id="tabs-admin"></aside>
-      <div class="panel-cuerpo" id="panel-admin"></div>
+      <div class="panel-cuerpo" id="panel-admin"><p class="texto-suave">Abriendo el panel…</p></div>
     </div>
 
   </main>
   <div id="footer"></div>
   <script defer src="js/vendor/supabase.js"></script>
-  <script type="module" src="js/paginas/admin.js"></script>
+  <script>
+    // Si un archivo del panel no llegó a bajar, se avisa en vez de dejar la pantalla vacía.
+    function panelNoCargo() {
+      document.getElementById("panel-admin").innerHTML = '<div class="tarjeta vacio"><strong>No se pudo abrir el panel.</strong><span class="texto-suave">La conexión se cortó mientras cargaba. Lo que ya anotaste está guardado.</span><button class="btn btn--primario" onclick="location.reload()">Reintentar</button></div>';
+    }
+  </script>
+  <script type="module" src="js/paginas/admin.js" onerror="panelNoCargo()"></script>
 </body>
 </html>

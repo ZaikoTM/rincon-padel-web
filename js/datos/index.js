@@ -8,7 +8,11 @@ import * as real from "./supabase.js";
 
 const backend = supabaseConfigurado() ? real : demo;
 
-export const repo = backend.repo;
+// En el panel, offline/sinc.js se pone en el medio (copia local y cola de pendientes). El resto de la web va directo.
+export const repoDirecto = backend.repo;
+let repoActivo = backend.repo;
+export const usarRepo = (r) => { repoActivo = r; };
+export const repo = Object.fromEntries(Object.keys(backend.repo).map((k) => [k, (...a) => repoActivo[k](...a)]));
 export const authBackend = backend.auth;
 // Toda subida de fotos/videos muestra el círculo de carga mientras se sube.
 export const servidor = Object.create(backend.servidor, {

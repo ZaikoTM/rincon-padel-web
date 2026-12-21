@@ -4,6 +4,7 @@
  * Misma interfaz que datos/demo.js. La seguridad la dan las políticas RLS (supabase/migrations).
  */
 import { getSupabase } from "../supabaseClient.js";
+import { esErrorDeRed } from "../offline/reglas.js";
 
 const sb = () => getSupabase();
 
@@ -20,8 +21,11 @@ function aplicar(q, f = {}) {
   return q;
 }
 
-function chequear({ data, error }) {
-  if (error) throw new Error(error.message);
+/** `corte` es un AbortSignal opcional: corta el pedido si la conexión no responde. */
+const conCorte = (q, corte) => (corte ? q.abortSignal(corte) : q);
+
+function chequear({ data, error, status }) {
+  if (error) throw Object.assign(new Error(error.message), { codigo: error.code, status });
   return data;
 }
 
@@ -36,18 +40,18 @@ function revisarListaEspera(tabla) {
 }
 
 export const repo = {
-  async listar(tabla, filtro) { return chequear(await aplicar(sb().from(tabla).select("*"), filtro)); },
-  async obtener(tabla, campo, valor) { return chequear(await sb().from(tabla).select("*").eq(campo, valor).maybeSingle()); },
-  async insertar(tabla, fila) { return chequear(await sb().from(tabla).insert(fila).select().single()); },
+  async listar(tabla, filtro, corte) { return chequear(await conCorte(aplicar(sb().from(tabla).select("*"), filtro), corte)); },
+  async obtener(tabla, campo, valor, corte) { return chequear(await conCorte(sb().from(tabla).select("*").eq(campo, valor), corte).maybeSingle()); },
+  async insertar(tabla, fila, corte) { return chequear(await conCorte(sb().from(tabla).insert(fila).select(), corte).single()); },
   /** Inserta sin pedir la fila de vuelta (para tablas que el público puede escribir pero no leer). */
   async insertarSinLeer(tabla, fila) { chequear(await sb().from(tabla).insert(fila)); },
   async insertarVarios(tabla, filas) { return chequear(await sb().from(tabla).insert(filas).select()); },
-  async actualizar(tabla, id, cambios, campo = "id") {
-    const r = chequear(await sb().from(tabla).update(cambios).eq(campo, id).select().single());
+  async actualizar(tabla, id, cambios, campo = "id", corte) {
+    const r = chequear(await conCorte(sb().from(tabla).update(cambios).eq(campo, id).select(), corte).single());
     revisarListaEspera(tabla);
     return r;
   },
-  async borrar(tabla, id, campo = "id") { chequear(await sb().from(tabla).delete().eq(campo, id)); revisarListaEspera(tabla); },
+  async borrar(tabla, id, campo = "id", corte) { chequear(await conCorte(sb().from(tabla).delete().eq(campo, id), corte)); revisarListaEspera(tabla); },
   async borrarDonde(tabla, eq) {
     let q = sb().from(tabla).delete();
     for (const [k, v] of Object.entries(eq)) q = q.eq(k, v);
@@ -66,13 +70,45 @@ function traducir(error) {
   return new Error(m || "Ocurrió un error. Probá de nuevo.");
 }
 
+/* Perfil guardado en el dispositivo: sin internet no se puede consultar, y sin él la web creería que no hay
+   nadie ingresado. Solo vale mientras siga guardada la sesión de esa misma persona; los permisos los da la base. */
+const CLAVE_PERFIL = "rp-perfil-guardado";
+export function haySesionGuardada() {
+  try {
+    const clave = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
+    return clave ? JSON.parse(localStorage.getItem(clave))?.user?.id || null : null;
+  } catch { return null; }
+}
+function perfilGuardado() {
+  try {
+    const p = JSON.parse(localStorage.getItem(CLAVE_PERFIL));
+    return p && p.id === haySesionGuardada() ? p : null;
+  } catch { return null; }
+}
+const conLimite = (promesa, ms) => new Promise((ok, mal) => {
+  const t = setTimeout(() => mal(Object.assign(new Error("Failed to fetch (tiempo agotado)"), { sinRed: true })), ms);
+  promesa.then(ok, mal).finally(() => clearTimeout(t));
+});
+
 export const auth = {
   esDemo: false,
   async sesion() { return (await sb().auth.getSession()).data.session; },
   async perfil() {
-    const s = await this.sesion();
-    if (!s) return null;
-    return chequear(await sb().from("perfiles").select("*").eq("id", s.user.id).maybeSingle());
+    const guardado = perfilGuardado();
+    if (guardado && navigator.onLine === false) return guardado;
+    try {
+      const p = await conLimite((async () => {
+        const s = await this.sesion();
+        // Sin red no se puede renovar la sesión, pero sigue guardada: no es lo mismo que haber salido.
+        if (!s) return haySesionGuardada() ? guardado : null;
+        return chequear(await sb().from("perfiles").select("*").eq("id", s.user.id).maybeSingle());
+      })(), guardado ? 3500 : 30000);
+      if (p) try { localStorage.setItem(CLAVE_PERFIL, JSON.stringify(p)); } catch {}
+      return p;
+    } catch (e) {
+      if (guardado && esErrorDeRed(e)) return guardado;
+      throw e;
+    }
   },
   async ingresar(email, password) {
     const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
@@ -101,6 +137,7 @@ export const auth = {
   },
   async salir() {
     // Primero en este navegador (no depende de la red); después, si se puede, en el servidor.
+    localStorage.removeItem(CLAVE_PERFIL);
     const { error } = await sb().auth.signOut({ scope: "local" });
     if (error) console.warn("[RinconPadel] signOut", error);
   },

@@ -2210,3 +2210,24 @@ main > .turnos-cab { margin-bottom: 12px; }
 .cj-debe { color: #ffd28a; }
 .cj-nota { margin: 10px 0 0; font-size: .82rem; color: var(--texto-suave); }
 .cj-nota a { color: var(--verde); }
+
+/* Panel sin conexión: cartel de estado y ventana de cambios sin subir */
+.con-sinc .banda-offline { display: none; }
+/* Mientras falte subir algo, el cartel queda a la vista debajo del encabezado (en el celular, sin el título). */
+.panel-titulo:has(.sinc:not(.sinc--ok)) { position: sticky; top: 100px; z-index: 30; padding: 8px 0; background: var(--fondo, #0a0a0a); }
+@media (max-width: 899px) { .panel-titulo:has(.sinc:not(.sinc--ok)) { top: 62px; } }
+@media (max-width: 460px) { .panel-titulo:has(.sinc:not(.sinc--ok)) { top: 28px; } }
+.sinc { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto-suave); font: inherit; font-size: .85rem; font-weight: 700; text-align: left; cursor: pointer; }
+.sinc:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+.sinc--ok { color: var(--verde); }
+.sinc--subiendo { color: #8ab4ff; border-color: rgba(138, 180, 255, .5); }
+.sinc--sin { color: #ffd28a; border-color: rgba(255, 170, 60, .6); background: #2a1d07; }
+.sinc--alerta { color: #ffb3a8; border-color: var(--rojo); background: #2b0f0c; }
+.sinc-lista { display: grid; gap: 12px; }
+.sinc-item { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: var(--radio-chico); background: var(--superficie-2); }
+.sinc-item p { margin: 0; font-size: .9rem; }
+.sinc-item--revisar { border-color: var(--rojo); }
+.sinc-item__cab { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.sinc-item__cab small { color: var(--texto-suave); white-space: nowrap; }
+.estado--sin-subir { color: #ffd28a; }
+.estado--revisar { color: var(--rojo); cursor: pointer; font: inherit; font-size: .75rem; font-weight: 700; background: none; }

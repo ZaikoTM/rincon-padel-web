@@ -22,10 +22,13 @@ const REGLAS = [
 /** Mensaje amigable para un error. Los mensajes que ya escribimos en castellano se dejan igual. */
 export function mensajeAmigable(error) {
   const m = String((error && (error.message || error.error_description || error)) || "");
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return "Estás sin internet. Cuando vuelva la conexión, probá de nuevo.";
+  const sinInternet = typeof navigator !== "undefined" && navigator.onLine === false;
+  const AVISO = "Estás sin internet. Cuando vuelva la conexión, probá de nuevo.";
+  if (sinInternet && (!m || REGLAS[0][0].test(m) || REGLAS[1][0].test(m))) return AVISO;
   for (const [re, texto] of REGLAS) if (re.test(m)) return texto;
   // Errores técnicos en inglés o códigos de base de datos: mensaje genérico.
   if (!m || /^[A-Z0-9_]+$|\b(the|is|of|for|cannot|undefined|null|object|function|property|syntax|unexpected)\b/i.test(m)) {
+    if (sinInternet) return AVISO;
     return "Algo salió mal. Probá de nuevo y, si sigue pasando, avisanos por WhatsApp.";
   }
   return m;

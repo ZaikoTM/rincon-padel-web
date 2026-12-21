@@ -45,8 +45,10 @@ let ultimoNivel = null;
     });
   };
   $("#btn-salir").onclick = async (e) => {
-    e.currentTarget.disabled = true;
-    const { cerrarSesion } = await import("../nav.js");
+    const b = e.currentTarget;
+    const { cerrarSesion, puedeSalir } = await import("../nav.js");
+    if (!(await puedeSalir())) return;
+    b.disabled = true;
     await cerrarSesion();
     location.href = "index.html";
   };

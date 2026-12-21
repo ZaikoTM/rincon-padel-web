@@ -5,7 +5,7 @@
  */
 import { CLUB } from "./config.js";
 import { obtenerPerfil, esDemo, salir } from "./auth.js";
-import { escapar, toast, htmlAvatar } from "./ui.js";
+import { confirmar, escapar, toast, htmlAvatar } from "./ui.js";
 import { instalarAvisosGlobales } from "./errores.js";
 import { instalarAnimaciones } from "./animaciones.js";
 import { instalarPWA } from "./instalar.js";
@@ -161,6 +161,7 @@ function montarMenuUsuario(btn, perfil) {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { abrir(false); btn.focus(); } });
   menu.querySelector(".menu-usuario__salir").addEventListener("click", async (e) => {
     const b = e.currentTarget;
+    if (perfil.rol === "admin" && !(await puedeSalir())) return;
     b.disabled = true;
     b.lastChild.textContent = "Cerrando…";
     await cerrarSesion();
@@ -168,9 +169,15 @@ function montarMenuUsuario(btn, perfil) {
   });
 }
 
+/** Si hay cambios del panel sin subir, avisa antes de cerrar sesión. */
+export async function puedeSalir() {
+  const n = await import("./offline/sinc.js").then((m) => m.contarPendientes()).catch(() => 0);
+  return !n || confirmar(`Hay ${n === 1 ? "1 cambio" : `${n} cambios`} del panel sin subir. ${n === 1 ? "Queda guardado" : "Quedan guardados"} en este dispositivo y se ${n === 1 ? "sube" : "suben"} cuando vuelvas a ingresar. ¿Cerrar sesión igual?`, { si: "Cerrar sesión" });
+}
+
 /** Cierra la sesión aunque falle la red: borra también la sesión guardada en el navegador. */
 export async function cerrarSesion() {
-  try { await salir(); } catch (e) { console.warn("[RinconPadel] salir", e); }
+  try { await Promise.race([salir(), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { console.warn("[RinconPadel] salir", e); }
   try {
     for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k);
     window.google?.accounts?.id?.disableAutoSelect?.();

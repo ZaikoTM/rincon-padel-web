@@ -21,7 +21,8 @@ export function resumenCobroClase(cobros) {
   return `<span>${escapar(cobros[0].tipo)}${cobros.length > 1 ? ` · ${cobros.length} alumnos` : ""}</span>
     ${conPack ? `<span class="ag-plata ag-plata--ok">${conPack} con pack ✓</span>` : ""}
     ${cobrado ? `<span class="ag-plata ag-plata--ok">Cobrado ${formatoPesos(cobrado)} ✓</span>` : ""}
-    ${pendiente ? `<span class="ag-plata ag-plata--cobrar">Falta ${formatoPesos(pendiente)}</span>` : ""}`;
+    ${pendiente ? `<span class="ag-plata ag-plata--cobrar">Falta ${formatoPesos(pendiente)}</span>` : ""}
+    ${cobros.some((c) => c._pendiente) ? `<span class="estado estado--sin-subir">⏳ Sin subir</span>` : ""}`;
 }
 
 /** Ventana "Cobro de la clase". */

@@ -1,59 +1,191 @@
 /**
  * RINCÓN PÁDEL — Service Worker
- * - Archivos estáticos (css/js/íconos): cache primero, se actualizan en segundo plano.
- * - Páginas HTML: red primero (siempre lo último), cache si no hay internet.
- * - Supabase / Mercado Pago: nunca se cachean.
+ * - Panel completo guardado en el dispositivo: abre aunque no haya internet (ver tests/sw.test.js).
+ * - HTML, JS y CSS: red primero (siempre lo último). Si no responde a tiempo, la copia guardada.
+ * - Imágenes y tipografías: copia primero, se actualizan en segundo plano.
+ * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
+ * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v50";
+const VERSION = "rp-v51";
+const FUENTES = "rp-fuentes";
+const ESPERA = 2500; // más que esto y se usa la copia
+
+/* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
+const PANEL = [
+  "/admin.html",
+  "/css/base.css",
+  "/css/componentes.css",
+  "/css/marca.css",
+  "/index.html",
+  "/js/animaciones.js",
+  "/js/asistente.js",
+  "/js/auth.js",
+  "/js/bienvenida-estado.js",
+  "/js/club-info.js",
+  "/js/componentes/avisoNovedades.js",
+  "/js/componentes/campanita.js",
+  "/js/componentes/cargaSubida.js",
+  "/js/componentes/cobrarSaldo.js",
+  "/js/componentes/cobroClase.js",
+  "/js/componentes/compartirDisponibles.js",
+  "/js/componentes/compartirFlyer.js",
+  "/js/componentes/compartirReservas.js",
+  "/js/componentes/estadoSinc.js",
+  "/js/componentes/filtroPeriodo.js",
+  "/js/componentes/flyerClases.js",
+  "/js/componentes/galeria.js",
+  "/js/componentes/iconos.js",
+  "/js/componentes/marcoHistoria.js",
+  "/js/componentes/menuAdmin.js",
+  "/js/componentes/mosaicoTorneo.js",
+  "/js/componentes/proximosEventos.js",
+  "/js/componentes/recortarFoto.js",
+  "/js/componentes/tarjetaTorneo.js",
+  "/js/config.js",
+  "/js/datos/demo.js",
+  "/js/datos/index.js",
+  "/js/datos/supabase.js",
+  "/js/errores.js",
+  "/js/instalar.js",
+  "/js/nav.js",
+  "/js/offline/almacen.js",
+  "/js/offline/reglas.js",
+  "/js/offline/sinc.js",
+  "/js/padel/albumes.js",
+  "/js/padel/categorias.js",
+  "/js/padel/clientes.js",
+  "/js/padel/cobrosClases.js",
+  "/js/padel/disponibilidad.js",
+  "/js/padel/fixture.js",
+  "/js/padel/llaves.js",
+  "/js/padel/mensajes.js",
+  "/js/padel/pagos.js",
+  "/js/padel/periodos.js",
+  "/js/padel/ranking.js",
+  "/js/padel/resultados.js",
+  "/js/padel/tiempo.js",
+  "/js/padel/vigencia.js",
+  "/js/padel/zonas.js",
+  "/js/paginas/admin-alumnos.js",
+  "/js/paginas/admin-caja.js",
+  "/js/paginas/admin-clientes.js",
+  "/js/paginas/admin-cobros.js",
+  "/js/paginas/admin-consultas.js",
+  "/js/paginas/admin-difusion.js",
+  "/js/paginas/admin-disponibles.js",
+  "/js/paginas/admin-eventos.js",
+  "/js/paginas/admin-flyers-clases.js",
+  "/js/paginas/admin-fotos-clases.js",
+  "/js/paginas/admin-informes.js",
+  "/js/paginas/admin-jugadores.js",
+  "/js/paginas/admin-precios-clases.js",
+  "/js/paginas/admin-resenas.js",
+  "/js/paginas/admin.js",
+  "/js/paginas/inicio.js",
+  "/js/paginas/login.js",
+  "/js/paginas/simple.js",
+  "/js/push.js",
+  "/js/servicios/alumnos.js",
+  "/js/servicios/archivos.js",
+  "/js/servicios/caja.js",
+  "/js/servicios/clases.js",
+  "/js/servicios/clientes.js",
+  "/js/servicios/club.js",
+  "/js/servicios/cobrosClases.js",
+  "/js/servicios/consultas.js",
+  "/js/servicios/disponibles.js",
+  "/js/servicios/estadisticas.js",
+  "/js/servicios/eventos.js",
+  "/js/servicios/fotosClases.js",
+  "/js/servicios/jugadores.js",
+  "/js/servicios/preciosClases.js",
+  "/js/servicios/resenas.js",
+  "/js/servicios/torneos.js",
+  "/js/servicios/turnos.js",
+  "/js/supabaseClient.js",
+  "/js/ui.js",
+  "/js/vendor/qrcode.js",
+  "/js/vendor/supabase.js",
+  "/login.html",
+  "/offline.html",
+];
+/* El resto de la web: lo que se pueda. */
 const ESTATICOS = [
-  "/", "/index.html", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/ranking.html", "/disponibles.html",
-  "/calendario.html", "/galeria.html", "/mi-cuenta.html", "/bienvenida.html", "/offline.html",
-  "/css/base.css", "/css/componentes.css", "/css/marca.css",
-  "/js/nav.js", "/js/ui.js", "/js/animaciones.js", "/js/instalar.js", "/js/errores.js", "/js/club-info.js",
-  "/assets/logo.webp", "/assets/icons/icon-192.png", "/assets/icons/icon-192-any.png", "/js/vendor/supabase.js",
+  "/", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/ranking.html", "/disponibles.html",
+  "/calendario.html", "/galeria.html", "/mi-cuenta.html", "/bienvenida.html",
+  "/js/paginas/inicio.js", "/js/paginas/simple.js", "/js/paginas/login.js",
+  "/assets/logo.webp", "/assets/icons/icon-192.png", "/assets/icons/icon-192-any.png",
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled(ESTATICOS.map((u) => c.add(u)))).then(() => self.skipWaiting()));
+  const pedir = (u) => new Request(u, { cache: "reload" }); // sin pasar por la caché del navegador
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    await c.addAll(PANEL.map(pedir));
+    await Promise.allSettled(ESTATICOS.map((u) => c.add(pedir(u))));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== FUENTES).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
+/* Páginas que se abrieron desde la copia: el resto de sus archivos también sale de ahí, para no mezclar versiones ni esperar de más. */
+const desdeCopia = new Set();
+const guardadas = async (pedido, opciones) => (await caches.open(VERSION)).match(pedido, opciones);
+
+function conLimite(pedido, ms) {
+  const corte = new AbortController();
+  const t = setTimeout(() => corte.abort(), ms);
+  return fetch(pedido, { signal: corte.signal }).finally(() => clearTimeout(t));
+}
+
+async function redPrimero(e) {
+  const pagina = e.request.mode === "navigate";
+  const cliente = pagina ? e.resultingClientId : e.clientId;
+  const copia = () => guardadas(e.request, { ignoreSearch: pagina });
+  if (!pagina && desdeCopia.has(cliente)) {
+    const c = await copia();
+    if (c) return c;
+  }
+  try {
+    const guardada = await copia();
+    const r = await (guardada ? conLimite(e.request, ESPERA) : fetch(e.request));
+    if (r.status >= 500 && guardada) throw new Error("servidor caído");
+    // Los del panel se guardan solo al instalar, todos juntos: así la copia nunca mezcla dos versiones.
+    if (r.ok && !r.redirected && !PANEL.includes(new URL(e.request.url).pathname)) {
+      const c = r.clone();
+      e.waitUntil(caches.open(VERSION).then((k) => k.put(e.request, c)).catch(() => {}));
+    }
+    return r;
+  } catch (err) {
+    if (cliente) desdeCopia.add(cliente);
+    return (await copia()) || (pagina && (await guardadas("/offline.html"))) || Response.error();
+  }
+}
+
+/** Copia primero; si no hay, la red (con límite, para que una tipografía no frene la página). */
+async function copiaPrimero(e, cache, ms) {
+  const c = await caches.open(cache);
+  const enCache = await c.match(e.request);
+  const red = conLimite(e.request, ms).then((r) => {
+    if (r.ok || r.type === "opaque") { const copia = r.clone(); c.put(e.request, copia).catch(() => {}); }
+    return r;
+  });
+  if (enCache) { e.waitUntil(red.catch(() => {})); return enCache; }
+  return red.catch(() => Response.error());
+}
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return;
-
-  // HTML, JS, CSS y JSON: primero la red (así nunca se mezclan versiones), la copia guardada solo sin conexión.
-  if (e.request.mode === "navigate" || /\.(html|js|mjs|css|json)$/.test(url.pathname)) {
-    e.respondWith(
-      fetch(e.request)
-        .then((r) => {
-          if (r.ok) { const copia = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copia)); }
-          return r;
-        })
-        .catch(() => caches.match(e.request).then((r) => r || (e.request.mode === "navigate" ? caches.match("/offline.html") : Response.error())))
-    );
-    return;
-  }
-
-  e.respondWith(
-    caches.match(e.request).then((enCache) => {
-      const red = fetch(e.request)
-        .then((r) => {
-          if (r.ok) {
-            const copia = r.clone();
-            caches.open(VERSION).then((c) => c.put(e.request, copia));
-          }
-          return r;
-        })
-        .catch(() => enCache);
-      return enCache || red;
-    })
-  );
+  if (e.request.method !== "GET") return;
+  if (["fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname)) return e.respondWith(copiaPrimero(e, FUENTES, 3000));
+  if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  if (e.request.mode === "navigate" || /\.(html|js|mjs|css|json)$/.test(url.pathname)) return e.respondWith(redPrimero(e));
+  e.respondWith(copiaPrimero(e, VERSION, 60000));
 });
 
 /* Notificaciones push (reservas nuevas para el administrador). */
