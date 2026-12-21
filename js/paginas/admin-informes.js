@@ -4,6 +4,7 @@
 import { calcularEstadisticas } from "../servicios/estadisticas.js";
 import { repo } from "../datos/index.js";
 import { hoyAR, sumarDias, aISO, formatoPesos } from "../padel/tiempo.js";
+import { INICIO_COBROS } from "../padel/periodos.js";
 import { textoSaldo, formaSena, textoForma } from "../padel/pagos.js";
 import { celularLegible } from "../auth.js";
 import { escapar, cargando, toast } from "../ui.js";
@@ -97,7 +98,7 @@ export async function pestañaInformes(panel) {
               <tr><td>Turnos fijos (${e.ingresos.fijosCantidad}), estimado</td><td>${formatoPesos(e.ingresos.fijosEstimado)}</td></tr>
               ${e.torneos.length ? `<tr><td>Inscripciones de torneos confirmadas</td><td>${formatoPesos(torneosCobrado)}</td></tr>` : ""}
             </tbody></table>
-            <p class="texto-suave inf-nota">Las clases se pagan directo al profe y no entran en estos números.</p>
+            <p class="texto-suave inf-nota">${desde < INICIO_COBROS ? "La plata de los turnos cuenta desde el 21/12/2026. " : ""}Lo cobrado de clases se ve en Caja y en Cobro de clases.</p>
           </div>
           <div class="tarjeta inf-bloque"><h4>Turnos</h4>
             <table class="inf-tabla"><tbody>

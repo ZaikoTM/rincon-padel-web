@@ -9,12 +9,13 @@ import { ocurrenciaFijo } from "../padel/disponibilidad.js";
 import { diaDeTurno } from "./turnos.js";
 import { listarAlumnos, listarGrupos, listarMiembros, nombreAlumno, porNombre } from "./alumnos.js";
 import { listarPreciosClases } from "./preciosClases.js";
+import { INICIO_COBROS, cobroEnRango } from "../padel/periodos.js";
 import { claveClase, esGrupoNinos, etiquetaTipo, mesDe, precioPack, precioPara } from "../padel/cobrosClases.js";
 
 const TABLA = "clase_cobros";
 const TANDA = 1000; // la base devuelve como mucho 1000 filas por pedido
 
-async function listarTodo(tabla, filtro = {}) {
+export async function listarTodo(tabla, filtro = {}) {
   const filas = [];
   for (;;) {
     const tanda = await repo.listar(tabla, { ...filtro, ...(filas.length ? { gt: { id: filas.at(-1).id } } : {}), orden: "id", limite: TANDA });
@@ -26,7 +27,12 @@ async function listarTodo(tabla, filtro = {}) {
 export const cobrosEntre = (desde, hasta) => listarTodo(TABLA, { gte: { fecha: desde }, lte: { fecha: hasta } });
 export const cobrosDeAlumno = (alumno_id) => listarTodo(TABLA, { eq: { alumno_id } });
 export const cobrosDeGrupo = (grupo_id) => listarTodo(TABLA, { eq: { grupo_id } });
-export const cobrosPendientes = () => listarTodo(TABLA, { eq: { cobrado: false }, lte: { fecha: hoyAR() } });
+/** Los que cuentan en un período de Caja o Cobro de clases (ver INICIO_COBROS). */
+export const cobrosPeriodo = async (r) => (await cobrosEntre(r.desde <= INICIO_COBROS ? mesDe(INICIO_COBROS) : r.desde, r.hasta)).filter((c) => cobroEnRango(c, r));
+export const cobrosPendientes = async () => {
+  const hoy = hoyAR();
+  return (await listarTodo(TABLA, { eq: { cobrado: false }, lte: { fecha: hoy } })).filter((c) => cobroEnRango(c, { desde: INICIO_COBROS, hasta: hoy }));
+};
 
 export const claseDeReserva = (r) => {
   const fecha = diaDeTurno(r.inicio);

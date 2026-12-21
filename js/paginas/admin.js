@@ -69,6 +69,7 @@ function abrir(tab) {
   const resenas = cargar("./admin-resenas.js", "pestañaResenas");
   const informes = cargar("./admin-informes.js", "pestañaInformes");
   const difusion = cargar("./admin-difusion.js", "pestañaDifusion");
+  const caja = cargar("./admin-caja.js", "pestañaCaja");
   const eventos = cargar("./admin-eventos.js", "pestañaEventos");
   ({ agenda, clientes, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, estadisticas, config, registro })[tab]();
 }
@@ -132,7 +133,7 @@ async function pintarAgenda() {
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">📌</span><div class="stat__valor">${items.filter((i) => i.tipo === "fijo").length}</div><div class="stat__etiqueta">Turnos fijos</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">💵</span><div class="stat__valor">${formatoPesos(activas.filter((r) => !r.saldo_cobrado && r.tipo !== "clase").reduce((t, r) => t + (r.precio_total - (r.sena_pagada ? r.sena : 0)), 0))}</div><div class="stat__etiqueta">Falta cobrar</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">🟢</span><div class="stat__valor">${calcularHorarios({ duracion: 90, ocupados }).filter((h) => h.libre).length}</div><div class="stat__etiqueta">Inicios libres (1:30 h)</div></div>
-    </div>${htmlCobradoDia(reservas)}`;
+    </div>${htmlCobradoDia(reservas.filter((r) => T.diaDeTurno(r.inicio) === fechaAgenda))}`;
 
     if (!items.length) {
       cont.innerHTML = resumen + `<div class="vacio">No hay nada agendado este día.</div>`;
@@ -547,33 +548,6 @@ async function bloqueos() {
   };
 }
 
-/* =================== CAJA =================== */
-async function caja() {
-  const hoy = hoyAR();
-  panel.innerHTML = `<div class="tarjeta" style="display:grid;gap:14px">
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-      <div class="campo"><label>Desde</label><input type="date" id="cj-desde" value="${sumarDias(hoy, -6)}"></div>
-      <div class="campo"><label>Hasta</label><input type="date" id="cj-hasta" value="${hoy}"></div>
-      <button class="btn btn--primario btn--chico" id="cj-ver">Ver</button>
-    </div>
-    <div id="cj-res"></div></div>`;
-  const ver = async () => {
-    const r = await T.caja($("#cj-desde").value, $("#cj-hasta").value);
-    $("#cj-res").innerHTML = `<div class="stats">
-      <div class="stat"><div class="stat__valor">${r.cantidad}</div><div class="stat__etiqueta">Turnos</div></div>
-      <div class="stat"><div class="stat__valor">${formatoPesos(r.senas)}</div><div class="stat__etiqueta">Señas cobradas</div></div>
-      <div class="stat"><div class="stat__valor">${formatoPesos(r.saldos)}</div><div class="stat__etiqueta">Saldos cobrados en cancha</div></div>
-      <div class="stat"><div class="stat__valor">${formatoPesos(r.total)}</div><div class="stat__etiqueta">Total cobrado</div></div>
-      <div class="stat"><div class="stat__valor" style="color:var(--naranja)">${formatoPesos(r.pendiente)}</div><div class="stat__etiqueta">Saldos sin marcar</div></div>
-    </div>
-    ${r.formas.length ? `<h3 style="margin:18px 0 8px">Por forma de pago</h3>
-    <div class="lista-datos">${r.formas.map((f) => `<div><span>${f.texto}</span><b>${formatoPesos(f.monto)}</b></div>`).join("")}</div>
-    <p class="texto-suave" style="margin:8px 0 0;font-size:.82rem">Suma señas y saldos según el día del turno. Las señas de la web entran por Mercado Pago.${r.formas.some((f) => f.id === "sin_detallar") ? " “Sin detallar” es lo cobrado sin anotar cómo: se completa desde la Agenda, tocando “Saldo cobrado”." : ""}</p>` : ""}`;
-  };
-  $("#cj-ver").onclick = ver;
-  ver();
-}
-
 /* =================== ESTADÍSTICAS =================== */
 const pct = (x) => (x === null || x === undefined ? "–" : Math.round(x * 100) + "%");
 const horas = (h) => (h >= 10 ? Math.round(h) : Math.round(h * 10) / 10).toLocaleString("es-AR") + " h";
@@ -639,7 +613,7 @@ function pintarEstadisticas(e) {
     <div class="stats stats--est">
       <div class="stat"><div class="stat__valor">${pct(e.ocupacion)}</div><div class="stat__etiqueta">Ocupación de la cancha</div></div>
       <div class="stat"><div class="stat__valor">${horas(e.horasOcupadas)}</div><div class="stat__etiqueta">Horas ocupadas en ${e.dias} días</div></div>
-      <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.cobrado)}</div><div class="stat__etiqueta">Cobrado de turnos</div></div>
+      <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.cobrado)}</div><div class="stat__etiqueta">Cobrado de turnos${e.ingresos.recortado ? ", desde el 21/12" : ""}</div></div>
       <div class="stat"><div class="stat__valor" style="color:var(--naranja)">${formatoPesos(e.ingresos.pendiente)}</div><div class="stat__etiqueta">Saldos sin marcar</div></div>
       <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.fijosEstimado)}</div><div class="stat__etiqueta">Turnos fijos (${e.ingresos.fijosCantidad}), estimado</div></div>
     </div>

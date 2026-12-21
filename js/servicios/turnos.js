@@ -5,7 +5,6 @@
 import { repo, servidor } from "../datos/index.js";
 import { TURNOS } from "../config.js";
 import { aISO, hoyAR, minutosDesde, horaAMinutos, diaSemana, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
-import { totalesPorForma } from "../padel/pagos.js";
 import { calcularHorarios, ocupadosDelDia, seSuperponen, ocurrenciaFijo, reservaActiva } from "../padel/disponibilidad.js";
 
 const FIN_DIA = 1440 + 180; // el día de turnos se extiende hasta las 03:00 del día siguiente
@@ -317,22 +316,6 @@ export const listarAvisos = () => repo.listar("avisos", { orden: "creado_en", de
 export async function guardarTarifa(duracion_min, precio) {
   reglasCache = null;
   return repo.actualizar("tarifas", duracion_min, { precio: Number(precio) }, "duracion_min");
-}
-
-/** Caja entre dos fechas (incluidas). */
-export async function caja(desdeFecha, hastaFecha) {
-  const reservas = await repo.listar("reservas", {
-    gte: { inicio: aISO(desdeFecha, 0) }, lt: { inicio: aISO(hastaFecha, FIN_DIA) }, in: { estado: ["confirmada", "jugada", "ausente"] },
-  });
-  let senas = 0, saldos = 0, pendiente = 0;
-  for (const r of reservas) {
-    const s = r.sena_pagada ? Number(r.sena) : 0;
-    senas += s;
-    const resto = Number(r.precio_total) - s;
-    if (r.saldo_cobrado) saldos += resto;
-    else if (r.estado !== "ausente") pendiente += resto;
-  }
-  return { cantidad: reservas.length, senas, saldos, pendiente, total: senas + saldos, formas: totalesPorForma(reservas) };
 }
 
 export { horaAMinutos };

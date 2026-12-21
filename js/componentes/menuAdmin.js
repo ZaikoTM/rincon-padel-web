@@ -52,7 +52,7 @@ export const GRUPOS = [
     { tab: "difusion", texto: "Avisos y QR", ayuda: "Avisos al celu de los jugadores, links y QR" },
   ] },
   { titulo: "Números", items: [
-    { tab: "caja", texto: "Caja", ayuda: "Lo cobrado y lo que falta" },
+    { tab: "caja", texto: "Caja", ayuda: "Cuánto recaudaste por día, semana o mes" },
     { tab: "estadisticas", texto: "Estadísticas", ayuda: "Ocupación y tendencias" },
     { tab: "informes", texto: "Informes", ayuda: "Resumen del mes, exportar e imprimir" },
   ] },

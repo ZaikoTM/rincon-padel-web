@@ -2174,7 +2174,6 @@ main > .turnos-cab { margin-bottom: 12px; }
 .cob-item__txt { display: grid; gap: 1px; flex: 1 1 130px; min-width: 0; }
 .cob-item__txt small { color: var(--texto-suave); }
 .cob-item__monto { font-weight: 700; font-variant-numeric: tabular-nums; }
-.cob-periodo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0; }
 .cob-nav { display: flex; align-items: center; gap: 10px; }
 .al-stats b.cob-debe { color: #ffd28a; }
 .cob .al-bloque { margin-top: 14px; }
@@ -2188,3 +2187,21 @@ main > .turnos-cab { margin-bottom: 12px; }
 .ag-cuerpo { min-width: 0; }
 .ag-cabeza { flex-wrap: wrap; }
 .ag-cabeza h3 { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+
+/* Caja y Cobro de clases: filtro por período */
+.periodo { display: grid; gap: 12px; margin: 14px 0; }
+.periodo .cob-nav b { min-width: 0; text-align: center; }
+.periodo .btn[disabled] { opacity: .3; }
+.periodo__fechas { flex-wrap: wrap; }
+.periodo__fechas input { min-height: 40px; }
+.cj-grilla { display: grid; gap: 10px; margin-top: 10px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.cj-grilla h3 { margin: 0 0 6px; }
+.cj-tabla { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.cj-tabla th { font-size: .78rem; font-weight: 600; color: var(--texto-suave); }
+.cj-tabla th, .cj-tabla td { padding: 9px 0 9px 8px; text-align: right; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+.cj-tabla th:first-child, .cj-tabla td:first-child { padding-left: 0; text-align: left; white-space: normal; }
+.cj-tabla small { display: block; color: var(--texto-suave); }
+.cj-tabla tfoot td { font-weight: 800; border-bottom: 0; }
+.cj-debe { color: #ffd28a; }
+.cj-nota { margin: 10px 0 0; font-size: .82rem; color: var(--texto-suave); }
+.cj-nota a { color: var(--verde); }
