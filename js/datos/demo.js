@@ -157,6 +157,7 @@ function filtrar(filas, f = {}) {
   for (const [k, v] of Object.entries(f.eq || {})) r = r.filter((x) => x[k] === v);
   for (const [k, v] of Object.entries(f.neq || {})) r = r.filter((x) => x[k] !== v);
   for (const [k, v] of Object.entries(f.gte || {})) r = r.filter((x) => x[k] >= v);
+  for (const [k, v] of Object.entries(f.gt || {})) r = r.filter((x) => x[k] > v);
   for (const [k, v] of Object.entries(f.lt || {})) r = r.filter((x) => x[k] < v);
   for (const [k, v] of Object.entries(f.lte || {})) r = r.filter((x) => x[k] <= v);
   for (const [k, v] of Object.entries(f.in || {})) r = r.filter((x) => v.includes(x[k]));

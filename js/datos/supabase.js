@@ -11,6 +11,7 @@ function aplicar(q, f = {}) {
   for (const [k, v] of Object.entries(f.eq || {})) q = q.eq(k, v);
   for (const [k, v] of Object.entries(f.neq || {})) q = q.neq(k, v);
   for (const [k, v] of Object.entries(f.gte || {})) q = q.gte(k, v);
+  for (const [k, v] of Object.entries(f.gt || {})) q = q.gt(k, v);
   for (const [k, v] of Object.entries(f.lt || {})) q = q.lt(k, v);
   for (const [k, v] of Object.entries(f.lte || {})) q = q.lte(k, v);
   for (const [k, v] of Object.entries(f.in || {})) q = q.in(k, v);

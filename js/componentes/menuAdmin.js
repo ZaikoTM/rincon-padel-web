@@ -7,6 +7,7 @@ import { ICONOS } from "./iconos.js";
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
   agenda: ICONOS.turnos,
+  clientes: svg('<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><circle cx="12" cy="9.5" r="2.5"/><path d="M8 16.5c.4-2.2 2-3.3 4-3.3s3.6 1.1 4 3.3"/><path d="M2.5 8h3M2.5 12h3M2.5 16h3"/>'),
   consultas: svg('<path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8 9.5h8M8 12.5h5"/>'),
   fijos: svg('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M15.5 14.5a3.5 3.5 0 1 1-1-2.5"/><path d="M15.5 11.5v2.5H13"/>'),
   bloqueos: svg('<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>'),
@@ -30,6 +31,7 @@ const I = {
 export const GRUPOS = [
   { titulo: "Reservas", items: [
     { tab: "agenda", texto: "Agenda", ayuda: "Turnos del día" },
+    { tab: "clientes", texto: "Clientes", ayuda: "Quiénes pidieron turno y su WhatsApp" },
     { tab: "fijos", texto: "Turnos fijos", ayuda: "Los de todas las semanas" },
     { tab: "bloqueos", texto: "Bloqueos", ayuda: "Horarios cerrados" },
     { tab: "consultas", texto: "Consultas", ayuda: "Mensajes y eventos" },

@@ -54,6 +54,7 @@ function abrir(tab) {
       $("#pa-recargar").onclick = () => location.reload();
     });
   };
+  const clientes = cargar("./admin-clientes.js", "pestañaClientes");
   const consultas = cargar("./admin-consultas.js", "pestañaConsultas");
   const registro = cargar("./admin-consultas.js", "pestañaRegistro");
   const alumnos = cargar("./admin-alumnos.js", "pestañaAlumnos");
@@ -63,7 +64,7 @@ function abrir(tab) {
   const informes = cargar("./admin-informes.js", "pestañaInformes");
   const difusion = cargar("./admin-difusion.js", "pestañaDifusion");
   const eventos = cargar("./admin-eventos.js", "pestañaEventos");
-  ({ agenda, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, jugadores, club, caja, estadisticas, config, registro })[tab]();
+  ({ agenda, clientes, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, jugadores, club, caja, estadisticas, config, registro })[tab]();
 }
 
 /* =================== AGENDA =================== */
