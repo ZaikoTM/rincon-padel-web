@@ -2,7 +2,7 @@
 
 - **Pública:** `cantina.html` muestra los productos activos con su precio. Nadie puede pedir desde la web.
 - **Panel → Consumos:** Cuentas, Historial, Deben y Productos. También hay un botón "Consumos" en cada turno de la Agenda.
-- **Tablas:** `cantina_productos` (lectura pública de los activos), `consumos` (cuentas), `consumo_items` y `consumo_pagos` (solo admin). Migración `20261221020000_consumos_cantina.sql`.
+- **Tablas:** `cantina_productos` (lectura pública de los activos), `consumos` (cuentas), `consumo_items` y `consumo_pagos` (solo admin). Migraciones, en orden: `20261221020000_consumos_cantina.sql`, `20261221030000_snacks_y_pelotas.sql` y `20261222010000_cambios_cantina.sql`. Para reemplazar un producto se oculta el viejo y se agrega el nuevo: lo ya anotado no cambia.
 - **Precio:** cada ítem guarda una copia del precio y la promo. Cambiar la lista no toca lo ya anotado.
 - **División:** cada ítem se reparte entre las personas de `para` (vacío = todas). Lo que deben entre todos suma siempre lo que falta de la cuenta. Reglas en `js/padel/consumos.js`, con tests.
 - **Una cuenta por turno:** su id sale del turno (o del turno fijo y la fecha), así dos dispositivos no la duplican.

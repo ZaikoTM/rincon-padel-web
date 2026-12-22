@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v53";
+const VERSION = "rp-v54";
 const FUENTES = "rp-fuentes";
 const ESPERA = 2500; // más que esto y se usa la copia
 
@@ -125,14 +125,17 @@ const ESTATICOS = [
   "/assets/cantina/andes-ipa.webp",
   "/assets/cantina/budweiser.webp",
   "/assets/cantina/chizitos.webp",
+  "/assets/cantina/coca-125.webp",
   "/assets/cantina/cono-papas.webp",
   "/assets/cantina/corona.webp",
   "/assets/cantina/cubregrip.webp",
   "/assets/cantina/empanadas.webp",
+  "/assets/cantina/fanta-125.webp",
   "/assets/cantina/fernet-coca.webp",
-  "/assets/cantina/gaseosa-botella.webp",
   "/assets/cantina/gaseosa-vaso-chico.webp",
   "/assets/cantina/gaseosa-vaso.webp",
+  "/assets/cantina/heineken.webp",
+  "/assets/cantina/imperial-ipa.webp",
   "/assets/cantina/mani-jamon.webp",
   "/assets/cantina/mani-manteca.webp",
   "/assets/cantina/miga-doble.webp",
@@ -142,6 +145,7 @@ const ESTATICOS = [
   "/assets/cantina/papas-cheddar-panceta.webp",
   "/assets/cantina/papas-cheddar.webp",
   "/assets/cantina/papas-clasicas.webp",
+  "/assets/cantina/papas-porcion.webp",
   "/assets/cantina/papas-provenzal.webp",
   "/assets/cantina/pebete.webp",
   "/assets/cantina/pelotas-od-pro.webp",
@@ -149,6 +153,8 @@ const ESTATICOS = [
   "/assets/cantina/pizza-especial.webp",
   "/assets/cantina/pizza.webp",
   "/assets/cantina/pizzetas.webp",
+  "/assets/cantina/santa-fe.webp",
+  "/assets/cantina/sprite-125.webp",
   "/assets/cantina/stella.webp",
   "/assets/cantina/tostados.webp",
   "/assets/logo.webp", "/assets/icons/icon-192.png", "/assets/icons/icon-192-any.png",

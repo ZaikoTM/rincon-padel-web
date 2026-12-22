@@ -140,10 +140,10 @@ function menuCantinaDemo() {
   return [
     p("Pizza común", "pizza", "comida", 10000), p("Pizza especial", "pizza_especial", "comida", 13000),
     p("Empanadas", "empanada", "comida", 1500, { sabores: ["Jamón y queso", "Carne", "Pollo"], promo_cantidad: 6, promo_precio: 7500 }),
-    p("Cono de papas fritas", "papas", "comida", 2000), p("Tostados", "tostado", "comida", 4000, { detalle: "4 unidades" }), p("Pizzetas", "pizzeta", "comida", 7500, { detalle: "6 unidades" }), p("Pebete", "pebete", "comida", 2000),
+    p("Cono de papas fritas", "papas", "comida", 3000), p("Porción de papas fritas", "papas_porcion", "comida", 5000), p("Tostados", "tostado", "comida", 4000, { detalle: "4 unidades" }), p("Pizzetas", "pizzeta", "comida", 7500, { detalle: "6 unidades" }), p("Pebete", "pebete", "comida", 2000),
     p("Sándwich de miga simple", "miga_simple", "comida", 1500, { detalle: "2 unidades" }), p("Sándwich de miga doble", "miga_doble", "comida", 3000, { detalle: "4 unidades" }),
-    p("Budweiser 1 L", "cerveza_roja", "bebida", 5500), p("Corona 1 L", "cerveza_clara", "bebida", 6500), p("Stella Artois 1 L", "cerveza_verde", "bebida", 6500), p("Andes IPA 1 L", "andes_ipa", "bebida", 6500), p("Fernet", "fernet", "bebida", 6500, { detalle: "vaso grande" }),
-    p("Coca 1,25 L", "cola_botella", "bebida", 4000, { detalle: "vidrio" }), p("Coca vaso grande", "cola_vaso", "bebida", 3000), p("Coca vaso chico", "cola_vaso_chico", "bebida", 2000), p("Agua", "agua", "bebida", 0),
+    p("Santa Fe 1 L", "santa_fe", "bebida", 5500), p("Corona 1 L", "cerveza_clara", "bebida", 6500), p("Heineken 1 L", "heineken", "bebida", 7500), p("Imperial IPA 1 L", "imperial_ipa", "bebida", 6500), p("Fernet", "fernet", "bebida", 6500, { detalle: "vaso grande" }),
+    p("Coca 1,25 L", "cola_botella", "bebida", 4500, { detalle: "vidrio" }), p("Sprite 1,25 L", "sprite_botella", "bebida", 4500, { detalle: "vidrio" }), p("Fanta 1,25 L", "fanta_botella", "bebida", 4500, { detalle: "vidrio" }), p("Coca vaso grande", "cola_vaso", "bebida", 3000), p("Coca vaso chico", "cola_vaso_chico", "bebida", 2000), p("Agua", "agua", "bebida", 0),
     p("Papas fritas clásicas", "papas_clasicas", "snack", 2500), p("Papas fritas asado criollo", "papas_asado", "snack", 2700), p("Papas fritas cheddar", "papas_cheddar", "snack", 2700),
     p("Papas fritas cheddar, panceta y verdeo", "papas_cheddar_panceta", "snack", 2700), p("Papas fritas provenzal", "papas_provenzal", "snack", 2700), p("Maní sabor jamón", "mani_jamon", "snack", 2500), p("Maní con manteca", "mani_manteca", "snack", 2500),
     p("Palitos salados", "palitos", "snack", 2000), p("Chizitos", "chizitos", "snack", 2000, { detalle: "palitos de maíz sabor queso" }),
