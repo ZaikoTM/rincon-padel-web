@@ -99,9 +99,9 @@ function pintar() {
     ${podio.length ? `<div class="podio">${podio.map((j, i) => `<div class="podio__lugar podio__lugar--${i + 1}">
       <span class="podio__medalla">${["🥇", "🥈", "🥉"][j.posicion - 1] || ""}</span><strong>${escapar(j.nombre)}</strong><span class="podio__pts">${j.puntos} pts</span>
       <span class="texto-suave">${j.torneos} torneo${j.torneos === 1 ? "" : "s"} · ${pct(j.efectividad)} efectividad</span></div>`).join("")}</div>` : ""}
-    <div class="tabla-rk" role="table" aria-label="Ranking ${escapar(titulo)}">
-      <div class="tabla-rk__fila tabla-rk__cab" role="row"><span>#</span><span>Jugador</span><span>Pts</span><span title="Partidos jugados / ganados">PJ/PG</span><span title="Partidos ganados sobre jugados">Efect.</span></div>
-      ${filtrada.map((j) => `<details class="tabla-rk__item"><summary class="tabla-rk__fila" role="row">
+    <div class="tabla-rk" role="group" aria-label="Ranking ${escapar(titulo)}">
+      <div class="tabla-rk__fila tabla-rk__cab"><span>#</span><span>Jugador</span><span>Pts</span><span title="Partidos jugados / ganados">PJ/PG</span><span title="Partidos ganados sobre jugados">Efect.</span></div>
+      ${filtrada.map((j) => `<details class="tabla-rk__item"><summary class="tabla-rk__fila">
           <span class="tabla-rk__pos ${j.posicion && j.posicion <= 3 && j.puntos ? "tabla-rk__pos--podio" : ""}">${j.posicion ?? "–"}</span>
           <span class="tabla-rk__nombre">${escapar(j.nombre)}${j.mejor ? `<small>Mejor: ${NOMBRE_INSTANCIA[j.mejor]}</small>` : ""}</span>
           <span class="tabla-rk__pts">${j.puntos}</span><span>${j.pj}/${j.pg}</span><span>${pct(j.efectividad)}</span></summary>
@@ -153,9 +153,9 @@ function actualizarUrl() {
 
 /* ---------- Ranking / Jugadores ---------- */
 function vistas() {
-  return `<div class="rk-vistas segmentado" role="tablist" aria-label="Ver">
-    <button type="button" role="tab" data-vista="ranking" aria-pressed="${estado.vista === "ranking"}" aria-selected="${estado.vista === "ranking"}">🏆 Ranking</button>
-    <button type="button" role="tab" data-vista="jugadores" aria-pressed="${estado.vista === "jugadores"}" aria-selected="${estado.vista === "jugadores"}">👥 Jugadores${estado.jugadores.length ? ` <small>${estado.jugadores.length}</small>` : ""}</button></div>`;
+  return `<div class="rk-vistas segmentado" role="group" aria-label="Ver">
+    <button type="button" data-vista="ranking" aria-pressed="${estado.vista === "ranking"}">🏆 Ranking</button>
+    <button type="button" data-vista="jugadores" aria-pressed="${estado.vista === "jugadores"}">👥 Jugadores${estado.jugadores.length ? ` <small>${estado.jugadores.length}</small>` : ""}</button></div>`;
 }
 function enlazarVistas() {
   cont.querySelector(".rk-vistas").onclick = (e) => {

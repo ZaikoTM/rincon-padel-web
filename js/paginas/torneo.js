@@ -186,8 +186,8 @@ function fotos() {
 
 function selectorCategoria(onCambio, conTodas = false) {
   const cats = conTodas ? ["Todas", ...ctx.torneo.categorias] : ctx.torneo.categorias;
-  return `<div class="subpestanas" id="sel-cat">${cats
-    .map((c) => `<button data-cat="${escapar(c)}" aria-selected="${c === (ctx.categoria || "Todas")}">${escapar(c)}</button>`)
+  return `<div class="subpestanas" id="sel-cat" role="tablist" aria-label="Categoría">${cats
+    .map((c) => `<button role="tab" data-cat="${escapar(c)}" aria-selected="${c === (ctx.categoria || "Todas")}">${escapar(c)}</button>`)
     .join("")}</div>`;
 }
 function enlazarCategoria(repintar) {

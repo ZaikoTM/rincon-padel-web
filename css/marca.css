@@ -2245,6 +2245,59 @@ main > .turnos-cab { margin-bottom: 12px; }
 .estado--sin-subir { color: #ffd28a; }
 .estado--revisar { color: var(--rojo); cursor: pointer; font: inherit; font-size: .75rem; font-weight: 700; background: none; }
 
+/* ---------- Pulido general: aire, títulos, toques y paso entre páginas ---------- */
+/* El relleno de .contenedor pisaba el de main: los títulos quedaban pegados al encabezado y lo último, al pie. */
+main.contenedor { padding-top: 22px; padding-bottom: 48px; min-height: 88svh; } /* el alto evita que el pie salte mientras carga */
+.portada + main.contenedor { padding-top: 0; }
+main.contenedor > .volver:first-child { margin-top: 0; }
+/* Todos los títulos de página con la misma marca verde */
+.seccion__titulo > h1 { position: relative; padding-left: 16px; }
+.seccion__titulo > h1::before { content: ""; position: absolute; left: 0; top: .12em; bottom: .12em; width: 5px; border-radius: 4px; background: var(--degradado-verde); box-shadow: var(--verde-glow); }
+/* Portada: el lema con su tamaño (lo achicaba la regla de los párrafos) */
+.portada .portada__lema { font-size: clamp(1.55rem, 4.4vw, 2.7rem); line-height: 1.02; color: #fff; max-width: 18ch; }
+/* Inicio → cómo reservar: el texto heredaba el borde de los pasos de la inscripción */
+.pasos .paso span { padding: 0; border: 0; border-radius: 0; font-weight: 500; line-height: 1.4; }
+.club__datos span > b { font-weight: inherit; }
+.ubicacion__datos h3 { margin-bottom: 2px; }
+/* Servicios: el último no queda solo en su fila */
+@media (max-width: 560px) { .servicio:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 960px) { .servicio:last-child:nth-child(4n + 1) { grid-column: 1 / -1; } }
+/* Partido en vivo: late sin volverse ilegible */
+.partido__cab--vivo span:first-child { animation-name: titilar-suave; }
+@keyframes titilar-suave { 50% { opacity: .9; } }
+.llave__pareja--vacia span { color: var(--texto-tenue); opacity: 1; }
+.pie-legal span { color: var(--texto-tenue); }
+/* Cerrar ventana: blanco cómodo para el dedo */
+.modal__cerrar { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px -8px 0; border-radius: 50%; flex: none; }
+.modal__cerrar:hover { background: var(--superficie-2); color: var(--texto); }
+/* Celulares muy angostos, con campanita y Panel: queda solo el logo */
+@media (max-width: 340px) { .header:has(#btn-panel:not(.oculto)) .marca__nombre { display: none; } }
+/* Aviso "sin conexión": en celulares angostos se cortaba de los dos lados */
+@media (max-width: 480px) { .banda-offline { width: calc(100vw - 24px); white-space: normal; text-align: center; border-radius: 16px; } }
+/* Lugar del avatar mientras se lee la cuenta */
+.avatar--espera { background: linear-gradient(90deg, #1c1c1c 25%, #333 45%, #1c1c1c 65%); background-size: 300% 100%; animation: brillo-carga 1.3s ease infinite; }
+/* Pantalla táctil: botones chicos más fáciles de acertar */
+@media (pointer: coarse) {
+  .btn--chico { min-height: 40px; }
+  .chip-btn, .rk-chip, .subpestanas button, .segmentado button { min-height: 38px; }
+  .btn-link, .servicio__link, .enlace-boton, .seccion__titulo > a:not(.btn), .pie-legal a { padding-block: 8px; }
+}
+.barra-app a { color: #9a9a9a; }
+.barra-app a:focus-visible { outline-offset: -3px; }
+/* Asistente: se corre mientras se baja en el celular */
+.asistente-boton--listo { animation: none; }
+@media (max-width: 720px) { .asistente-boton--listo.asistente-boton--corrido:not(:focus-visible) { transform: translateY(calc(var(--altura-barra) + 80px)); opacity: 0; pointer-events: none; transition: transform .28s ease-in, opacity .2s; } }
+/* De una página a otra: el encabezado y la barra quedan quietos y el contenido se funde */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .header { view-transition-name: rp-encabezado; }
+  .barra-app { view-transition-name: rp-barra; }
+  ::view-transition-group(rp-encabezado), ::view-transition-group(rp-barra) { z-index: 2; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+  ::view-transition-old(rp-encabezado), ::view-transition-old(rp-barra) { display: none; }
+  ::view-transition-new(rp-encabezado), ::view-transition-new(rp-barra) { animation: none; }
+}
+
 /* ---------- Consumos de la cantina (panel) ---------- */
 .cn-vistas { margin: 14px 0; }
 .cn-vistas { display: flex; }

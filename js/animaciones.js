@@ -41,7 +41,7 @@ export function observarRevelar(raiz = document) {
   if (reducir() || !("IntersectionObserver" in window)) return els.forEach((x) => x.classList.add("visible"));
   const io = new IntersectionObserver((entradas) => {
     for (const en of entradas) if (en.isIntersecting) { en.target.classList.add("visible"); io.unobserve(en.target); }
-  }, { rootMargin: "0px 0px -8% 0px" });
+  }, { rootMargin: "0px 0px 4% 0px" });
   els.forEach((x) => io.observe(x));
 }
 

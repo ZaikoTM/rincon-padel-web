@@ -11,30 +11,11 @@ import { instalarAnimaciones } from "./animaciones.js";
 import { instalarPWA } from "./instalar.js";
 import { necesitaBienvenida } from "./bienvenida-estado.js";
 
-const PESTANAS = [
-  { href: "turnos.html", texto: "Turnos" },
-  { href: "disponibles.html", texto: "Quiero jugar" },
-  { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
-  { href: "ranking.html", texto: "Ranking" },
-  { href: "clases.html", texto: "Clases" },
-  { href: "cantina.html", texto: "Cantina" },
-  { href: "club.html", texto: "El club" },
-];
-
 const ICONO_WSP =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.8 14.1c-.24.68-1.42 1.3-1.95 1.34-.5.05-.97.23-3.27-.68-2.77-1.09-4.53-3.93-4.67-4.11-.13-.18-1.11-1.48-1.11-2.83 0-1.35.7-2.01.96-2.29.24-.27.53-.34.71-.34h.51c.16 0 .39-.06.6.46.24.55.79 1.9.86 2.04.07.13.11.3.02.48-.09.18-.13.29-.27.45-.13.16-.28.36-.4.48-.13.13-.27.28-.12.55.16.27.7 1.15 1.5 1.86 1.03.92 1.9 1.2 2.17 1.34.27.13.43.11.59-.07.16-.18.68-.79.86-1.06.18-.27.36-.23.6-.14.25.09 1.58.75 1.85.88.27.14.45.2.52.32.07.11.07.66-.17 1.33Z"/></svg>';
 
 import { ICONOS } from "./componentes/iconos.js";
 export { ICONOS };
-
-const BARRA = [
-  { href: "index.html", texto: "Inicio", icono: "inicio" },
-  { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "disponibles.html"] },
-  { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
-  { href: "clases.html", texto: "Clases", icono: "clases" },
-  { href: "ranking.html", texto: "Ranking", icono: "ranking" },
-  { href: "club.html", texto: "Club", icono: "club", tambien: ["cantina.html"] },
-];
 
 function paginaActual() {
   const p = location.pathname.split("/").pop();
@@ -48,37 +29,9 @@ export async function montarLayout() {
   montarBotonAsistente();
   const actual = paginaActual();
   montarVolver(actual);
-  const header = document.getElementById("header");
-  if (header) {
-    header.outerHTML = `
-      ${esDemo ? `<div class="banda-demo">Modo demo: los datos se guardan solo en este navegador. <a href="login.html#demo">Probar como admin</a></div>` : ""}
-      <header class="header">
-        <div class="contenedor header__fila">
-          <a class="marca" href="index.html" aria-label="Rincón Pádel - inicio">
-            <img src="assets/logo.webp" alt="" width="42" height="42">
-            <span class="marca__nombre">RINCÓN <span>PÁDEL</span></span>
-          </a>
-          <div class="header__derecha">
-            <button class="header__instalar" type="button" data-instalar hidden aria-label="Instalar la app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>App</span></button>
-            <a class="header__ig" href="${CLUB.instagram}" target="_blank" rel="noopener" aria-label="Instagram de Rincón Pádel">${ICONOS.instagram}</a>
-            <a class="header__panel oculto" id="btn-panel" href="admin.html">Panel</a>
-            <a class="header__cuenta" id="btn-cuenta" href="login.html">Ingresar</a>
-          </div>
-        </div>
-        <nav class="contenedor pestanas" aria-label="Secciones">
-          ${PESTANAS.map((t) => {
-            const activa = t.href === actual || (t.tambien || []).includes(actual);
-            return `<a class="pestana" href="${t.href}" ${activa ? 'aria-current="page"' : ""}>${t.texto}</a>`;
-          }).join("")}
-        </nav>
-      </header>
-      <nav class="barra-app" aria-label="Secciones">
-        ${BARRA.map((t) => {
-          const activa = t.href === actual || (t.tambien || []).includes(actual);
-          return `<a href="${t.href}" ${activa ? 'aria-current="page"' : ""}>${ICONOS[t.icono]}<span>${t.texto}</span></a>`;
-        }).join("")}
-      </nav>`;
-  }
+  // El encabezado y la barra de abajo ya los dibujó js/cabecera.js al abrir la página.
+  if (document.getElementById("header")) await import("./cabecera.js");
+  if (esDemo) document.querySelector(".header")?.insertAdjacentHTML("beforebegin", `<div class="banda-demo">Modo demo: los datos se guardan solo en este navegador. <a href="login.html#demo">Probar como admin</a></div>`);
 
   const footer = document.getElementById("footer");
   if (footer) {
@@ -87,16 +40,17 @@ export async function montarLayout() {
       <footer class="footer">
         <div class="contenedor">
           <div class="footer__marca">
-            <img src="assets/logo.webp" alt="" width="46" height="46" loading="lazy">
-            <div><strong>RINCÓN PÁDEL</strong><span>${escapar([CLUB.direccion, CLUB.ciudad].filter(Boolean).join(", "))} · Turnos todos los días de 08:00 a 00:30 · © ${anio}</span></div>
+            <img src="assets/logo-chico.webp" alt="" width="46" height="46" loading="lazy">
+            <div><strong>RINCÓN PÁDEL</strong><span>${escapar([CLUB.direccion, CLUB.ciudad].filter(Boolean).join(", "))} · Turnos todos los días de 08:00 a 00:30</span></div>
           </div>
           <div class="footer__links">
             <a href="turnos.html">${ICONOS.turnos}Reservar</a>
+            <a href="disponibles.html">${ICONOS.clases}Quiero jugar</a>
             <a href="cantina.html">${ICONOS.club}Cantina y precios</a>
             <a href="${CLUB.instagram}" target="_blank" rel="noopener">${ICONOS.instagram}@rinconpadel.vg</a>
             <a href="#" data-instalar hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instalar app</a>
           </div>
-          <nav class="pie-legal" aria-label="Información legal"><a href="terminos.html">Términos y condiciones</a><a href="privacidad.html">Privacidad</a></nav>
+          <nav class="pie-legal" aria-label="Información legal"><a href="terminos.html">Términos y condiciones</a><a href="privacidad.html">Privacidad</a><span>© ${anio} Rincón Pádel</span></nav>
         </div>
       </footer>
       ${CLUB.whatsapp ? `<a class="wsp-flotante" href="https://wa.me/${CLUB.whatsapp}" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp">${ICONO_WSP}</a>` : ""}`;
@@ -110,15 +64,18 @@ export async function montarLayout() {
       return;
     }
     const btn = document.getElementById("btn-cuenta");
+    if (btn && !perfil) sinCuenta(btn);
     if (perfil && btn) {
       btn.href = "mi-cuenta.html";
+      btn.setAttribute("aria-label", `Mi cuenta: ${perfil.apodo || perfil.nombre || "abrir menú"}`);
       btn.innerHTML = `${htmlAvatar(perfil)}<span class="header__nombre">${escapar(perfil.apodo || perfil.nombre || "Mi cuenta")}</span><span class="header__flecha" aria-hidden="true">▾</span>`;
       montarMenuUsuario(btn, perfil);
       if (perfil.rol === "admin") {
         const panel = document.getElementById("btn-panel");
         panel?.classList.remove("oculto");
+        recordarPanel(true);
         import("./componentes/campanita.js").then((m) => m.montarCampanita(panel)).catch((e) => console.warn("[RinconPadel] campanita", e));
-      }
+      } else recordarPanel(false);
     }
   } catch (e) {
     console.warn("[RinconPadel] No se pudo leer el perfil", e);
@@ -128,6 +85,21 @@ export async function montarLayout() {
   instalarPWA();
   const nov = document.querySelectorAll("[data-novedades]");
   if (nov.length) import("./componentes/avisoNovedades.js").then((m) => nov.forEach((n) => m.montarNovedades(n))).catch(() => {});
+}
+
+/** Con esto cabecera.js sabe si dejar a la vista el botón "Panel" al abrir la próxima página (el permiso lo da la base). */
+function recordarPanel(si) {
+  document.getElementById("btn-panel")?.classList.toggle("oculto", !si);
+  try { si ? localStorage.setItem("rp-con-panel", "1") : localStorage.removeItem("rp-con-panel"); } catch {}
+}
+
+/** La sesión guardada ya no sirve: el lugar del avatar vuelve a ser "Ingresar". */
+function sinCuenta(btn) {
+  recordarPanel(false);
+  if (!btn.querySelector(".avatar--espera")) return;
+  btn.href = "login.html";
+  btn.removeAttribute("aria-label");
+  btn.textContent = "Ingresar";
 }
 
 /** Menú del usuario (arriba a la derecha): perfil, reservas, panel y cerrar sesión. */
@@ -203,12 +175,26 @@ function montarBotonAsistente() {
   b.setAttribute("aria-label", "Abrir asistente de preguntas");
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg><span>¿Dudas?</span>`;
   document.body.appendChild(b);
+  esconderAlBajar(b);
   const abrir = async () => {
     const { abrirAsistente } = await import("./asistente.js");
     abrirAsistente();
   };
   b.onclick = abrir;
   document.addEventListener("click", (e) => { if (e.target.closest("[data-abrir-asistente]")) abrir(); });
+}
+
+/** En el celular el botón se corre mientras se baja, para no tapar horarios ni resultados; vuelve al subir o al llegar al final. */
+function esconderAlBajar(b) {
+  let antes = scrollY;
+  b.addEventListener("animationend", () => b.classList.add("asistente-boton--listo"), { once: true });
+  addEventListener("scroll", () => {
+    const y = scrollY, d = y - antes;
+    if (Math.abs(d) < 12) return;
+    antes = y;
+    const alFinal = y + innerHeight > document.documentElement.scrollHeight - 80;
+    b.classList.toggle("asistente-boton--corrido", d > 0 && y > 160 && !alFinal);
+  }, { passive: true });
 }
 
 /** Botón "Volver" en las páginas internas (vuelve a donde estabas; si entraste directo, a la sección madre). */

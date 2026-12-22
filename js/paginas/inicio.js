@@ -32,7 +32,7 @@ function club() {
   $("#club-descripcion").textContent = CLUB.descripcion || "";
   const lugar = CLUB.direccion ? `${CLUB.direccion}, ${CLUB.ciudad}` : CLUB.ciudad || "";
   $("#club-ubicacion").innerHTML = `<div class="club__datos">
-    <span>${ICONOS.ubicacion}${escapar(lugar)} · <a href="#ubicacion">Ver mapa</a></span>
+    <span>${ICONOS.ubicacion}<b>${escapar(lugar)} · <a href="#ubicacion">Ver mapa</a></b></span>
     <span>${ICONOS.reloj}Turnos todos los días de 08:00 a 00:30 (el último termina 02:00/02:30)</span>
     <span>${ICONOS.instagram}<a href="${escapar(CLUB.instagram)}" target="_blank" rel="noopener">@rinconpadel.vg</a></span>
   </div>`;
@@ -135,19 +135,6 @@ async function fotosTorneos() {
   $("#fotos-torneos").innerHTML = albumes.map(mosaicoTorneo).join("");
 }
 
-/** Las secciones aparecen suave al bajar (respeta "reducir movimiento"). */
-function revelar() {
-  const secciones = document.querySelectorAll(".revelar");
-  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    secciones.forEach((s) => s.classList.add("revelar--visible"));
-    return;
-  }
-  const obs = new IntersectionObserver((ents) => {
-    for (const e of ents) if (e.isIntersecting) { e.target.classList.add("revelar--visible"); obs.unobserve(e.target); }
-  }, { threshold: 0.12 });
-  secciones.forEach((s) => obs.observe(s));
-}
-
 async function precios() {
   const reglas = await obtenerReglas();
   $("#precios").innerHTML = reglas.duraciones
@@ -195,7 +182,6 @@ portada();
 club();
 mapa();
 galeria();
-revelar();
 instagram();
 fotosTorneos();
 precios();

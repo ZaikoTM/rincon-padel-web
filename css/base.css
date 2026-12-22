@@ -12,7 +12,7 @@
   --borde: #262626;
   --texto: #f2f2f2;
   --texto-suave: #a3a3a3;
-  --texto-tenue: #6b6b6b;
+  --texto-tenue: #8b8b8b;
 
   --verde: #5be33a;          /* verde neón del logo */
   --verde-oscuro: #3fb823;
@@ -86,5 +86,6 @@ main { flex: 1; padding: 20px 0 48px; }
 :focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

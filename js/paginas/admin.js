@@ -106,7 +106,7 @@ async function agenda() {
     <div class="tarjeta ag-panel">
       <div class="ag-barra">
         <button class="btn btn--fantasma btn--chico" id="ag-ant" aria-label="Día anterior">←</button>
-        <input type="date" id="ag-fecha" value="${fechaAgenda}" class="campo-fecha">
+        <input type="date" id="ag-fecha" aria-label="Día de la agenda" value="${fechaAgenda}" class="campo-fecha">
         <button class="btn btn--fantasma btn--chico" id="ag-sig" aria-label="Día siguiente">→</button>
         <button class="btn btn--fantasma btn--chico" id="ag-hoy">Hoy</button>
         <span style="flex:1"></span>
@@ -718,7 +718,7 @@ function pintarEstadisticas(e) {
     </div>
     <section class="tarjeta" style="margin-top:14px"><h3>Horarios más pedidos</h3>
       <p class="texto-suave" style="margin:0 0 10px;font-size:.85rem">Cuanto más verde, más ocupada estuvo esa hora en promedio. Deslizá para ver la noche.</p>
-      <div class="calor-envoltura"><table class="calor"><thead><tr><th></th>${horasMapa.map((i) => `<th>${etHora(i)}</th>`).join("")}</tr></thead>
+      <div class="calor-envoltura" tabindex="0" role="region" aria-label="Horarios más pedidos"><table class="calor"><thead><tr><th></th>${horasMapa.map((i) => `<th>${etHora(i)}</th>`).join("")}</tr></thead>
         <tbody>${orden.map((d, i) => `<tr><th>${dias[i]}</th>${horasMapa.map((hi) => celda(e.mapa[d], hi)).join("")}</tr>`).join("")}</tbody></table></div>
       <div class="calor-leyenda"><span>Libre</span>${[0, 1, 2, 3, 4, 5].map((k) => `<i class="calor__c--${k}"></i>`).join("")}<span>Lleno</span></div>
     </section>

@@ -78,7 +78,7 @@ export function montarMenuAdmin(nodo, alElegir) {
   nodo.innerHTML = `
     <div class="pm-rapido" role="tablist" aria-label="Secciones más usadas">
       ${RAPIDOS.map((t) => { const i = todos.find((x) => x.tab === t); return `<button type="button" role="tab" data-tab="${t}" aria-selected="false">${I[t]}<span>${i.texto}</span></button>`; }).join("")}
-      <button type="button" class="pm-mas" aria-expanded="false" aria-controls="pm-lista">${I.mas}<span>Más</span></button>
+      <button type="button" class="pm-mas" role="tab" aria-expanded="false" aria-controls="pm-lista">${I.mas}<span>Más</span></button>
     </div>
     <div class="pm-actual" aria-live="polite"></div>
     <nav class="pm-lista" id="pm-lista" aria-label="Secciones del panel">

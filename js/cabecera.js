@@ -1,0 +1,71 @@
+/**
+ * RINCÓN PÁDEL — cabecera.js
+ * Dibuja el encabezado y la barra de abajo apenas se abre la página, antes de que baje el resto del código:
+ * así no desaparecen ni saltan al pasar de una sección a otra. Después nav.js les suma la cuenta y el panel.
+ * Es un script común (no módulo) y va pegado a <div id="header"></div>. Los íconos son los de componentes/iconos.js
+ * (tests/cabecera.test.js avisa si quedan distintos).
+ */
+(function () {
+  const lugar = document.getElementById("header");
+  if (!lugar) return;
+  const icono = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" >${d}</svg>`;
+  const I = {
+    inicio: icono('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/>'),
+    turnos: icono('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/>'),
+    torneos: icono('<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v1.5A3.5 3.5 0 0 0 8.5 11M16 6h3v1.5A3.5 3.5 0 0 1 15.5 11"/><path d="M12 13v4M8.5 20h7M10 17h4v3h-4z"/>'),
+    ranking: icono('<path d="M4 20h16"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="6" width="3.5" height="14" rx="1"/><rect x="15.5" y="9.5" width="3.5" height="10.5" rx="1"/>'),
+    clases: icono('<circle cx="9.5" cy="9" r="5"/><path d="m13 12.5 6.5 6.5"/><path d="m18 17.5 2-2"/><circle cx="18" cy="5" r="1.6"/>'),
+    instagram: icono('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/>'),
+    club: icono('<path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/><path d="M12 5V2.5l3 1.2-3 1.3"/>'),
+  };
+  const PESTANAS = [
+    { href: "turnos.html", texto: "Turnos", tambien: ["reserva.html"] },
+    { href: "disponibles.html", texto: "Quiero jugar" },
+    { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
+    { href: "ranking.html", texto: "Ranking" },
+    { href: "clases.html", texto: "Clases" },
+    { href: "cantina.html", texto: "Cantina" },
+    { href: "club.html", texto: "El club" },
+  ];
+  const BARRA = [
+    { href: "index.html", texto: "Inicio", icono: "inicio" },
+    { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "disponibles.html"] },
+    { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
+    { href: "clases.html", texto: "Clases", icono: "clases" },
+    { href: "ranking.html", texto: "Ranking", icono: "ranking" },
+    { href: "club.html", texto: "Club", icono: "club", tambien: ["cantina.html"] },
+  ];
+  const actual = location.pathname.split("/").pop() || "index.html";
+  const marca = (t) => (t.href === actual || (t.tambien || []).includes(actual) ? 'aria-current="page"' : "");
+
+  // Si hay una sesión guardada se deja el lugar del avatar, para no mostrar "Ingresar" un instante a quien ya entró.
+  let conSesion = false, conPanel = false;
+  try {
+    conSesion = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k) || k === "rp-demo-sesion");
+    conPanel = conSesion && localStorage.getItem("rp-con-panel") === "1";
+  } catch {}
+
+  lugar.outerHTML = `
+    <header class="header">
+      <div class="contenedor header__fila">
+        <a class="marca" href="index.html" aria-label="Rincón Pádel - inicio">
+          <img src="assets/logo-chico.webp" alt="" width="44" height="44">
+          <span class="marca__nombre">RINCÓN <span>PÁDEL</span></span>
+        </a>
+        <div class="header__derecha">
+          <button class="header__instalar" type="button" data-instalar hidden aria-label="Instalar la app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>App</span></button>
+          <a class="header__ig" href="https://www.instagram.com/rinconpadel.vg/" target="_blank" rel="noopener" aria-label="Instagram de Rincón Pádel">${I.instagram}</a>
+          <a class="header__panel ${conPanel ? "" : "oculto"}" id="btn-panel" href="admin.html">Panel</a>
+          ${conSesion
+            ? '<a class="header__cuenta" id="btn-cuenta" href="mi-cuenta.html" aria-label="Mi cuenta"><span class="avatar avatar--espera" aria-hidden="true"></span></a>'
+            : '<a class="header__cuenta" id="btn-cuenta" href="login.html">Ingresar</a>'}
+        </div>
+      </div>
+      <nav class="contenedor pestanas" aria-label="Secciones">
+        ${PESTANAS.map((t) => `<a class="pestana" href="${t.href}" ${marca(t)}>${t.texto}</a>`).join("")}
+      </nav>
+    </header>
+    <nav class="barra-app" aria-label="Secciones">
+      ${BARRA.map((t) => `<a href="${t.href}" ${marca(t)}>${I[t.icono]}<span>${t.texto}</span></a>`).join("")}
+    </nav>`;
+})();

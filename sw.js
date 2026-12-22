@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v56";
+const VERSION = "rp-v57";
 const FUENTES = "rp-fuentes";
 const ESPERA = 2500; // más que esto y se usa la copia
 
@@ -21,6 +21,7 @@ const PANEL = [
   "/js/asistente.js",
   "/js/auth.js",
   "/js/bienvenida-estado.js",
+  "/js/cabecera.js",
   "/js/club-info.js",
   "/js/componentes/avisoNovedades.js",
   "/js/componentes/campanita.js",
@@ -161,7 +162,7 @@ const ESTATICOS = [
   "/assets/cantina/sprite-125.webp",
   "/assets/cantina/stella.webp",
   "/assets/cantina/tostados.webp",
-  "/assets/logo.webp", "/assets/icons/icon-192.png", "/assets/icons/icon-192-any.png",
+  "/assets/logo.webp", "/assets/logo-chico.webp", "/assets/icons/icon-192.png", "/assets/icons/icon-192-any.png",
 ];
 
 self.addEventListener("install", (e) => {
