@@ -19,7 +19,7 @@ let cont = null, pedido = 0;
 
 export async function pestañaConsumos(panel) {
   st.periodo.ancla = S.hoyDeTurnos(); // a la 1 de la mañana sigue siendo la noche de ayer
-  panel.innerHTML = `<section class="cob">
+  panel.innerHTML = `<section class="cob cn-panel">
     <div class="al-cabecera"><div><h2 style="margin:0">Consumos</h2><p class="texto-suave" style="margin:2px 0 0;font-size:.88rem">Cantina y artículos: anotá, dividí la cuenta y marcá quién pagó. Solo lo ves vos.</p></div>
       <div class="al-cabecera__btns"><button type="button" class="btn btn--primario btn--chico" data-persona>+ A una persona</button><button type="button" class="btn btn--secundario btn--chico" data-torneo>🏆 En un torneo</button></div></div>
     <div class="segmentado cn-vistas" role="group" aria-label="Qué ver">${[["cuentas", "Cuentas"], ["historial", "Historial"], ["deben", "Deben"], ["menu", "Productos"]].map(([k, t]) => `<button type="button" data-vista="${k}">${t}</button>`).join("")}</div>

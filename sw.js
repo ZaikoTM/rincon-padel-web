@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v54";
+const VERSION = "rp-v55";
 const FUENTES = "rp-fuentes";
 const ESPERA = 2500; // más que esto y se usa la copia
 

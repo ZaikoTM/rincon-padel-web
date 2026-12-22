@@ -100,15 +100,16 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
     const globo = (n) => (n ? `<b class="cn-globo">${n}</b>` : "");
     const producto = (p) => {
       const promo = p.promo_cantidad ? `${p.promo_cantidad} por ${formatoPesos(p.promo_precio)}` : "";
-      if (!p.sabores?.length) return `<button type="button" class="cn-prod" data-mas="${p.id}">${globo(cuantos(p))}${imagenProducto(p, "cn-prod__img")}<span class="cn-prod__txt"><b>${escapar(p.nombre)}</b><span>${plata(p.precio)}${p.detalle ? ` · ${escapar(p.detalle)}` : ""}</span>${promo ? `<span>${promo}</span>` : ""}</span></button>`;
+      if (!p.sabores?.length) return `<button type="button" class="cn-prod" data-mas="${p.id}">${globo(cuantos(p))}${imagenProducto(p, "cn-prod__img")}<span class="cn-prod__txt"><b>${escapar(p.nombre).replace(/ (L|ml)$/, "&nbsp;$1")}</b><span>${plata(p.precio)}${p.detalle ? ` · ${escapar(p.detalle)}` : ""}</span>${promo ? `<span>${promo}</span>` : ""}</span></button>`;
       return `<div class="cn-prod cn-prod--sabores"><div class="cn-prod__cab">${imagenProducto(p, "cn-prod__img")}<span class="cn-prod__txt"><b>${escapar(p.nombre)}</b><span>${plata(p.precio)} c/u${promo ? ` · ${promo}, mezclando gustos` : ""}</span></span></div>
         ${p.sabores.map((s) => `<div class="cn-sabor"><button type="button" class="cn-sabor__uno" data-mas="${p.id}" data-sabor="${escapar(s)}">${globo(cuantos(p, s))}${escapar(s)}</button>${p.promo_cantidad ? `<button type="button" class="cn-sabor__pack" data-mas="${p.id}" data-sabor="${escapar(s)}" data-n="${p.promo_cantidad}" aria-label="Sumar ${p.promo_cantidad} de ${escapar(s)}">+${p.promo_cantidad}</button>` : ""}</div>`).join("")}</div>`;
     };
     const activos = menu.filter((p) => p.activo !== false);
     const chip = (id, t) => `<button type="button" class="chip-btn" data-quien="${id}" aria-pressed="${id === quien}">${escapar(t)}</button>`;
-    const pide = `<div class="cn-pide"><h4 class="cn-tit">¿Quién lo pide?</h4><div class="cn-quienes">${chip("", paraTodos)}${cuenta.personas.map((p) => chip(p.id, p.nombre)).join("")}<button type="button" class="chip-btn" data-persona>+ Escribir nombre</button></div></div>
+    const pide = `<div class="cn-pide"><h4 class="cn-tit">¿Quién lo pide?</h4><div class="cn-quienes">${chip("", paraTodos)}${cuenta.personas.map((p) => chip(p.id, p.nombre)).join("")}<button type="button" class="chip-btn" data-persona>+ Escribir nombre</button></div>
+      <div class="cn-rubros" role="group" aria-label="Ir a">${S.CATEGORIAS.filter(([k]) => activos.some((p) => p.categoria === k)).map(([k, t]) => `<button type="button" class="chip-btn" data-rubro="${k}">${t.replace("Artículos deportivos", "Artículos")}</button>`).join("")}</div></div>
       <button type="button" class="btn btn--secundario btn--bloque" data-libre>✏️ Algo que no está en la lista</button>`;
-    return pide + S.CATEGORIAS.map(([k, t]) => { const ps = activos.filter((p) => p.categoria === k); return ps.length ? `<h4 class="cn-tit">${t}</h4><div class="cn-menu">${ps.map(producto).join("")}</div>` : ""; }).join("");
+    return pide + S.CATEGORIAS.map(([k, t]) => { const ps = activos.filter((p) => p.categoria === k); return ps.length ? `<h4 class="cn-tit" data-de="${k}">${t}</h4><div class="cn-menu">${ps.map(producto).join("")}</div>` : ""; }).join("");
   };
 
   const htmlItem = (i) => {
@@ -157,7 +158,13 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
       <div class="carga-clases__pie cn-pie">${pie}</div>`;
   }
 
-  function pintarAca() { const arriba = m.nodo.scrollTop; pintar(); m.nodo.scrollTop = arriba; }
+  function pintarAca() { 
+    const fila = () => cuerpo.querySelector(".cn-pide .cn-quienes");
+    const arriba = m.nodo.scrollTop, corrida = fila()?.scrollLeft || 0;
+    pintar();
+    m.nodo.scrollTop = arriba;
+    if (fila()) fila().scrollLeft = corrida;
+  }
   function tocar({ producto, sabor, cantidad }) {
     const x = { producto, sabor, quien, cantidad: 0 }, k = claveDe(x);
     if (!carrito.has(k)) carrito.set(k, x);
@@ -178,6 +185,11 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
     const d = b.dataset;
     if (d.mas) {
       tocar({ producto: menu.find((p) => p.id === d.mas), sabor: d.sabor || null, cantidad: Number(d.n) || 1 });
+      return;
+    }
+    if (d.rubro) {
+      const fijo = cuerpo.querySelector(".cn-pide");
+      m.nodo.scrollBy({ top: cuerpo.querySelector(`[data-de="${d.rubro}"]`).getBoundingClientRect().top - fijo.getBoundingClientRect().bottom, behavior: "smooth" });
       return;
     }
     if ("quien" in d) { quien = d.quien; return pintarAca(); }

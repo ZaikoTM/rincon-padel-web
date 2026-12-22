@@ -1395,7 +1395,7 @@ main h1 { scroll-margin-top: 140px; }
 .cobro p { margin: 0; }
 .cobro__monto { display: flex; align-items: baseline; gap: 10px; }
 .cobro__monto strong { font-size: 1.7rem; color: var(--verde); }
-.cobro__formas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cobro__formas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cobro__forma { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--borde); border-radius: 14px; background: rgba(255, 255, 255, .04); color: var(--texto); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
 .cobro__forma:hover, .cobro__forma:focus-visible, .cobro__forma[aria-pressed="true"] { border-color: var(--verde); background: rgba(91, 227, 58, .12); }
 .cobro__forma--mixto { grid-column: 1 / -1; }
@@ -2247,7 +2247,10 @@ main > .turnos-cab { margin-bottom: 12px; }
 
 /* ---------- Consumos de la cantina (panel) ---------- */
 .cn-vistas { margin: 14px 0; }
-.cn-vistas button { flex: 1; padding-inline: 6px; }
+.cn-vistas { display: flex; }
+.cn-vistas button { flex: 1 1 auto; min-height: 42px; padding-inline: 4px; }
+/* Botones cómodos para el dedo en el panel de Consumos y en la cuenta. */
+.cn-panel .btn--chico, .cn-panel .rk-chip, .cn-panel .cob-pago, .cn .btn--chico { min-height: 42px; }
 .cn-tit { margin: 16px 0 8px; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-suave); }
 .cn-de { margin: 0 0 4px; }
 .cn-cuenta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
@@ -2261,7 +2264,7 @@ button.cn-prod:active, .cn-sabor button:active { border-color: var(--verde); bac
 .cn-prod span { font-size: .8rem; color: var(--texto-suave); }
 .cn-prod--sabores { grid-column: 1 / -1; display: grid; gap: 6px; }
 .cn-prod__cab { display: flex; gap: 8px; align-items: center; }
-.cn-prod__txt { display: grid; gap: 1px; min-width: 0; }
+.cn-prod__txt { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .cn-prod__img { flex: none; width: 40px; height: 40px; }
 .cn-prod__img svg, .cn-prod__img img, .prod-img svg, .prod-img img, .ct-prod__img svg, .ct-prod__img img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .cn-mov { width: 100%; border: 0; border-top: 1px solid rgba(255, 255, 255, .07); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -2276,8 +2279,15 @@ button.cn-prod:active, .cn-sabor button:active { border-color: var(--verde); bac
 .contorno__area canvas { display: block; max-width: 100%; max-height: 58vh; touch-action: none; cursor: crosshair; }
 .cn-pide { position: sticky; top: -1px; z-index: 3; margin: 0 -2px 12px; padding: 2px 2px 10px; background: var(--superficie); border-bottom: 1px solid var(--borde); }
 .cn-pide .cn-tit { margin-top: 6px; }
+/* En una sola fila que se corre con el dedo: con muchos nombres no tapa los productos. */
+.cn-pide .cn-quienes, .cn-rubros { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cn-pide .cn-quienes::-webkit-scrollbar, .cn-rubros::-webkit-scrollbar { display: none; }
+.cn-pide .chip-btn { flex: none; }
+.cn-rubros { margin-top: 8px; }
+.cn-rubros .chip-btn { flex: 1 0 auto; min-height: 38px; padding-inline: 8px; border-style: dashed; }
 .cn-tocados { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow-y: auto; }
-.cn-tocado { min-height: 34px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font: inherit; font-size: .82rem; cursor: pointer; }
+@media (max-width: 600px) { .cn-tocados { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .cn-tocado { flex: none; } }
+.cn-tocado { min-height: 40px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font: inherit; font-size: .82rem; cursor: pointer; }
 .cn-tocado small { color: var(--verde); }
 .cn-guardar { display: flex; gap: 10px; align-items: flex-start; }
 .cn-guardar input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
@@ -2296,8 +2306,8 @@ button.cn-prod:active, .cn-sabor button:active { border-color: var(--verde); bac
 .cn-item__monto { min-width: 66px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cn-cant { display: flex; align-items: center; gap: 4px; }
 .cn-cant b { min-width: 22px; text-align: center; }
-.cn-cant button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font-size: 1.15rem; cursor: pointer; touch-action: manipulation; }
-.cn-reparto { min-height: 34px; padding: 4px 0; border: 0; background: none; color: var(--verde); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.cn-cant button { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font-size: 1.15rem; cursor: pointer; touch-action: manipulation; }
+.cn-reparto { min-height: 42px; padding: 4px 0; border: 0; background: none; color: var(--verde); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
 .cn-quienes, .cn-entre { display: flex; flex-wrap: wrap; gap: 8px; }
 .cn-quienes .chip-btn, .cn-entre .chip-btn { min-height: 42px; min-width: 42px; }
 .cn-personas { display: grid; gap: 8px; margin-top: 10px; }
@@ -2308,19 +2318,30 @@ button.cn-prod:active, .cn-sabor button:active { border-color: var(--verde); bac
 .cn-persona input { background: var(--negro); color: var(--texto); border: 1px solid var(--borde); border-radius: 10px; font: inherit; flex: 1 1 110px; width: 0; min-width: 0; min-height: 40px; padding: 8px 10px; }
 .cn-persona small { flex-basis: 100%; color: var(--texto-suave); }
 .cn-persona__ok { font-weight: 700; font-size: .88rem; color: var(--verde); }
-.cn-x { width: 34px; height: 40px; border: 0; background: none; color: var(--texto-suave); cursor: pointer; }
+.cn-x { width: 40px; height: 42px; border: 0; background: none; color: var(--texto-suave); cursor: pointer; }
 .cn-ayuda { margin: 8px 0 0; font-size: .82rem; }
-.cn-borrar { display: block; margin: 14px 0 0; }
+.cn-borrar { display: block; min-height: 42px; margin: 14px 0 0; }
 .cn .cn-pie { display: grid; gap: 8px; margin-top: 14px; background: var(--superficie); border-top: 1px solid var(--borde); }
 .cn .cn-pie .cob-total { margin: 0; }
 .cj-ancha { overflow-x: auto; }
 @media (max-width: 460px) { .cj-ancha .cj-tabla { font-size: .8rem; } .cj-ancha .cj-tabla th, .cj-ancha .cj-tabla td { padding-left: 5px; } }
 
+@media (max-width: 345px) {
+  .cn-vistas button { font-size: .82rem; }
+  .cobro__forma { padding-inline: 8px; gap: 6px; font-size: .86rem; }
+  .cn-prod { gap: 6px; padding-inline: 7px; }
+  .cn-prod b { font-size: .88rem; }
+  .cn-prod__img { width: 32px; }
+  .cn-item__fila { flex-wrap: wrap; gap: 4px 10px; }
+  .cn-item__txt { flex-basis: 100%; }
+  .cn-item__monto { margin-left: auto; }
+}
+
 /* ---------- Cantina y artículos deportivos (página pública) ---------- */
 .ct-atajos { display: flex; flex-wrap: wrap; gap: 8px; }
-.ct-atajos a { text-decoration: none; }
+.ct-atajos a { display: inline-flex; align-items: center; min-height: 42px; padding-inline: 15px; text-decoration: none; }
 .ct-rubro { scroll-margin-top: 110px; }
-.ct-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; }
+.ct-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(155px, 50% - 6px), 1fr)); gap: 12px; }
 .ct-prod { display: flex; flex-direction: column; border-radius: 18px; border: 1px solid #222; background: linear-gradient(160deg, #171717, #0c0c0c); overflow: hidden; transition: transform .25s, border-color .25s; }
 .ct-prod:hover { transform: translateY(-3px); border-color: rgba(91, 227, 58, .5); }
 .ct-prod__img { display: block; height: 138px; padding: 16px; background: radial-gradient(circle at 50% 45%, rgba(91, 227, 58, .16), transparent 68%); }

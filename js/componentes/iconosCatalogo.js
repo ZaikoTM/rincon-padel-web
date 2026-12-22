@@ -99,10 +99,10 @@ export const DIBUJOS = {
 
 const dibujo = (p) => (DIBUJOS[p.icono] || DIBUJOS[p.categoria] || DIBUJOS.comida)[1];
 
-/** Imagen de un producto: la propia si tiene, si no el dibujo. */
+/** Imagen de un producto: la propia si tiene, si no el dibujo. En la página pública se baja recién al acercarse; en la cuenta no, porque se redibuja con cada toque. */
 export function imagenProducto(p, clase = "prod-img") {
   const url = urlImagenSegura(p.imagen_url);
-  return `<span class="${clase}">${url ? `<img src="${escapar(url)}" alt="" loading="lazy" decoding="async" data-dibujo="${escapar(p.icono || p.categoria || "")}">` : dibujo(p)}</span>`;
+  return `<span class="${clase}">${url ? `<img src="${escapar(url)}" alt="" loading="lazy" decoding="async" data-dibujo="${escapar(p.icono || p.categoria || "")}">` : clase === "ct-prod__img" ? dibujo(p).replace("<img ", `<img loading="lazy" `) : dibujo(p)}</span>`;
 }
 
 // Si la imagen propia no llega (sin internet, borrada), queda el dibujo.
