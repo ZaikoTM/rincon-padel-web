@@ -41,7 +41,7 @@ export const claseDeReserva = (r) => {
 export const claseDeFijo = (f, fecha, inicio) => ({ reserva_id: null, fijo_id: f.id, fecha, nombre: f.nombre, inicio, alumno_id: null, grupo_id: null });
 export const claveDe = (clase) => claveClase({ ...clase, concepto: "clase" });
 
-const cobrosDeClase = (clase) => repo.listar(TABLA, { eq: clase.reserva_id ? { reserva_id: clase.reserva_id } : { fijo_id: clase.fijo_id, fecha: clase.fecha } });
+export const cobrosDeClase = (clase) => repo.listar(TABLA, { eq: clase.reserva_id ? { reserva_id: clase.reserva_id } : { fijo_id: clase.fijo_id, fecha: clase.fecha } });
 
 /** Clases ya dadas entre dos fechas a las que todavía no se les anotó el cobro. */
 export async function clasesSinRegistrar(desde, hasta, cobros) {

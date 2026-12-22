@@ -26,9 +26,9 @@ import { FORMAS_PAGO, montoSaldo, textoSaldo, totalesPorForma } from "../padel/p
 import { abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
 import * as Consumos from "../servicios/consumos.js";
 import { abrirCuentaConsumo, nuevaEnTorneo, resumenConsumo } from "../componentes/cuentaConsumo.js";
-import { cancelacionesEntre, quitarLluvia, reponer } from "../servicios/cancelaciones.js";
+import { cancelacionesEntre, motivosDeReservas, quitarLluvia, reponer } from "../servicios/cancelaciones.js";
 import { motivoDe, suspendidosDelDia, textoMotivo } from "../padel/cancelaciones.js";
-import { abrirLluvia, abrirMotivo } from "../componentes/motivoCancelacion.js";
+import { abrirLluvia, abrirMotivo, claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
 import { encender, estadoSinc } from "../offline/sinc.js";
 import { abrirPendientes, montarEstadoSinc } from "../componentes/estadoSinc.js";
 import { estadoPush, activarPush, desactivarPush, probarPush } from "../push.js";
@@ -242,11 +242,11 @@ function itemAgenda(i, clases, consumo) {
     const r = i.ref, sena = !i.fijo && r.tipo !== "clase" && r.sena_pagada;
     return `<article class="ag-item ag-item--suspendido">${hora}
       <div class="ag-cuerpo">
-        <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--suspendido">${i.fijo ? "No viene" : "Suspendido"}</span>${sinSubir(i.baja || i.ref)}</div>
+        <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--suspendido">${r.tipo === "clase" ? "Clase cancelada" : i.fijo ? "No viene" : "Cancelado"}</span>${sinSubir(i.baja || i.ref)}</div>
         <div class="ag-datos"><span class="ag-motivo">${motivoDe(i.baja?.motivo).icono} ${escapar(textoMotivo(i.baja))}</span>
           <span>${i.tomado ? "Otra persona tomó el horario" : i.cerrado ? "Cerrado en la web" : "Libre en la web"}</span>${r.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(r.celular)}</a>` : ""}
           ${sena ? `<span class="ag-plata ag-plata--cobrar">Había pagado ${formatoPesos(r.saldo_cobrado ? r.precio_total : r.sena)}</span>` : ""}</div>
-        <div class="ag-acciones"><button class="btn btn--secundario btn--chico" data-motivo-de="${i.id}">${i.baja ? "Cambiar motivo" : "Poner motivo"}</button>${i.tomado ? "" : `<button class="btn btn--fantasma btn--chico" data-reponer="${i.id}">Deshacer: sí viene</button>`}</div>
+        <div class="ag-acciones"><button class="btn btn--secundario btn--chico" data-motivo-de="${i.id}">${i.baja ? "Cambiar motivo" : "Poner motivo"}</button>${i.tomado ? "" : `<button class="btn btn--fantasma btn--chico" data-reponer="${i.id}">${r.tipo === "clase" ? "Deshacer: sí se da" : "Deshacer: sí viene"}</button>`}</div>
       </div></article>`;
   }
   const cantina = i.tipo === "bloqueo" ? null : resumenConsumo(consumo.get(i.ref.id));
@@ -258,7 +258,7 @@ function itemAgenda(i, clases, consumo) {
       <div class="ag-cuerpo">
         <div class="ag-cabeza"><h3>${escapar(f.nombre)}</h3><span class="estado estado--fijo">${f.tipo === "clase" ? "Clase fija" : "Fijo"}</span></div>
         <div class="ag-datos"><span>Todos los ${DIAS_SEMANA[f.dia_semana].toLowerCase()}</span>${f.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(f.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(f.celular)}</a>` : ""}${cobro.datos}${cantina}</div>
-        <div class="ag-acciones">${cobro.botones}${btnCantina}<button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">No viene esta semana</button></div>
+        <div class="ag-acciones">${cobro.botones}${btnCantina}<button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">${f.tipo === "clase" ? "Cancelar clase" : "No viene esta semana"}</button></div>
       </div></article>`;
   }
   if (i.tipo === "bloqueo") {
@@ -294,6 +294,7 @@ function itemAgenda(i, clases, consumo) {
         ${btnCantina}
         <button class="btn btn--${esClase ? "fantasma" : "secundario"} btn--chico" data-editar-res="${r.id}">Editar</button>
         ${esClase ? "" : `<button class="btn btn--fantasma btn--chico" data-ausente="${r.id}">No vino</button>`}
+        <button class="btn btn--fantasma btn--chico" data-suspender-res="${r.id}">${esClase ? "Cancelar clase" : "Cancelar con motivo"}</button>
         <button class="btn btn--fantasma btn--chico btn--peligro-suave" data-cancelar="${r.id}">Eliminar</button>
       </div>` : ""}
     </div>
@@ -332,6 +333,8 @@ async function accionAgenda(e, { reservas, clases, consumo, items }) {
   } else if (b.dataset.liberarFijo) {
     const i = items.find((x) => x.tipo === "fijo" && x.ref.id === b.dataset.liberarFijo);
     return abrirMotivo({ ...i, fijo: true }, fechaAgenda, pintarAgenda);
+  } else if (b.dataset.suspenderRes) {
+    return abrirMotivo({ ...items.find((x) => x.tipo === "reserva" && x.ref.id === b.dataset.suspenderRes), fijo: false }, fechaAgenda, pintarAgenda);
   } else if (b.dataset.motivoDe) {
     return abrirMotivo(items.find((x) => x.id === b.dataset.motivoDe), fechaAgenda, pintarAgenda);
   } else if (b.dataset.reponer) {
@@ -932,6 +935,7 @@ async function clases() {
       <p class="texto-suave">Clases ya confirmadas en un día y horario. Ocupan la cancha: en Turnos ese horario aparece ocupado.</p>
       <button class="btn btn--primario btn--bloque btn--grande" id="cl-cargar">+ Cargar clases</button>
       <div id="cl-lista" class="lista" style="margin-top:12px"></div>
+      <details class="al-anteriores" id="cl-antes"><summary>Clases anteriores (últimos 30 días)</summary><div class="lista" style="margin-top:10px"></div></details>
     </section>
     <section class="seccion">
       <div class="seccion__titulo"><h2>Profes y horarios para reservar online</h2><button class="btn btn--primario btn--chico" id="pr-nuevo">+ Profe</button></div>
@@ -947,6 +951,7 @@ async function clases() {
   $("#pr-nuevo").onclick = () => formProfe();
   $("#cl-cargar").onclick = () => formCargarClases();
   pintarClasesProgramadas();
+  $("#cl-antes").ontoggle = (e) => { if (e.currentTarget.open) pintarClasesAnteriores(); };
   const cont = $("#pr-lista");
   cargando(cont);
   const [profes, horarios] = await Promise.all([C.listarProfes(true), C.listarHorariosClase()]);
@@ -1000,13 +1005,15 @@ async function pintarClasesProgramadas() {
         const ini = minutosDesde(fecha, r.inicio);
         const fin = minutosDesde(fecha, r.fin);
         return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${minutosAHora(ini)} – ${minutosAHora(fin)}</span><span class="item__sub">${escapar(r.nombre)}${r.celular ? " · " + celularLegible(r.celular) : ""}${r.alumno_id ? ` · <a href="#alumnos?alumno=${r.alumno_id}">Ver ficha</a>` : r.grupo_id ? ` · <a href="#alumnos?grupo=${r.grupo_id}">Ver grupo</a>` : ""}</span><span class="cob-chips">${resumenCobroClase(cobros.filter((c) => c.reserva_id === r.id))}</span></div>
-          <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-cobro-clase="${r.id}">Cobro</button><button class="btn btn--fantasma btn--chico" data-editar-clase="${r.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-cancelar-clase="${r.id}">Eliminar</button></div></div>`;
+          <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-cobro-clase="${r.id}">Cobro</button><button class="btn btn--fantasma btn--chico" data-editar-clase="${r.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-suspender="${r.id}">Cancelar</button><button class="btn btn--fantasma btn--chico" data-cancelar-clase="${r.id}">Eliminar</button></div></div>`;
       })
       .join("")}</div>`)
     .join("");
   cont.onclick = async (e) => {
     const co = e.target.closest("[data-cobro-clase]");
     if (co) return abrirCobroClase(Cobros.claseDeReserva(lista.find((r) => r.id === co.dataset.cobroClase)), pintarClasesProgramadas);
+    const su = e.target.closest("[data-suspender]");
+    if (su) return void escucharCancelacion(su, lista, pintarClasesProgramadas);
     const ed = e.target.closest("[data-editar-clase]");
     if (ed) return formEditarReserva(lista.find((r) => r.id === ed.dataset.editarClase), pintarClasesProgramadas);
     const b = e.target.closest("[data-cancelar-clase]");
@@ -1016,6 +1023,26 @@ async function pintarClasesProgramadas() {
       pintarClasesProgramadas();
     }
   };
+}
+
+/** Clases ya pasadas: para cancelar una que no se dio (y quedó como dada) o ponerle el motivo. */
+async function pintarClasesAnteriores() {
+  const cont = $("#cl-antes > div");
+  if (!cont.children.length) cargando(cont);
+  try {
+    const lista = (await C.listarClasesAnteriores()).filter((r) => ["confirmada", "jugada", "cancelada"].includes(r.estado));
+    const motivos = await motivosDeReservas(lista.filter((r) => r.estado === "cancelada")).catch(() => new Map());
+    cont.innerHTML = lista.map((r) => {
+      const fecha = T.diaDeTurno(r.inicio), hora = (iso) => minutosAHora(minutosDesde(fecha, iso));
+      return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${etiquetaDia(fecha)}, ${hora(r.inicio)} – ${hora(r.fin)}</span><span class="item__sub">${escapar(r.nombre)}</span></div>
+        <div class="item__acciones">${r.estado === "cancelada" ? claseCancelada(r, motivos.get(r.id)) : `<button class="btn btn--secundario btn--chico" data-cobro-clase="${r.id}">Cobro</button><button class="btn btn--fantasma btn--chico" data-suspender="${r.id}">Cancelar clase</button>`}</div></div>`;
+    }).join("") || `<div class="vacio">No hubo clases en los últimos 30 días.</div>`;
+    cont.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b || escucharCancelacion(b, lista, pintarClasesAnteriores)) return;
+      if (b.dataset.cobroClase) abrirCobroClase(Cobros.claseDeReserva(lista.find((r) => r.id === b.dataset.cobroClase)), pintarClasesAnteriores);
+    };
+  } catch (e) { cartelError(cont, e, { titulo: "No pudimos cargar las clases anteriores", reintentar: pintarClasesAnteriores }); }
 }
 
 /** Editar un turno casual o una clase: día, duración, horario y datos (pensado para el celular). */

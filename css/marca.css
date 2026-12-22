@@ -2376,3 +2376,5 @@ button.cn-prod:active, .cn-sabor button:active { border-color: var(--verde); bac
 @media (max-width: 460px) { .lc-barras .barras__fila { grid-template-columns: 11.5em 1fr 1.6em; gap: 8px; } }
 .lc-turnos small { display: block; color: var(--texto-suave); }
 .lc-turnos b { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.al-clase .ag-motivo { flex-basis: 100%; font-weight: 700; text-transform: none; overflow-wrap: anywhere; }
+.al-clase .enlace-suave { text-transform: none; min-height: 32px; }

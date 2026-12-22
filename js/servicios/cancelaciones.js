@@ -4,8 +4,10 @@
  * Un turno `t` es { desde, hasta, fijo:boolean, ref } (ref = turno fijo o reserva), como en la Agenda.
  */
 import { repo } from "../datos/index.js";
+import { minutosDesde } from "../padel/tiempo.js";
+import { seSuperponen } from "../padel/disponibilidad.js";
 import { idCancelacion, idDiaLluvia, motivoDe, resumirCancelaciones } from "../padel/cancelaciones.js";
-import { listarTodo } from "./cobrosClases.js";
+import { borrarCobroClase, claseDeFijo, claseDeReserva, cobrosDeClase, listarTodo } from "./cobrosClases.js";
 import * as T from "./turnos.js";
 
 const TABLA = "cancelaciones";
@@ -15,6 +17,35 @@ export async function resumenCancelaciones(rango) {
   const [filas, fijos] = await Promise.all([cancelacionesEntre(rango.desde, rango.hasta), T.listarFijos()]);
   return resumirCancelaciones(filas, fijos, rango);
 }
+
+/** Motivos de varias reservas canceladas: Map id → cancelación. */
+export async function motivosDeReservas(reservas) {
+  if (!reservas.length) return new Map();
+  const fechas = reservas.map((r) => T.diaDeTurno(r.inicio)).sort();
+  return new Map((await cancelacionesEntre(fechas[0], fechas.at(-1))).map((c) => [c.id, c]));
+}
+
+/** Arma el `t` de una reserva fuera de la Agenda (ficha del alumno, lista de clases), con lo que haga falta para la ventana del motivo. */
+export async function turnoDeReserva(r) {
+  const fecha = T.diaDeTurno(r.inicio), desde = minutosDesde(fecha, r.inicio), hasta = minutosDesde(fecha, r.fin);
+  const t = { desde, hasta, fijo: false, ref: r, id: r.id, fecha, suspendido: r.estado === "cancelada", baja: null, cerrado: false, tomado: false };
+  if (!t.suspendido) return t;
+  const [{ ocupados, bloqueos }, [baja]] = await Promise.all([T.agendaDia(fecha), repo.listar(TABLA, { eq: { id: r.id } })]);
+  return { ...t, baja: baja || null, cerrado: bloqueos.some((b) => b.id === r.id), tomado: ocupados.some((o) => o.ref.id !== r.id && seSuperponen(desde, hasta, o.desde, o.hasta)) };
+}
+
+/** Lo anotado como cobro de una clase ([] si el turno no es una clase). */
+export async function cobrosDelTurno(t, fecha) {
+  if (t.ref.tipo !== "clase") return [];
+  return cobrosDeClase(t.fijo ? claseDeFijo(t.ref, fecha, t.desde) : claseDeReserva(t.ref));
+}
+/** Una clase que no se dio no se debe ni gasta el pack. Lo ya pagado se saca solo si se pide. */
+async function sacarCobros(t, fecha, pagados) {
+  const cobros = await cobrosDelTurno(t, fecha);
+  await borrarCobroClase(cobros.filter((c) => pagados || !c.cobrado || c.con_pack));
+}
+/** ¿Ya terminó? Entonces no tiene sentido cerrar su horario en la web. */
+export const yaPaso = (t, fecha) => minutosDesde(fecha, new Date().toISOString()) >= t.hasta;
 
 /** Crea la fila o, si ya estaba, la cambia. */
 async function anotar(id, datos) {
@@ -43,7 +74,7 @@ const fijoAhora = async (id) => {
  * El turno no se juega: libera esa fecha (fijo) o cancela la reserva, y guarda el motivo.
  * Devuelve false si se liberó pero el motivo no se pudo guardar.
  */
-export async function suspender(t, fecha, { motivo, detalle, cerrar }) {
+export async function suspender(t, fecha, { motivo, detalle, cerrar, quitarPagado = false }) {
   // Primero se cierra: así no sale el aviso de "se liberó un horario" a quien espera.
   if (cerrar) await cerrarHorario(t, fecha, motivo);
   try {
@@ -53,6 +84,7 @@ export async function suspender(t, fecha, { motivo, detalle, cerrar }) {
     if (cerrar) await T.borrarBloqueo(idCancelacion(t, fecha)).catch(() => {});
     throw e;
   }
+  await sacarCobros(t, fecha, quitarPagado).catch((e) => console.warn("[cancelaciones] cobros", e));
   try { await anotarTurno(t, fecha, { motivo, detalle }); return true; } catch (e) { console.warn("[cancelaciones]", e); return false; }
 }
 

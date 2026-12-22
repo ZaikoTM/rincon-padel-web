@@ -119,6 +119,9 @@ export async function listarClasesProgramadas() {
   return lista.filter((r) => ["confirmada", "jugada"].includes(r.estado));
 }
 
+/** Clases de los últimos `dias` días, también las canceladas, de la más nueva a la más vieja. */
+export const listarClasesAnteriores = (dias = 30) => repo.listar("reservas", { eq: { tipo: "clase" }, gte: { inicio: aISO(sumarDias(hoyAR(), -dias), 0) }, lt: { inicio: aISO(hoyAR(), 0) }, orden: "inicio", desc: true });
+
 /**
  * Carga una o varias clases el mismo día (una por cada horario de inicio elegido).
  * Revisa que la cancha esté libre en cada una; si alguna choca, no carga ninguna.

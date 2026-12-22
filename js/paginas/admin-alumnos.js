@@ -10,6 +10,8 @@ import { $, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulari
 import { cartelError } from "../errores.js";
 import { nombreLargo } from "../padel/categorias.js";
 import * as Cobros from "../servicios/cobrosClases.js";
+import { motivosDeReservas } from "../servicios/cancelaciones.js";
+import { claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
 import { claveClase } from "../padel/cobrosClases.js";
 import { abrirCobroClase, bloqueCobrosAlumno, bloqueCobrosGrupo, escucharCobros, resumenCobroClase } from "../componentes/cobroClase.js";
 
@@ -382,14 +384,18 @@ async function ficha(dueno) {
   const anteriores = planes.filter((p) => p !== activo);
   const progreso = A.progresoGolpes(semanas);
   const ahora = new Date();
-  const futuras = clases.filter((r) => new Date(r.inicio) > ahora);
-  const pasadas = clases.filter((r) => new Date(r.inicio) <= ahora).reverse();
+  const enPie = clases.filter((r) => r.estado !== "cancelada");
+  const canceladas = clases.filter((r) => r.estado === "cancelada").reverse();
+  const motivos = await motivosDeReservas(canceladas).catch((e) => { console.warn("[cancelaciones]", e); return new Map(); });
+  const futuras = enPie.filter((r) => new Date(r.inicio) > ahora);
+  const pasadas = enPie.filter((r) => new Date(r.inicio) <= ahora).reverse();
   const estaSemana = A.lunesDe();
   const semanaActual = semanas.find((s) => s.semana === estaSemana);
   const av = Math.round(A.avancePlan(activo) * 100);
   const cobrosDe = (r) => (cobros || []).filter((c) => claveClase(c) === "r:" + r.id);
   const filaClase = (r, pasada) => `<div class="al-clase${pasada ? " al-clase--pasada" : ""}"><b>${escapar(fechaHoraClase(r.inicio))}</b><span>${r.duracion_min} min</span>
-    <span class="cob-chips">${resumenCobroClase(cobrosDe(r))}</span><button type="button" class="enlace-suave" data-cobro-clase="${r.id}">${cobrosDe(r).length ? "Ver cobro" : "Anotar cobro"}</button></div>`;
+    <span class="cob-chips">${resumenCobroClase(cobrosDe(r))}</span><button type="button" class="enlace-suave" data-cobro-clase="${r.id}">${cobrosDe(r).length ? "Ver cobro" : "Anotar cobro"}</button><button type="button" class="enlace-suave" data-suspender="${r.id}">Cancelar clase</button></div>`;
+  const filaCancelada = (r) => `<div class="al-clase al-clase--pasada"><b>${escapar(fechaHoraClase(r.inicio))}</b>${claseCancelada(r, motivos.get(r.id))}</div>`;
 
   panelRef.innerHTML = `
     <section class="al al-ficha">
@@ -468,6 +474,7 @@ async function ficha(dueno) {
         <div class="al-bloque__tit"><h3>🎾 Clases</h3><a class="btn btn--secundario btn--chico" href="#clases">Cargar clases</a></div>
         ${futuras.length ? `<div class="al-clases">${futuras.map((r) => filaClase(r)).join("")}</div>` : `<p class="texto-suave" style="margin:0">No tiene clases próximas. Al cargar clases, elegí ${alumno ? "este alumno" : "este grupo"} en la lista.</p>`}
         ${pasadas.length ? `<details class="al-anteriores"><summary>Clases anteriores (${pasadas.length})</summary><div class="al-clases">${pasadas.map((r) => filaClase(r, true)).join("")}</div></details>` : ""}
+        ${canceladas.length ? `<details class="al-anteriores"><summary>Clases canceladas (${canceladas.length})</summary><div class="al-clases">${canceladas.map(filaCancelada).join("")}</div></details>` : ""}
       </div>
     </section>`;
 
@@ -499,6 +506,7 @@ async function ficha(dueno) {
     if (!b) return;
     const d = b.dataset;
     if (await escucharCobros(b, { cobros: cobros || [], alumno, alCambiar: volverAFicha })) return;
+    if (escucharCancelacion(b, clases, volverAFicha)) return;
     if (d.cobroClase) return abrirCobroClase(Cobros.claseDeReserva(clases.find((r) => r.id === d.cobroClase)), volverAFicha);
     if (d.irGrupo) return ficha({ grupo_id: d.irGrupo });
     if (d.irAlumno) return ficha({ alumno_id: d.irAlumno });

@@ -10,14 +10,15 @@ import { diaSemana, sumarDias } from "./tiempo.js";
 /** `cierra`: por ese motivo no puede jugar nadie, así que se propone cerrar el horario en la web. */
 export const MOTIVOS = [
   { id: "lluvia", texto: "Lluvia", icono: "🌧️", cierra: true },
-  { id: "cliente", texto: "Canceló el cliente", icono: "🙋" },
+  { id: "cliente", texto: "Canceló el cliente", enClase: "Canceló el alumno", icono: "🙋" },
   { id: "sin_aviso", texto: "No avisó", icono: "🔕" },
   { id: "club", texto: "Feriado o club cerrado", icono: "🔒", cierra: true },
   { id: "otro", texto: "Otro motivo", icono: "✏️" },
 ];
 export const motivoDe = (id) => MOTIVOS.find((m) => m.id === id) || { id: null, texto: "Sin motivo", icono: "❔" };
+export const nombreMotivo = (id, clase = false) => { const m = motivoDe(id); return (clase && m.enClase) || m.texto; };
 /** "Lluvia", "Canceló el cliente · se lesionó"… */
-export const textoMotivo = (c) => (c ? [motivoDe(c.motivo).texto, c.detalle].filter(Boolean).join(" · ") : "Sin motivo");
+export const textoMotivo = (c) => (c ? [nombreMotivo(c.motivo, c.clase), c.detalle].filter(Boolean).join(" · ") : "Sin motivo");
 
 /** La cancelación de un turno tiene siempre el mismo id. El horario cerrado en la web (bloqueo) usa ese mismo id. */
 export const idCancelacion = (t, fecha) => (t.fijo ? idCuentaFijo(t.ref.id, fecha) : t.ref.id);

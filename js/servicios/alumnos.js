@@ -90,8 +90,8 @@ export function progresoGolpes(semanas) {
   }).filter((g) => g.valores.length);
 }
 
-/** Clases (reservas tipo clase) de un alumno o grupo, pasadas y futuras. */
+/** Clases (reservas tipo clase) de un alumno o grupo: pasadas, futuras y canceladas. */
 export async function clasesDe(dueno) {
   const lista = await repo.listar("reservas", { eq: { tipo: "clase", ...(dueno.alumno_id ? { alumno_id: dueno.alumno_id } : { grupo_id: dueno.grupo_id }) }, orden: "inicio" });
-  return lista.filter((r) => ["confirmada", "jugada"].includes(r.estado));
+  return lista.filter((r) => ["confirmada", "jugada", "cancelada"].includes(r.estado));
 }
