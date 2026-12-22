@@ -11,6 +11,7 @@ import { listarAlumnos, listarGrupos, listarMiembros, nombreAlumno, porNombre } 
 import { listarPreciosClases } from "./preciosClases.js";
 import { INICIO_COBROS, cobroEnRango } from "../padel/periodos.js";
 import { claveClase, esGrupoNinos, etiquetaTipo, mesDe, precioPack, precioPara } from "../padel/cobrosClases.js";
+import { repartirMonto } from "../padel/pagos.js";
 
 const TABLA = "clase_cobros";
 const TANDA = 1000; // la base devuelve como mucho 1000 filas por pedido
@@ -109,6 +110,16 @@ export async function prepararCobro(clase) {
 
 const momento = (fila, antes) => (!fila.cobrado ? null : antes?.cobrado ? antes.cobrado_en : new Date().toISOString());
 
+/**
+ * Cómo pagó, para guardar. Las columnas van solo si hay algo que anotar o que limpiar:
+ * así se puede seguir cobrando aunque falte correr el SQL que las crea.
+ */
+function columnasPago({ cobrado, monto, pagos, destino }, antes) {
+  const reparto = cobrado ? repartirMonto(Number(monto) || 0, pagos) : {};
+  const p = Object.keys(reparto).length ? reparto : null, d = p && destino ? destino : null;
+  return { ...(p || antes?.pagos ? { pagos: p } : {}), ...(d || antes?.destino ? { destino: d } : {}) };
+}
+
 /** Guarda quiénes tomaron la clase, cuánto paga cada uno y quién ya pagó. */
 export async function guardarCobroClase(clase, { precio, precios, filas, guardados }) {
   const ids = filas.map((f) => f.alumno_id).filter(Boolean);
@@ -122,6 +133,7 @@ export async function guardarCobroClase(clase, { precio, precios, filas, guardad
   const armar = (f, antes) => ({
     ...comunes, alumno_id: f.alumno_id || null, nombre: f.nombre || "", con_pack: !!f.con_pack, monto: f.con_pack ? 0 : f.monto,
     cobrado: f.con_pack || !!f.cobrado, cobrado_en: f.con_pack ? null : momento(f, antes),
+    ...columnasPago(f.con_pack ? {} : f, antes),
   });
   // El que marca "Pack" y todavía no lo tiene anotado este mes queda con el pack por cobrar.
   const mes = mesDe(clase.fecha);
@@ -148,13 +160,17 @@ export async function borrarCobroClase(guardados) {
   for (const g of guardados) await repo.borrar(TABLA, g.id);
 }
 
-export const marcarCobrado = (id, cobrado = true) => repo.actualizar(TABLA, id, { cobrado, cobrado_en: cobrado ? new Date().toISOString() : null });
-export async function marcarVarios(cobros) {
-  for (const c of cobros) if (!c.cobrado) await marcarCobrado(c.id);
+/** Marca un cobro como pagado con su forma de pago, la corrige, o lo vuelve a dejar sin cobrar (pago = null). */
+export const marcarCobrado = (c, pago) => repo.actualizar(TABLA, c.id, {
+  cobrado: !!pago, cobrado_en: pago ? momento({ cobrado: true }, c) : null, ...columnasPago({ ...pago, cobrado: !!pago, monto: c.monto }, c),
+});
+/** Cobra varios juntos con la misma forma de pago. */
+export async function marcarVarios(cobros, pago) {
+  for (const c of cobros) if (!c.cobrado) await marcarCobrado(c, pago);
 }
 
 /** Pack mensual de niños: una fila por alumno y mes, con el precio de la lista. */
-export async function guardarPack({ alumno_id, nombre, mes, precios, monto = null, cobrado }) {
+export async function guardarPack({ alumno_id, nombre, mes, precios, monto = null, cobrado, pago = null }) {
   const p = precioPack(precios);
   if (monto === null && !p) throw new Error("No hay un pack mensual en la lista de precios. Cargalo en Panel → Clases → Precios.");
   const ya = await repo.listar(TABLA, { eq: { concepto: "pack", alumno_id, fecha: mesDe(mes) } });
@@ -162,6 +178,7 @@ export async function guardarPack({ alumno_id, nombre, mes, precios, monto = nul
   return repo.insertar(TABLA, {
     concepto: "pack", reserva_id: null, fijo_id: null, fecha: mesDe(mes), grupo_id: null, alumno_id, nombre, precio_clase_id: p?.id || null, categoria: "ninos",
     tipo: p?.nombre || "Pack mensual", monto: monto ?? p.precio, con_pack: false, cobrado: !!cobrado, cobrado_en: cobrado ? new Date().toISOString() : null,
+    ...columnasPago({ ...pago, cobrado, monto: monto ?? p.precio }),
   });
 }
 

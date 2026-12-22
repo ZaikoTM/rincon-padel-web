@@ -23,7 +23,7 @@ export function sePuedeAnotar(accion, tabla, valores) {
 /** Lo que la base completa sola al crear una fila (la copia local lo necesita igual). */
 export const POR_DEFECTO = {
   reservas: { tipo: "turno", canal: "web", estado: "pendiente_pago", perfil_id: null, celular: null, alumno_id: null, grupo_id: null, precio_total: 0, sena: 0, sena_pagada: false, sena_forma: null, saldo_cobrado: false, saldo_pagos: null, vence_retencion: null, notas: null },
-  clase_cobros: { concepto: "clase", reserva_id: null, fijo_id: null, grupo_id: null, alumno_id: null, con_pack: false, cobrado: false, cobrado_en: null },
+  clase_cobros: { concepto: "clase", reserva_id: null, fijo_id: null, grupo_id: null, alumno_id: null, con_pack: false, cobrado: false, cobrado_en: null, pagos: null, destino: null },
   bloqueos: { motivo: null, etiqueta: null, torneo_id: null },
   alumnos: { activo: true },
   consumos: { reserva_id: null, fijo_id: null, torneo_id: null, torneo_nombre: null, celular: null, hora: null, personas: [], paga_despues: false },

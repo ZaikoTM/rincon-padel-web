@@ -2,6 +2,8 @@
  * RINCÓN PÁDEL — padel/cobrosClases.js
  * Reglas puras del cobro de clases: qué precio de la lista corresponde y resúmenes por alumno.
  */
+import { FORMAS_PAGO, SIN_DETALLAR, llevaDestino, repartirMonto, textoForma } from "./pagos.js";
+
 const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export const esPack = (p) => /pack|mensual/.test(sinTildes(p?.nombre));
@@ -61,3 +63,29 @@ export function porAlumno(cobros, hoy, nombreActual = () => null) {
     .map((a) => ({ ...a, ...totales(a.cobros, hoy), clases: a.cobros.filter((c) => c.concepto !== "pack").length, cobros: a.cobros.sort((x, y) => y.fecha.localeCompare(x.fecha)) }))
     .sort((a, b) => b.pendiente - a.pendiente || a.nombre.localeCompare(b.nombre, "es"));
 }
+
+/** Lo cobrado de una clase o un pack por forma de pago: { forma: monto }. */
+export function repartoCobro(c) {
+  const monto = Number(c.monto) || 0;
+  if (!c.cobrado || c.con_pack || monto <= 0) return {};
+  const reparto = repartirMonto(monto, c.pagos);
+  return Object.keys(reparto).length ? reparto : { [SIN_DETALLAR]: monto };
+}
+
+/** "Efectivo", "Efectivo + Transferencia a Augusto" o "" si no se anotó. */
+export function textoPago(c) {
+  const formas = Object.keys(repartoCobro(c)).filter((id) => id !== SIN_DETALLAR);
+  return formas.map(textoForma).join(" + ") + (formas.length && c.destino ? ` a ${c.destino}` : "");
+}
+
+/** Total cobrado por forma de pago: [{ id, texto, monto }], solo las que tienen algo. */
+export function formasDeCobros(cobros) {
+  const total = {};
+  for (const c of cobros) for (const [id, monto] of Object.entries(repartoCobro(c))) total[id] = (total[id] || 0) + monto;
+  return [...FORMAS_PAGO.map((f) => f.id), SIN_DETALLAR].filter((id) => total[id]).map((id) => ({ id, texto: textoForma(id), monto: total[id] }));
+}
+
+/** Lo que fue a la cuenta de alguien: [{ destino, monto }]. En un combinado cuenta solo la parte transferida. */
+export const transferidoEnClases = (cobros) => cobros.filter((c) => c.destino)
+  .map((c) => ({ destino: c.destino, monto: Object.entries(repartoCobro(c)).reduce((s, [f, m]) => s + (llevaDestino(f) ? m : 0), 0) }))
+  .filter((x) => x.monto > 0);

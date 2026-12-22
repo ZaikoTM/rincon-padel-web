@@ -32,6 +32,20 @@ export function formasDelSaldo(r) {
 /** "Efectivo", "Efectivo + Transferencia" o "" si no se anotó. */
 export const textoSaldo = (r) => formasDelSaldo(r).map(textoForma).join(" + ");
 
+/** Reparte un monto según lo anotado ({ forma: monto }), manteniendo la proporción si el monto cambió. Sin nada anotado devuelve {}. */
+export function repartirMonto(monto, pagos) {
+  const formas = FORMAS_PAGO.map((f) => f.id).filter((id) => num(pagos?.[id]) > 0);
+  const anotado = formas.reduce((s, id) => s + num(pagos[id]), 0);
+  const reparto = {};
+  let resto = monto;
+  formas.forEach((id, i) => {
+    const parte = i === formas.length - 1 ? resto : Math.round((num(pagos[id]) / anotado) * monto);
+    reparto[id] = parte;
+    resto -= parte;
+  });
+  return reparto;
+}
+
 /**
  * Reparte el saldo cobrado por forma de pago. Siempre suma el saldo actual del turno: si después
  * de cobrar cambió el precio (por ejemplo, otra duración), se mantiene la proporción.
@@ -39,17 +53,7 @@ export const textoSaldo = (r) => formasDelSaldo(r).map(textoForma).join(" + ");
 export function repartoSaldo(r) {
   const saldo = montoSaldo(r);
   if (!r.saldo_cobrado || saldo <= 0) return {};
-  const formas = formasDelSaldo(r);
-  if (!formas.length) return { [SIN_DETALLAR]: saldo };
-  const anotado = formas.reduce((s, id) => s + num(r.saldo_pagos[id]), 0);
-  const reparto = {};
-  let resto = saldo;
-  formas.forEach((id, i) => {
-    const monto = i === formas.length - 1 ? resto : Math.round((num(r.saldo_pagos[id]) / anotado) * saldo);
-    reparto[id] = monto;
-    resto -= monto;
-  });
-  return reparto;
+  return formasDelSaldo(r).length ? repartirMonto(saldo, r.saldo_pagos) : { [SIN_DETALLAR]: saldo };
 }
 
 /** Forma de la seña: las de la web entran siempre por Mercado Pago. */

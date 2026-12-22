@@ -5,7 +5,7 @@
  */
 import { aISO, hoyAR } from "../padel/tiempo.js";
 import { montoSaldo, montoSena, totalesPorDestino, totalesPorForma } from "../padel/pagos.js";
-import { totales } from "../padel/cobrosClases.js";
+import { formasDeCobros, totales, transferidoEnClases } from "../padel/cobrosClases.js";
 import { diaDeCobro } from "../padel/periodos.js";
 import { diaDeTurno } from "./turnos.js";
 import { cobrosPeriodo, listarTodo } from "./cobrosClases.js";
@@ -45,9 +45,9 @@ export function resumirCaja(turnos, clases, hoy, cuentas = []) {
   const cantina = { ...totalesCantina(cuentas), pendiente: cuentas.reduce((s, c) => s + (c.fecha <= hoy ? c.falta : 0), 0) };
   return {
     turnos: { cantidad: turnos.length, senas, saldos, cobrado: senas + saldos, pendiente, formas: totalesPorForma(turnos) },
-    clases: { cantidad: clases.filter((c) => c.concepto !== "pack").length, ...cl },
+    clases: { cantidad: clases.filter((c) => c.concepto !== "pack").length, ...cl, formas: formasDeCobros(clases) },
     cantina,
-    destinos: totalesPorDestino(turnos, cuentas.flatMap((c) => c.pagos)),
+    destinos: totalesPorDestino(turnos, [...cuentas.flatMap((c) => c.pagos), ...transferidoEnClases(clases)]),
     cobrado: senas + saldos + cl.cobrado + cantina.cobrado,
     pendiente: pendiente + cl.pendiente + cantina.pendiente,
     dias: [...dias.values()].sort((a, b) => b.dia.localeCompare(a.dia)),

@@ -20,10 +20,11 @@ export function recordarDestino(nombre) {
 export async function destinosConocidos() {
   if (!guardados || Date.now() - guardados.en > 5 * 60000) {
     const desde = sumarDias(hoyAR(), -119);
-    const [pagos, reservas] = await Promise.all([
+    const [pagos, reservas, clases] = await Promise.all([
       listarTodo("consumo_pagos", { gte: { fecha: desde } }), listarTodo("reservas", { gte: { inicio: aISO(desde, 0) } }),
+      listarTodo("clase_cobros", { gte: { fecha: desde } }),
     ].map((p) => p.catch((e) => { console.warn("[destinos]", e); return []; })));
-    guardados = { lista: destinosUsados(reservas, pagos), en: Date.now() };
+    guardados = { lista: destinosUsados(reservas, [...pagos, ...clases]), en: Date.now() };
   }
   return [...new Set([ultimoDestino(), ...nuevos, ...guardados.lista].filter(Boolean))];
 }

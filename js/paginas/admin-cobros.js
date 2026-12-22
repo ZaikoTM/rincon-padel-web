@@ -3,12 +3,13 @@
  */
 import * as S from "../servicios/cobrosClases.js";
 import { listarAlumnos, nombreAlumno } from "../servicios/alumnos.js";
-import { porAlumno, totales } from "../padel/cobrosClases.js";
-import { abrirCobroClase, escucharCobros, filaCobro } from "../componentes/cobroClase.js";
+import { formasDeCobros, porAlumno, repartoCobro, textoPago, totales, transferidoEnClases } from "../padel/cobrosClases.js";
+import { abrirCobroClase, cobrarTodo, escucharCobros, filaCobro } from "../componentes/cobroClase.js";
+import { SIN_DETALLAR, totalesPorDestino } from "../padel/pagos.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosAHora } from "../padel/tiempo.js";
 import { htmlPeriodo, periodoInicial, tocarPeriodo } from "../componentes/filtroPeriodo.js";
 import { rangoDe } from "../padel/periodos.js";
-import { $, escapar, conBoton, toast, cargando } from "../ui.js";
+import { $, escapar, toast, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
 
 const st = { periodo: periodoInicial("mes"), filtro: "todos", abiertos: new Set() };
@@ -39,6 +40,7 @@ function pintar(r) {
   const hoy = hoyAR();
   const t = totales(cobros, hoy);
   const deuda = totales(pendientes, hoy).pendiente;
+  const destinos = totalesPorDestino([], transferidoEnClases(cobros));
   const alumnos = porAlumno(cobros, hoy, (id) => nombres.get(id));
   const visibles = alumnos.filter((a) => st.filtro === "todos" || a.pendiente > 0);
   const chip = (k, texto) => `<button type="button" class="rk-chip${k === st.filtro ? " rk-chip--activa" : ""}" data-filtro="${k}" aria-pressed="${k === st.filtro}">${texto}</button>`;
@@ -55,6 +57,10 @@ function pintar(r) {
         <div><b>${sinAnotar.length}</b><span>clases sin anotar</span></div>
         <div><b class="cob-debe">${formatoPesos(deuda)}</b><span>deuda total al día de hoy</span></div>
       </div>
+      ${t.cobrado ? `<div class="tarjeta al-bloque"><div class="al-bloque__tit"><h3>Cómo te pagaron</h3></div>
+        <div class="lista-datos">${formasDeCobros(cobros).map((f) => `<div><span>${escapar(f.texto)}</span><b>${formatoPesos(f.monto)}</b></div>`).join("")}</div>
+        ${destinos.length ? `<h3 style="margin:14px 0 0">A quién le transfirieron</h3><div class="lista-datos">${destinos.map((d) => `<div><span>${escapar(d.nombre)}</span><b>${formatoPesos(d.monto)}</b></div>`).join("")}</div>` : ""}
+        ${cobros.some((c) => repartoCobro(c)[SIN_DETALLAR]) ? `<p class="texto-suave" style="margin:0;font-size:.82rem">"Sin detallar" son cobros sin forma de pago anotada. Tocá "✓ Cobrada" en cada uno para completarla.</p>` : ""}</div>` : ""}
       ${sinAnotar.length ? `<div class="tarjeta al-bloque"><div class="al-bloque__tit"><h3>Clases dadas sin anotar el cobro</h3></div><div class="cob-lista">
         ${sinAnotar.map((c, i) => `<div class="cob-item"><span class="cob-item__txt"><b>${escapar(etiquetaDia(c.fecha))} ${minutosAHora(c.inicio)}</b><small>${escapar(c.nombre)}</small></span><button type="button" class="btn btn--primario btn--chico" data-anotar="${i}">Anotar cobro</button></div>`).join("")}</div></div>` : ""}
       <div class="rk-chips" style="margin:14px 0 10px">${chip("todos", `Todos (${alumnos.length})`)}${chip("deben", `Deben (${alumnos.filter((a) => a.pendiente > 0).length})`)}</div>
@@ -78,17 +84,17 @@ function pintar(r) {
     if (d.anotar) return abrirCobroClase(sinAnotar[d.anotar], recargar);
     if (d.cobrarTodo) {
       const a = alumnos.find((x) => x.clave === d.cobrarTodo);
-      if (await conBoton(b, async () => { await S.marcarVarios(a.cobros.filter((c) => c.fecha <= hoy)); return true; })) { toast("¡Cobrado!"); recargar(); }
+      return cobrarTodo(b, a.cobros.filter((c) => c.fecha <= hoy), recargar, a.nombre);
     }
   };
 }
 
 function descargar(r, alumnos) {
-  const filas = alumnos.flatMap((a) => a.cobros.map((c) => [c.fecha.split("-").reverse().join("/"), a.nombre, c.tipo, c.con_pack ? "Incluida en el pack" : c.cobrado ? "Cobrada" : "Sin cobrar", c.monto]));
+  const filas = alumnos.flatMap((a) => a.cobros.map((c) => [c.fecha.split("-").reverse().join("/"), a.nombre, c.tipo, c.con_pack ? "Incluida en el pack" : c.cobrado ? "Cobrada" : "Sin cobrar", c.monto, c.cobrado && !c.con_pack ? textoPago(c) || "Sin detallar" : ""]));
   if (!filas.length) return toast("No hay cobros para descargar.", "error");
   // Si un nombre empieza como una fórmula, Excel lo tiene que leer como texto.
   const celda = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const csv = "\ufeff" + [["Fecha", "Alumno", "Tipo de clase", "Estado", "Monto"], ...filas].map((x) => x.map(celda).join(";")).join("\r\n");
+  const csv = "\ufeff" + [["Fecha", "Alumno", "Tipo de clase", "Estado", "Monto", "Forma de pago"], ...filas].map((x) => x.map(celda).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   a.download = `rincon-padel-cobros-clases-${r.desde}-a-${r.hasta > hoyAR() ? hoyAR() : r.hasta}.csv`;

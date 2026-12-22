@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { claveClase, esGrupoNinos, etiquetaTipo, porAlumno, precioPack, precioPara, totales } from "../js/padel/cobrosClases.js";
+import { claveClase, esGrupoNinos, etiquetaTipo, formasDeCobros, porAlumno, precioPack, precioPara, repartoCobro, textoPago, totales, transferidoEnClases } from "../js/padel/cobrosClases.js";
 
 const precios = [
   { id: "1", grupo: "adultos", nombre: "Individual", precio: 15000 },
@@ -41,4 +41,19 @@ test("resumen por alumno: cobrado, deuda y clases (el pack no es una clase, lo f
   assert.deepEqual([ana.nombre, ana.pendiente, ana.clases], ["Pérez Ana", 12000, 2]);
   assert.deepEqual([x.nombre, x.cobrado, x.clases], ["Gómez Leo", 62000, 1]);
   assert.deepEqual(cobros.map(claveClase), ["r:r1", "r:r1", "r:r2", null]);
+});
+
+test("forma de pago: totales, combinado y texto con la cuenta", () => {
+  const cobros = [
+    { concepto: "clase", monto: 12000, cobrado: true, pagos: { efectivo: 5000, transferencia: 7000 }, destino: "Augusto" },
+    { concepto: "clase", monto: 7500, cobrado: true, pagos: null },
+    { concepto: "clase", monto: 8000, cobrado: false, pagos: null },
+    { concepto: "clase", monto: 0, cobrado: true, con_pack: true },
+    { concepto: "pack", monto: 50000, cobrado: true, pagos: { transferencia: 40000 }, destino: "Horacio" }, // cambió el precio después de cobrar
+  ];
+  assert.deepEqual(formasDeCobros(cobros).map((f) => [f.id, f.monto]), [["efectivo", 5000], ["transferencia", 57000], ["sin_detallar", 7500]]);
+  assert.equal(textoPago(cobros[0]), "Efectivo + Transferencia a Augusto");
+  assert.equal(textoPago(cobros[1]), "");
+  assert.deepEqual(repartoCobro(cobros[2]), {});
+  assert.deepEqual(transferidoEnClases(cobros), [{ destino: "Augusto", monto: 7000 }, { destino: "Horacio", monto: 50000 }]);
 });

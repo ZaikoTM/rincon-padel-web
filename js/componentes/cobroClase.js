@@ -6,7 +6,8 @@
 import * as S from "../servicios/cobrosClases.js";
 import { guardarAlumno, listarAlumnos, nombreAlumno } from "../servicios/alumnos.js";
 import { listarPreciosClases } from "../servicios/preciosClases.js";
-import { claveClase, esPack, etiquetaTipo, mesDe, personasDe, precioPack, precioPara, totales } from "../padel/cobrosClases.js";
+import { claveClase, esPack, etiquetaTipo, mesDe, personasDe, precioPack, precioPara, textoPago, totales } from "../padel/cobrosClases.js";
+import { pedirPagoClase } from "./elegirPago.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosAHora } from "../padel/tiempo.js";
 import { escapar, modal, conBoton, toast, confirmar } from "../ui.js";
 
@@ -80,7 +81,7 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
         <button type="button" class="cob-fila__quitar" data-quitar="${i}" aria-label="Sacar de la clase">✕</button>
         <div class="cob-fila__pago">
           ${f.con_pack ? `<span class="cob-fila__pack">Incluida en el pack</span>` : `<label class="cob-monto">$<input data-monto="${i}" inputmode="numeric" aria-label="Monto" value="${Number(f.monto).toLocaleString("es-AR")}"></label>
-            <button type="button" class="cob-pago" data-pago="${i}" aria-pressed="${!!f.cobrado}">${f.cobrado ? "✓ Cobrada" : "Sin cobrar"}</button>`}
+            <button type="button" class="cob-pago" data-pago="${i}" aria-pressed="${!!f.cobrado}">${f.cobrado ? "✓ Cobrada" : "Sin cobrar"}</button>${textoPago(f) ? `<button type="button" class="enlace-suave" data-pago="${i}">${escapar(textoPago(f))}</button>` : ""}`}
           ${esNinos() && f.alumno_id && precioPack(precios) ? `<button type="button" class="cob-pago" data-pack="${i}" aria-pressed="${!!f.con_pack}">Pack</button>` : ""}
         </div></div>`;
     }).join("");
@@ -108,12 +109,18 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
     pintar();
   };
   const filas = $m("#co-filas");
-  filas.onclick = (e) => {
+  filas.onclick = async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     const d = b.dataset;
     if (d.quitar) { estado.filas.splice(Number(d.quitar), 1); if (!estado.filas.length) estado.filas.push(vacia()); }
-    else if (d.pago) { const f = estado.filas[d.pago]; f.cobrado = !f.cobrado; }
+    else if (d.pago) {
+      const f = estado.filas[d.pago];
+      const pago = await pedirPagoClase({ monto: Number(f.monto) || 0, quien: f.nombre, pagos: f.pagos, corrige: !!f.cobrado });
+      if (!pago) return;
+      if (pago === "sin_cobrar") Object.assign(f, { cobrado: false, pagos: null, destino: null });
+      else Object.assign(f, { cobrado: true, ...pago });
+    }
     else if (d.pack) { const f = estado.filas[d.pack]; f.con_pack = !f.con_pack; f.cobrado = f.con_pack; ponerPrecio(f); }
     pintar();
   };
@@ -174,11 +181,15 @@ export async function abrirPack(alumno, alGuardar = () => {}) {
       <button class="btn btn--primario btn--bloque" type="submit">Guardar pack</button></form>`,
   });
   const f = m.nodo.querySelector("#f-pack");
-  f.onsubmit = (e) => {
+  f.onsubmit = async (e) => {
     e.preventDefault();
+    const boton = e.submitter || f.querySelector("[type=submit]");
     const a = alumno || alumnos.find((x) => x.id === f.alumno.value);
-    conBoton(e.submitter, async () => {
-      await S.guardarPack({ alumno_id: a.id, nombre: nombreAlumno(a), mes: f.mes.value + "-01", precios, monto: soloNumero(f.monto.value), cobrado: f.cobrado.checked });
+    const monto = soloNumero(f.monto.value);
+    const pago = f.cobrado.checked ? await pedirPagoClase({ monto, quien: nombreAlumno(a) }) : null;
+    if (pago === undefined) return;
+    conBoton(boton, async () => {
+      await S.guardarPack({ pago, alumno_id: a.id, nombre: nombreAlumno(a), mes: f.mes.value + "-01", precios, monto, cobrado: f.cobrado.checked });
       m.cerrar();
       toast("Pack guardado.");
       alGuardar();
@@ -186,12 +197,19 @@ export async function abrirPack(alumno, alGuardar = () => {}) {
   };
 }
 
+/** Pregunta cómo pagaron y cobra de una vez lo que falta. Con más de una clase va una sola forma para todas. */
+export async function cobrarTodo(b, cobros, alCambiar, quien = "") {
+  const faltan = cobros.filter((c) => !c.cobrado);
+  const pago = await pedirPagoClase({ monto: totales(faltan).pendiente, quien: quien || (faltan.length === 1 ? faltan[0].nombre : `${faltan.length} cobros`), combinado: faltan.length === 1 });
+  if (pago && await conBoton(b, async () => { await S.marcarVarios(faltan, pago); return true; })) { toast("¡Cobrado!"); alCambiar(); }
+}
+
 /** Un renglón de cobro con su botón para marcarlo. `cobros` son todos los del alumno (para contar las clases del pack). */
 export function filaCobro(c, cobros) {
   const pack = c.concepto === "pack";
   const usadas = pack ? cobros.filter((x) => x.con_pack && mesDe(x.fecha) === c.fecha).length : 0;
   return `<div class="cob-item">
-    <span class="cob-item__txt"><b>${pack ? `Pack de ${escapar(nombreMes(c.fecha))}` : escapar(etiquetaDia(c.fecha))}</b><small>${pack ? `${usadas} clase${usadas === 1 ? "" : "s"} usada${usadas === 1 ? "" : "s"}` : escapar(c.tipo)}</small></span>
+    <span class="cob-item__txt"><b>${pack ? `Pack de ${escapar(nombreMes(c.fecha))}` : escapar(etiquetaDia(c.fecha))}</b><small>${pack ? `${usadas} clase${usadas === 1 ? "" : "s"} usada${usadas === 1 ? "" : "s"}` : escapar(c.tipo)}${textoPago(c) ? ` · ${escapar(textoPago(c))}` : ""}</small></span>
     ${c.con_pack ? `<span class="cob-fila__pack">Con pack</span>` : `<span class="cob-item__monto">${formatoPesos(c.monto)}</span>
       <button type="button" class="cob-pago" data-marcar-cobro="${c.id}" aria-pressed="${!!c.cobrado}">${c.cobrado ? (pack ? "✓ Cobrado" : "✓ Cobrada") : "Sin cobrar"}</button>`}
     ${pack ? `<button type="button" class="enlace-suave" data-borrar-pack="${c.id}">Borrar</button>` : ""}
@@ -225,8 +243,10 @@ export async function escucharCobros(b, { cobros, alumno = null, alCambiar }) {
   const buscar = (id) => cobros.find((c) => c.id === id);
   if (d.marcarCobro) {
     const c = buscar(d.marcarCobro);
-    if (c.cobrado && !(await confirmar(`¿Marcar como sin cobrar ${formatoPesos(c.monto)} de ${c.nombre || "este alumno"}?`, { si: "Marcar sin cobrar" }))) return true;
-    if (await conBoton(b, async () => { await S.marcarCobrado(c.id, !c.cobrado); return true; })) { toast(c.cobrado ? "Quedó sin cobrar." : "¡Cobro anotado!"); alCambiar(); }
+    const pago = await pedirPagoClase({ monto: Number(c.monto), quien: c.nombre, pagos: c.pagos, corrige: c.cobrado });
+    if (!pago) return true;
+    const sin = pago === "sin_cobrar";
+    if (await conBoton(b, async () => { await S.marcarCobrado(c, sin ? null : pago); return true; })) { toast(sin ? "Quedó sin cobrar." : c.cobrado ? "Forma de pago guardada." : "¡Cobro anotado!"); alCambiar(); }
     return true;
   }
   if (d.borrarPack) {

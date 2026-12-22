@@ -14,7 +14,7 @@ import { cartelError, mensajeAmigable } from "../errores.js";
 import { servidor } from "../datos/index.js";
 import * as C from "../servicios/clases.js";
 import * as Cobros from "../servicios/cobrosClases.js";
-import { abrirCobroClase, resumenCobroClase } from "../componentes/cobroClase.js";
+import { abrirCobroClase, cobrarTodo, resumenCobroClase } from "../componentes/cobroClase.js";
 import { subirImagen, subirMedio, esVideo } from "../servicios/archivos.js";
 import * as Club from "../servicios/club.js";
 import { seccionFotosPagina } from "./admin-fotos-pagina.js";
@@ -319,9 +319,8 @@ async function accionAgenda(e, { reservas, clases, consumo, items }) {
     return nuevaEnTorneo({ torneo: { id: t.torneo_id || null, nombre: t.etiqueta || t.motivo }, alCambiar: pintarAgenda });
   }
   if (b.dataset.saldo) return abrirCobrarSaldo(buscar(b.dataset.saldo), pintarAgenda);
-  if (b.dataset.cobreClase) {
-    if (!(await conBoton(b, async () => { await Cobros.marcarVarios(clases.get(b.dataset.cobreClase).cobros); return true; }))) return;
-  } else if (b.dataset.ausente) {
+  if (b.dataset.cobreClase) return cobrarTodo(b, clases.get(b.dataset.cobreClase).cobros, pintarAgenda);
+  if (b.dataset.ausente) {
     if (!(await confirmar("¿Marcar que no se presentó? La seña no se devuelve."))) return;
     await conBoton(b, () => T.actualizarReserva(b.dataset.ausente, { estado: "ausente" }));
   } else if (b.dataset.editarRes) {
