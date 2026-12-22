@@ -19,6 +19,7 @@ $("#lista-servicios").innerHTML = SERVICIOS.map((s) => `
     <span class="servicio__icono" aria-hidden="true">${s.icono}</span>
     <h3>${escapar(s.titulo)}</h3>
     <p>${escapar(s.texto)}</p>
+    ${s.enlace ? `<a class="servicio__link" href="${s.enlace}">${s.accion} →</a>` : ""}
   </article>`).join("");
 
 // Reglas

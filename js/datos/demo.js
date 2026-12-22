@@ -134,12 +134,30 @@ function semilla() {
   };
 }
 
+/** El mismo menú que carga la migración de consumos. */
+function menuCantinaDemo() {
+  const p = (nombre, icono, categoria, precio, extra = {}) => ({ id: uid(), nombre, icono, imagen_url: null, categoria, detalle: "", sabores: [], precio, promo_cantidad: null, promo_precio: null, activo: true, ...extra });
+  return [
+    p("Pizza común", "pizza", "comida", 10000), p("Pizza especial", "pizza_especial", "comida", 13000),
+    p("Empanadas", "empanada", "comida", 1500, { sabores: ["Jamón y queso", "Carne", "Pollo"], promo_cantidad: 6, promo_precio: 7500 }),
+    p("Cono de papas fritas", "papas", "comida", 2000), p("Tostados", "tostado", "comida", 4000, { detalle: "4 unidades" }), p("Pizzetas", "pizzeta", "comida", 7500, { detalle: "6 unidades" }), p("Pebete", "pebete", "comida", 2000),
+    p("Sándwich de miga simple", "miga_simple", "comida", 1500, { detalle: "2 unidades" }), p("Sándwich de miga doble", "miga_doble", "comida", 3000, { detalle: "4 unidades" }),
+    p("Budweiser 1 L", "cerveza_roja", "bebida", 5500), p("Corona 1 L", "cerveza_clara", "bebida", 6500), p("Stella Artois 1 L", "cerveza_verde", "bebida", 6500), p("Andes IPA 1 L", "andes_ipa", "bebida", 6500), p("Fernet", "fernet", "bebida", 6500, { detalle: "vaso grande" }),
+    p("Coca 1,25 L", "cola_botella", "bebida", 4000, { detalle: "vidrio" }), p("Coca vaso grande", "cola_vaso", "bebida", 3000), p("Coca vaso chico", "cola_vaso_chico", "bebida", 2000), p("Agua", "agua", "bebida", 0),
+    p("Papas fritas clásicas", "papas_clasicas", "snack", 2500), p("Papas fritas asado criollo", "papas_asado", "snack", 2700), p("Papas fritas cheddar", "papas_cheddar", "snack", 2700),
+    p("Papas fritas cheddar, panceta y verdeo", "papas_cheddar_panceta", "snack", 2700), p("Papas fritas provenzal", "papas_provenzal", "snack", 2700), p("Maní sabor jamón", "mani_jamon", "snack", 2500), p("Maní con manteca", "mani_manteca", "snack", 2500),
+    p("Palitos salados", "palitos", "snack", 2000), p("Chizitos", "chizitos", "snack", 2000, { detalle: "palitos de maíz sabor queso" }),
+    p("Cubregrip", "grip", "deporte", 4000, { sabores: ["Negro", "Azul", "Naranja"] }), p("Tubo de pelotas OD PRO Luxury", "pelotas_od_pro", "deporte", 10000, { detalle: "2 unidades" }), p("Tubo de pelotas WINar", "pelotas_winar", "deporte", 12000, { detalle: "2 unidades" }),
+  ].map((x, i) => ({ ...x, orden: (i + 1) * 10 }));
+}
+
 function leer() {
   try {
     const d = JSON.parse(localStorage.getItem(CLAVE));
-    if (d && d.reservas) return d;
+    if (d && d.reservas) { d.cantina_productos ||= menuCantinaDemo(); return d; }
   } catch {}
   const d = semilla();
+  d.cantina_productos = menuCantinaDemo();
   localStorage.setItem(CLAVE, JSON.stringify(d));
   return d;
 }
@@ -227,6 +245,16 @@ function cobrosSiguenReservaDemo(d, r) {
   for (const c of d.clase_cobros) if (c.reserva_id === r.id) c.fecha = new Date(new Date(r.inicio).getTime() - 6 * 3600e3).toISOString().slice(0, 10);
 }
 
+/** En la demo imita el trigger de consumos: la cuenta sigue al turno si se mueve. */
+function consumosSiguenReservaDemo(d, r) {
+  const dia = new Date(new Date(r.inicio).getTime() - 6 * 3600e3).toISOString().slice(0, 10);
+  for (const c of (d.consumos || []).filter((x) => x.reserva_id === r.id)) {
+    c.fecha = dia;
+    c.hora = Math.round((new Date(r.inicio) - new Date(aISO(dia, 0))) / 60000);
+    for (const t of ["consumo_items", "consumo_pagos"]) for (const x of d[t] || []) if (x.consumo_id === c.id) x.fecha = dia;
+  }
+}
+
 export const repo = {
   async listar(tabla, filtro) { return filtrar(leer()[tabla] || [], filtro); },
   async obtener(tabla, campo, valor) { return (leer()[tabla] || []).find((x) => x[campo] === valor) || null; },
@@ -255,6 +283,7 @@ export const repo = {
     Object.assign(fila, cambios);
     registroDemo(d, tabla, "update", antes, fila);
     if (tabla === "reservas" && fila.tipo === "clase") cobrosSiguenReservaDemo(d, fila);
+    if (tabla === "reservas" && antes.inicio !== fila.inicio) consumosSiguenReservaDemo(d, fila);
     escribir(d);
     return fila;
   },

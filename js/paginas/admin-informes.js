@@ -9,6 +9,8 @@ import { textoSaldo, formaSena, textoForma } from "../padel/pagos.js";
 import { celularLegible } from "../auth.js";
 import { escapar, cargando, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
+import { cuentasEntre } from "../servicios/consumos.js";
+import { totalesCantina } from "../padel/consumos.js";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
@@ -64,11 +66,14 @@ export async function pestañaInformes(panel) {
       const desde = `${mes}-01`;
       const hasta = mes === hoy.slice(0, 7) ? hoy : ultimoDia(mes);
       const ma = mesAnterior(mes);
-      const [e, ea, reservas, perfiles] = await Promise.all([
+      const cantinaDe = async (d, h) => totalesCantina(await cuentasEntre(d < INICIO_COBROS ? INICIO_COBROS : d, h));
+      const [e, ea, reservas, perfiles, cantina, cantinaAnt] = await Promise.all([
         calcularEstadisticas(desde, hasta),
         calcularEstadisticas(`${ma}-01`, ultimoDia(ma)),
         repo.listar("reservas", { gte: { inicio: aISO(desde, 0) }, lt: { inicio: aISO(sumarDias(hasta, 1), 180) }, orden: "inicio" }),
         repo.listar("perfiles").catch(() => []),
+        cantinaDe(desde, hasta),
+        cantinaDe(`${ma}-01`, ultimoDia(ma)),
       ]);
       const nuevos = (lista, d, h) => lista.filter((p) => p.creado_en && p.creado_en >= aISO(d, 0) && p.creado_en < aISO(sumarDias(h, 1), 0)).length;
       const nuevosMes = nuevos(perfiles, desde, hasta), nuevosAnt = nuevos(perfiles, `${ma}-01`, ultimoDia(ma));
@@ -80,6 +85,7 @@ export async function pestañaInformes(panel) {
         <h3 class="inf-titulo">${escapar(nombreMes(mes))}${parcial ? ` <small class="texto-suave">(hasta hoy, ${e.dias} días)</small>` : ""}</h3>
         <div class="inf-kpis">
           ${tarjeta("Cobrado de turnos", formatoPesos(e.ingresos.cobrado), delta(e.ingresos.cobrado, ea.ingresos.cobrado, { dinero: true }))}
+          ${tarjeta("Cobrado de cantina", formatoPesos(cantina.cobrado), delta(cantina.cobrado, cantinaAnt.cobrado, { dinero: true }))}
           ${tarjeta("Ocupación de la cancha", pct(e.ocupacion), delta(e.ocupacion, ea.ocupacion, { porcentaje: true }))}
           ${tarjeta("Turnos jugados", String(e.turnos.cantidad - e.turnos.ausentes), delta(e.turnos.cantidad - e.turnos.ausentes, ea.turnos.cantidad - ea.turnos.ausentes))}
           ${tarjeta("Horas de cancha ocupada", horas(e.horasOcupadas), delta(e.horasOcupadas, ea.horasOcupadas))}
@@ -92,13 +98,16 @@ export async function pestañaInformes(panel) {
             <table class="inf-tabla"><tbody>
               <tr><td>Señas cobradas</td><td>${formatoPesos(e.ingresos.senas)}</td></tr>
               <tr><td>Saldos cobrados en cancha</td><td>${formatoPesos(e.ingresos.saldos)}</td></tr>
-              <tr class="inf-tabla__total"><td>Total cobrado</td><td>${formatoPesos(e.ingresos.cobrado)}</td></tr>
+              <tr class="inf-tabla__total"><td>Total cobrado de turnos</td><td>${formatoPesos(e.ingresos.cobrado)}</td></tr>
               ${e.ingresos.formas.map((f) => `<tr class="inf-tabla__detalle"><td>${f.texto}</td><td>${formatoPesos(f.monto)}</td></tr>`).join("")}
               <tr><td>Saldos sin marcar como cobrados</td><td class="inf-alerta">${formatoPesos(e.ingresos.pendiente)}</td></tr>
               <tr><td>Turnos fijos (${e.ingresos.fijosCantidad}), estimado</td><td>${formatoPesos(e.ingresos.fijosEstimado)}</td></tr>
               ${e.torneos.length ? `<tr><td>Inscripciones de torneos confirmadas</td><td>${formatoPesos(torneosCobrado)}</td></tr>` : ""}
+              <tr class="inf-tabla__total"><td>Cantina cobrada</td><td>${formatoPesos(cantina.cobrado)}</td></tr>
+              ${cantina.formas.map((f) => `<tr class="inf-tabla__detalle"><td>${f.texto}</td><td>${formatoPesos(f.monto)}</td></tr>`).join("")}
+              <tr><td>Cantina sin cobrar</td><td class="inf-alerta">${formatoPesos(cantina.pendiente)}</td></tr>
             </tbody></table>
-            <p class="texto-suave inf-nota">${desde < INICIO_COBROS ? "La plata de los turnos cuenta desde el 21/12/2026. " : ""}Lo cobrado de clases se ve en Caja y en Cobro de clases.</p>
+            <p class="texto-suave inf-nota">${desde < INICIO_COBROS ? "La plata cuenta desde el 21/12/2026. " : ""}Lo cobrado de clases se ve en Caja y en Cobro de clases.</p>
           </div>
           <div class="tarjeta inf-bloque"><h4>Turnos</h4>
             <table class="inf-tabla"><tbody>
@@ -127,6 +136,8 @@ export async function pestañaInformes(panel) {
             </tbody></table>` : `<p class="texto-suave">No hubo torneos este mes.</p>`}
           </div>
         </div>
+        ${cantina.productos.length ? `<div class="tarjeta inf-bloque"><h4>Lo más vendido en la cantina</h4><table class="inf-tabla"><thead><tr><th>Producto</th><th>Cantidad</th><th>Total</th></tr></thead><tbody>
+          ${cantina.productos.slice(0, 12).map((p) => `<tr><td>${escapar(p.nombre)}</td><td>${p.cantidad}</td><td>${formatoPesos(p.monto)}</td></tr>`).join("")}</tbody></table></div>` : ""}
         <p class="texto-suave inf-nota">Generado el ${new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })} · Rincón Pádel</p>`;
     } catch (err) {
       cartelError(cuerpo, err, { titulo: "No pudimos armar el informe", reintentar: pintar });
@@ -169,6 +180,7 @@ export async function pestañaInformes(panel) {
 /* ---------- Copia manual de todos los datos (además de la automática diaria de GitHub) ---------- */
 const TABLAS_RESPALDO = ["config_club", "tarifas", "encargados", "reservas", "turnos_fijos", "bloqueos", "torneos", "categorias", "inscripciones", "zonas", "partidos",
   "jugadores", "perfiles", "profesores", "horarios_clase", "precios_clases", "fotos_clases", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "clase_cobros",
+  "cantina_productos", "consumos", "consumo_items", "consumo_pagos",
   "consultas", "alertas_turno", "avisos", "publicaciones", "resenas", "disponibles", "inscripcion_pagos", "inscripcion_bajas", "espera_torneo"];
 
 async function descargarRespaldo(boton) {

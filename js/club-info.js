@@ -16,7 +16,8 @@ export const CONTACTOS = [
 
 export const SERVICIOS = [
   { icono: "🎾", titulo: "Cancha panorámica", texto: "Vidrio, césped sintético azul e iluminación para jugar hasta las 2 de la mañana." },
-  { icono: "🥤", titulo: "Cantina", texto: "Bebidas frías y algo para picar antes o después del partido." },
+  { icono: "🥤", titulo: "Cantina", texto: "Bebidas frías y algo para picar antes o después del partido.", enlace: "cantina.html", accion: "Ver precios" },
+  { icono: "🏸", titulo: "Artículos deportivos", texto: "Lo que te haga falta para jugar, en el club.", enlace: "cantina.html#deporte", accion: "Ver precios" },
   { icono: "🍳", titulo: "Cocina", texto: "Comidas para el tercer tiempo con amigos o después de un torneo." },
   { icono: "🔥", titulo: "Parrilla", texto: "Asados y juntadas con el grupo. Consultanos para reservarla." },
   { icono: "🚿", titulo: "Duchas", texto: "Para salir del club listo, después de jugar." },
@@ -48,6 +49,7 @@ export const FAQ = [
   { p: "¿Cómo me anoto a un torneo?", r: "En Torneos elegís el torneo, tocás Inscribirme y completás los datos de los dos jugadores. La inscripción es por jugador y se confirma cuando el club recibe el pago.", enlace: "torneos.html", claves: "torneo inscripcion anotar anoto inscribir categoria pareja americano suma" },
   { p: "¿Dan clases?", r: "Sí. El Profe Augusto da clases para chicos, jóvenes y adultos, de todos los niveles: individuales, de a 2 o de a 3, y pack mensual para chicos. Los precios están en la página Clases y se pagan directo al profe. Consultas al WhatsApp 3455454907.", enlace: "clases.html", claves: "clase clases profe profesor aprender entrenar escuelita chicos niños principiante precio clase cuanto sale la clase pack mensual" },
   { p: "¿Necesito tener paleta para jugar?", r: "No. Si no tenés paleta, el club te presta una: podés venir a jugar igual. Para pelotas, consultanos por WhatsApp.", claves: "paleta paletas raqueta prestan presta prestamo no tengo paleta pelota pelotas alquiler venden comprar" },
+  { p: "¿Qué hay en la cantina y cuánto sale?", r: "Cervezas, gaseosas, fernet, pizzas, empanadas, tostados, sándwiches y más. En la página de la cantina están todos los precios al día, también los de artículos deportivos como el cubregrip.", claves: "precio precios cuanto sale cuesta menu carta buffet cantina cerveza gaseosa coca fernet pizza empanadas tostado sandwich cubregrip grip articulos", enlace: "cantina.html" },
   { p: "¿Tienen cantina, cocina o parrilla?", r: "Sí: tenemos cantina, cocina y parrilla para el tercer tiempo. También duchas y baños privados para hombres y para mujeres.", claves: "cantina cocina parrilla comida comer bebida asado tomar cerveza gaseosa duchas baño vestuario" },
   { p: "¿Se puede alquilar para eventos?", r: "Sí: cumpleaños, empresas, torneos privados o juntadas. Completá el formulario de eventos en la página del club y te contactamos.", enlace: "club.html#eventos", claves: "evento eventos cumpleaños cumple empresa festejo privado alquilar todo el club despedida" },
   { p: "¿Dónde queda el club?", r: `Estamos en ${CLUB.direccion}, ${CLUB.ciudad}.`, enlace: CLUB.mapa?.link, claves: "donde queda direccion ubicacion llegar mapa calle como llego" },

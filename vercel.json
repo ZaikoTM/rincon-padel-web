@@ -133,6 +133,11 @@
       "permanent": false
     },
     {
+      "source": "/cantina",
+      "destination": "/cantina.html",
+      "permanent": false
+    },
+    {
       "source": "/ranking",
       "destination": "/ranking.html",
       "permanent": false

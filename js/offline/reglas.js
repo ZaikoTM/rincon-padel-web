@@ -8,14 +8,14 @@
  */
 
 /** Tablas que se copian enteras. En `reservas` solo desde hace DIAS_RESERVAS días. */
-export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase"];
+export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos"];
 export const DIAS_RESERVAS = 120;
 
 /** Lo que se puede cambiar sin internet. El resto necesita conexión. */
 export function sePuedeAnotar(accion, tabla, valores) {
   if (tabla === "turnos_fijos") return accion === "actualizar" && Object.keys(valores).join() === "excepciones"; // "No viene esta semana"
   if (tabla === "alumnos") return accion !== "borrar";
-  return ["reservas", "bloqueos", "clase_cobros"].includes(tabla);
+  return ["reservas", "bloqueos", "clase_cobros", "consumos", "consumo_items", "consumo_pagos"].includes(tabla);
 }
 
 /** Lo que la base completa sola al crear una fila (la copia local lo necesita igual). */
@@ -24,6 +24,9 @@ export const POR_DEFECTO = {
   clase_cobros: { concepto: "clase", reserva_id: null, fijo_id: null, grupo_id: null, alumno_id: null, con_pack: false, cobrado: false, cobrado_en: null },
   bloqueos: { motivo: null, etiqueta: null, torneo_id: null },
   alumnos: { activo: true },
+  consumos: { reserva_id: null, fijo_id: null, torneo_id: null, torneo_nombre: null, celular: null, hora: null, personas: [] },
+  consumo_items: { sabor: null, promo_cantidad: null, promo_precio: null, para: [] },
+  consumo_pagos: { persona: null, nombre: "" },
 };
 
 /* ---------- Comparar ---------- */
@@ -87,14 +90,25 @@ export function conPendientes(tabla, filas, cola) {
 }
 
 /* ---------- Orden y dependencias ---------- */
-const REFERENCIAS = ["reserva_id", "alumno_id", "grupo_id", "fijo_id"];
+const REFERENCIAS = ["reserva_id", "alumno_id", "grupo_id", "fijo_id", "consumo_id"];
 export const idsDe = (o) => [o.id, ...REFERENCIAS.map((c) => o.valores?.[c])].filter(Boolean);
-/** ¿Espera a otro cambio anterior que quedó para revisar? (por ejemplo, el cobro de un turno que chocó) */
+const dependeDe = (o, x) => x.n < o.n && (x.id === o.id || (x.accion === "insertar" && idsDe(o).includes(x.id)));
+/** ¿Espera a otro cambio anterior que quedó para revisar? (el cobro de un turno que chocó; lo consumido en ese turno) */
 export function frenadaPor(o, cola) {
-  return cola.find((x) => x.n < o.n && x.estado === "conflicto" && (x.id === o.id || (x.accion === "insertar" && idsDe(o).includes(x.id)))) || null;
+  for (const x of cola) {
+    if (!dependeDe(o, x)) continue;
+    const traba = x.estado === "conflicto" ? x : frenadaPor(x, cola);
+    if (traba) return traba;
+  }
+  return null;
 }
 /** Los que no tienen sentido si se descarta `o`. */
-export const dependientes = (o, cola) => (o.accion === "insertar" ? cola.filter((x) => x.n > o.n && idsDe(x).includes(o.id)) : []);
+export function dependientes(o, cola) {
+  if (o.accion !== "insertar") return [];
+  const salen = [o];
+  for (const x of cola) if (x.n > o.n && salen.some((s) => s.accion === "insertar" && idsDe(x).includes(s.id))) salen.push(x);
+  return salen.slice(1);
+}
 
 /* ---------- Decidir si un cambio entra ---------- */
 // Marcas de tiempo que cambian solas: no cuentan como diferencia.

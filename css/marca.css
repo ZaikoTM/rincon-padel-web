@@ -2244,3 +2244,91 @@ main > .turnos-cab { margin-bottom: 12px; }
 .sinc-item__cab small { color: var(--texto-suave); white-space: nowrap; }
 .estado--sin-subir { color: #ffd28a; }
 .estado--revisar { color: var(--rojo); cursor: pointer; font: inherit; font-size: .75rem; font-weight: 700; background: none; }
+
+/* ---------- Consumos de la cantina (panel) ---------- */
+.cn-vistas { margin: 14px 0; }
+.cn-vistas button { flex: 1; padding-inline: 6px; }
+.cn-tit { margin: 16px 0 8px; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-suave); }
+.cn-de { margin: 0 0 4px; }
+.cn-cuenta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.cn-cuenta .cob-item__txt small { overflow-wrap: anywhere; }
+.cn-oculto .cob-item__txt, .cn-oculto .cob-item__monto { opacity: .45; }
+.cn-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; }
+.cn-prod { position: relative; display: flex; gap: 8px; align-items: center; min-height: 64px; padding: 8px 10px; text-align: left; border-radius: 12px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font: inherit; touch-action: manipulation; }
+button.cn-prod { cursor: pointer; }
+button.cn-prod:active, .cn-sabor button:active { border-color: var(--verde); background: var(--verde-tenue); }
+.cn-prod b { font-size: .92rem; line-height: 1.2; }
+.cn-prod span { font-size: .8rem; color: var(--texto-suave); }
+.cn-prod--sabores { grid-column: 1 / -1; display: grid; gap: 6px; }
+.cn-prod__cab { display: flex; gap: 8px; align-items: center; }
+.cn-prod__txt { display: grid; gap: 1px; min-width: 0; }
+.cn-prod__img { flex: none; width: 40px; height: 40px; }
+.cn-prod__img svg, .cn-prod__img img, .prod-img svg, .prod-img img, .ct-prod__img svg, .ct-prod__img img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cn-mov { width: 100%; border: 0; border-top: 1px solid rgba(255, 255, 255, .07); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cn-mov .cob-item__txt { overflow-wrap: anywhere; }
+.cn-mov__hora { width: 44px; font-size: .78rem; line-height: 1.35; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.cn-mov--pago { color: var(--verde); }
+.pr-imagen { display: flex; gap: 14px; align-items: center; }
+.pr-imagen > div { display: grid; gap: 6px; justify-items: start; }
+.prod-img { display: block; width: 96px; height: 96px; padding: 8px; border-radius: 14px; background: radial-gradient(circle at 50% 40%, #2a2f2a, #141414); }
+.contorno { display: grid; gap: 12px; }
+.contorno__area { display: flex; justify-content: center; border-radius: 12px; overflow: hidden; background: #111; }
+.contorno__area canvas { display: block; max-width: 100%; max-height: 58vh; touch-action: none; cursor: crosshair; }
+.cn-pide { position: sticky; top: -1px; z-index: 3; margin: 0 -2px 12px; padding: 2px 2px 10px; background: var(--superficie); border-bottom: 1px solid var(--borde); }
+.cn-pide .cn-tit { margin-top: 6px; }
+.cn-tocados { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow-y: auto; }
+.cn-tocado { min-height: 34px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font: inherit; font-size: .82rem; cursor: pointer; }
+.cn-tocado small { color: var(--verde); }
+.cn-guardar { display: flex; gap: 10px; align-items: flex-start; }
+.cn-guardar input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.cn-guardar small { display: block; }
+.cn-sabor { display: flex; gap: 6px; }
+.cn-sabor button { position: relative; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; touch-action: manipulation; }
+.cn-sabor__uno { flex: 1; }
+.cn-sabor .cn-sabor__pack { font-weight: 800; color: var(--verde); }
+.cn-prod .cn-globo { position: absolute; top: -7px; right: -5px; min-width: 25px; height: 25px; padding: 0 7px; display: grid; place-items: center; border-radius: 999px; background: var(--verde); color: #0a0a0a; font-size: .85rem; }
+.cn-items { display: grid; margin-bottom: 10px; }
+.cn-item { padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, .07); }
+.cn-item:first-child { border-top: 0; }
+.cn-item__fila { display: flex; align-items: center; gap: 10px; }
+.cn-item__txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cn-item__txt small { font-weight: 400; color: var(--texto-suave); }
+.cn-item__monto { min-width: 66px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cn-cant { display: flex; align-items: center; gap: 4px; }
+.cn-cant b { min-width: 22px; text-align: center; }
+.cn-cant button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--borde); background: var(--superficie-2); color: var(--texto); font-size: 1.15rem; cursor: pointer; touch-action: manipulation; }
+.cn-reparto { min-height: 34px; padding: 4px 0; border: 0; background: none; color: var(--verde); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.cn-quienes, .cn-entre { display: flex; flex-wrap: wrap; gap: 8px; }
+.cn-quienes .chip-btn, .cn-entre .chip-btn { min-height: 42px; min-width: 42px; }
+.cn-personas { display: grid; gap: 8px; margin-top: 10px; }
+.cn-persona { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(255, 255, 255, .04); }
+.cn-persona--ok { border-color: rgba(91, 227, 58, .4); }
+.cn-stats { grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); }
+.cn-stats b { font-size: 1.05rem; }
+.cn-persona input { background: var(--negro); color: var(--texto); border: 1px solid var(--borde); border-radius: 10px; font: inherit; flex: 1 1 110px; width: 0; min-width: 0; min-height: 40px; padding: 8px 10px; }
+.cn-persona small { flex-basis: 100%; color: var(--texto-suave); }
+.cn-persona__ok { font-weight: 700; font-size: .88rem; color: var(--verde); }
+.cn-x { width: 34px; height: 40px; border: 0; background: none; color: var(--texto-suave); cursor: pointer; }
+.cn-ayuda { margin: 8px 0 0; font-size: .82rem; }
+.cn-borrar { display: block; margin: 14px 0 0; }
+.cn .cn-pie { display: grid; gap: 8px; margin-top: 14px; background: var(--superficie); border-top: 1px solid var(--borde); }
+.cn .cn-pie .cob-total { margin: 0; }
+.cj-ancha { overflow-x: auto; }
+@media (max-width: 460px) { .cj-ancha .cj-tabla { font-size: .8rem; } .cj-ancha .cj-tabla th, .cj-ancha .cj-tabla td { padding-left: 5px; } }
+
+/* ---------- Cantina y artículos deportivos (página pública) ---------- */
+.ct-atajos { display: flex; flex-wrap: wrap; gap: 8px; }
+.ct-atajos a { text-decoration: none; }
+.ct-rubro { scroll-margin-top: 110px; }
+.ct-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; }
+.ct-prod { display: flex; flex-direction: column; border-radius: 18px; border: 1px solid #222; background: linear-gradient(160deg, #171717, #0c0c0c); overflow: hidden; transition: transform .25s, border-color .25s; }
+.ct-prod:hover { transform: translateY(-3px); border-color: rgba(91, 227, 58, .5); }
+.ct-prod__img { display: block; height: 138px; padding: 16px; background: radial-gradient(circle at 50% 45%, rgba(91, 227, 58, .16), transparent 68%); }
+.ct-prod__img svg, .ct-prod__img img { filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .45)); }
+.ct-prod__txt { display: grid; gap: 4px; padding: 0 14px 14px; justify-items: start; }
+.ct-prod h3 { margin: 0; font-size: .98rem; line-height: 1.25; }
+.ct-prod p { margin: 0; font-size: .82rem; color: var(--texto-suave); }
+.ct-prod__precio { font: 800 1.2rem var(--fuente-titulos); color: var(--verde); }
+.ct-prod__precio small { font-size: .75rem; color: var(--texto-suave); }
+.ct-prod__promo { padding: 3px 9px; border-radius: 999px; font-size: .8rem; font-weight: 700; color: var(--verde); background: var(--verde-tenue); }
+.servicio__link { display: inline-block; margin-top: 8px; font-size: .88rem; font-weight: 700; color: var(--verde); }

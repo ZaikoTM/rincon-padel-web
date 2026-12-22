@@ -19,7 +19,7 @@ const MS = { leer: 6000, leerSinCopia: 25000, guardar: 12000, probar: 6000, subi
 const ESPERAS = [4, 8, 15, 30, 60]; // segundos entre intentos mientras no hay conexión
 const CADA_COPIA = 5 * 60000;
 const PAGINA = 1000; // la base devuelve como mucho 1000 filas por pedido
-const PAGINADAS = new Set(["reservas", "clase_cobros", "bloqueos", "alumnos"]);
+const PAGINADAS = new Set(["reservas", "clase_cobros", "bloqueos", "alumnos", "consumos", "consumo_items", "consumo_pagos"]);
 
 const estado = { activa: false, enLinea: true, sesionVencida: false, subiendo: false, copiaDe: null, cola: [] };
 const oyentes = new Set();
@@ -233,7 +233,7 @@ async function escribir(accion, tabla, id, valores = {}) {
     o.base = Object.fromEntries([...Object.keys(o.valores), "estado", "cobrado"].filter((k) => k in actual).map((k) => [k, actual[k]]));
   }
   const vista = { ...R.POR_DEFECTO[tabla], ...(actual || {}), ...o.valores, id };
-  o.resumen = Object.fromEntries(["nombre", "inicio", "fin", "tipo", "celular", "fecha", "monto", "motivo", "etiqueta", "precio_total", "apellido", "concepto"].filter((k) => vista[k] !== undefined).map((k) => [k, vista[k]]));
+  o.resumen = Object.fromEntries(["nombre", "inicio", "fin", "tipo", "celular", "fecha", "monto", "motivo", "etiqueta", "precio_total", "apellido", "concepto", "cantidad", "sabor", "forma"].filter((k) => vista[k] !== undefined).map((k) => [k, vista[k]]));
   if (accion === "insertar" && tabla === "clase_cobros" && o.valores.concepto !== "pack") {
     o.conocidos = R.conPendientes(tabla, copia?.filas || [], estado.cola).filter((c) => mismaClase(c, o.valores)).map((c) => c.id);
   }

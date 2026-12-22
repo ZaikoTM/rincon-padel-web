@@ -5,7 +5,7 @@ import * as Sinc from "../offline/sinc.js";
 import * as T from "../servicios/turnos.js";
 import { frenadaPor, dependientes } from "../offline/reglas.js";
 import { celularLegible } from "../auth.js";
-import { textoSaldo } from "../padel/pagos.js";
+import { textoForma, textoSaldo } from "../padel/pagos.js";
 import { duracionTexto, etiquetaDia, formatoPesos, hoyAR, minutosAHora, minutosDesde, sumarDias } from "../padel/tiempo.js";
 import { mensajeAmigable } from "../errores.js";
 import { confirmar, conBoton, escapar, modal, toast } from "../ui.js";
@@ -68,6 +68,9 @@ function queEs(o) {
     clase_cobros: () => (o.accion === "borrar" ? "Borrar un cobro de clase" : `${r.concepto === "pack" ? "Pack mensual" : "Cobro de clase"}${r.monto ? ` · ${formatoPesos(r.monto)}` : ""}${v.cobrado ? " · cobrado" : v.cobrado === false ? " · sin cobrar" : ""}`),
     bloqueos: () => (o.accion === "borrar" ? "Liberar un horario" : "Marcar horario ocupado"),
     turnos_fijos: () => "“No viene esta semana”",
+    consumos: () => (o.accion === "insertar" ? "Cuenta de la cantina" : o.accion === "borrar" ? "Borrar una cuenta de la cantina" : "Dividir una cuenta de la cantina"),
+    consumo_items: () => (o.accion === "borrar" ? "Sacar un consumo" : v.cantidad ? `Consumo · ${v.cantidad} u.` : "Cambiar entre quiénes se divide un consumo"),
+    consumo_pagos: () => (o.accion === "borrar" ? "Deshacer un cobro de cantina" : `Cobro de cantina · ${formatoPesos(r.monto)} · ${textoForma(r.forma)}`),
     alumnos: () => (o.accion === "insertar" ? "Alumno nuevo" : "Editar alumno"),
   }[o.tabla]();
   return { que, quien, cuando: cuando(r) || (r.fecha ? etiquetaDia(r.fecha) : "") };

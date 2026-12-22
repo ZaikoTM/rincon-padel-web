@@ -17,6 +17,7 @@ const PESTANAS = [
   { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
   { href: "ranking.html", texto: "Ranking" },
   { href: "clases.html", texto: "Clases" },
+  { href: "cantina.html", texto: "Cantina" },
   { href: "club.html", texto: "El club" },
 ];
 
@@ -32,7 +33,7 @@ const BARRA = [
   { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
   { href: "clases.html", texto: "Clases", icono: "clases" },
   { href: "ranking.html", texto: "Ranking", icono: "ranking" },
-  { href: "club.html", texto: "Club", icono: "club" },
+  { href: "club.html", texto: "Club", icono: "club", tambien: ["cantina.html"] },
 ];
 
 function paginaActual() {
@@ -91,6 +92,7 @@ export async function montarLayout() {
           </div>
           <div class="footer__links">
             <a href="turnos.html">${ICONOS.turnos}Reservar</a>
+            <a href="cantina.html">${ICONOS.club}Cantina y precios</a>
             <a href="${CLUB.instagram}" target="_blank" rel="noopener">${ICONOS.instagram}@rinconpadel.vg</a>
             <a href="#" data-instalar hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instalar app</a>
           </div>
@@ -217,6 +219,7 @@ function montarVolver(actual) {
     "compartir.html": q.get("t") ? `torneo.html?t=${encodeURIComponent(q.get("t"))}` : "torneos.html",
     "galeria.html": "torneos.html",
     "calendario.html": "torneos.html",
+    "cantina.html": "club.html",
     "reserva.html": "turnos.html",
     "mi-cuenta.html": "index.html",
     "terminos.html": "index.html",

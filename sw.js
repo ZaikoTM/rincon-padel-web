@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v52";
+const VERSION = "rp-v53";
 const FUENTES = "rp-fuentes";
 const ESPERA = 2500; // más que esto y se usa la copia
 
@@ -30,15 +30,18 @@ const PANEL = [
   "/js/componentes/compartirDisponibles.js",
   "/js/componentes/compartirFlyer.js",
   "/js/componentes/compartirReservas.js",
+  "/js/componentes/cuentaConsumo.js",
   "/js/componentes/estadoSinc.js",
   "/js/componentes/filtroPeriodo.js",
   "/js/componentes/flyerClases.js",
   "/js/componentes/galeria.js",
   "/js/componentes/iconos.js",
+  "/js/componentes/iconosCatalogo.js",
   "/js/componentes/marcoHistoria.js",
   "/js/componentes/menuAdmin.js",
   "/js/componentes/mosaicoTorneo.js",
   "/js/componentes/proximosEventos.js",
+  "/js/componentes/contornoFoto.js",
   "/js/componentes/recortarFoto.js",
   "/js/componentes/tarjetaTorneo.js",
   "/js/config.js",
@@ -55,6 +58,7 @@ const PANEL = [
   "/js/padel/categorias.js",
   "/js/padel/clientes.js",
   "/js/padel/cobrosClases.js",
+  "/js/padel/consumos.js",
   "/js/padel/disponibilidad.js",
   "/js/padel/fixture.js",
   "/js/padel/llaves.js",
@@ -71,6 +75,7 @@ const PANEL = [
   "/js/paginas/admin-clientes.js",
   "/js/paginas/admin-cobros.js",
   "/js/paginas/admin-consultas.js",
+  "/js/paginas/admin-consumos.js",
   "/js/paginas/admin-difusion.js",
   "/js/paginas/admin-disponibles.js",
   "/js/paginas/admin-eventos.js",
@@ -93,6 +98,7 @@ const PANEL = [
   "/js/servicios/club.js",
   "/js/servicios/cobrosClases.js",
   "/js/servicios/consultas.js",
+  "/js/servicios/consumos.js",
   "/js/servicios/disponibles.js",
   "/js/servicios/estadisticas.js",
   "/js/servicios/eventos.js",
@@ -111,9 +117,40 @@ const PANEL = [
 ];
 /* El resto de la web: lo que se pueda. */
 const ESTATICOS = [
-  "/", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/ranking.html", "/disponibles.html",
+  "/", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/cantina.html", "/ranking.html", "/disponibles.html",
   "/calendario.html", "/galeria.html", "/mi-cuenta.html", "/bienvenida.html",
   "/js/paginas/inicio.js", "/js/paginas/simple.js", "/js/paginas/login.js",
+  // Fotos de los productos: se ven en Consumos también sin internet.
+  "/assets/cantina/agua.webp",
+  "/assets/cantina/andes-ipa.webp",
+  "/assets/cantina/budweiser.webp",
+  "/assets/cantina/chizitos.webp",
+  "/assets/cantina/cono-papas.webp",
+  "/assets/cantina/corona.webp",
+  "/assets/cantina/cubregrip.webp",
+  "/assets/cantina/empanadas.webp",
+  "/assets/cantina/fernet-coca.webp",
+  "/assets/cantina/gaseosa-botella.webp",
+  "/assets/cantina/gaseosa-vaso-chico.webp",
+  "/assets/cantina/gaseosa-vaso.webp",
+  "/assets/cantina/mani-jamon.webp",
+  "/assets/cantina/mani-manteca.webp",
+  "/assets/cantina/miga-doble.webp",
+  "/assets/cantina/miga-simple.webp",
+  "/assets/cantina/palitos.webp",
+  "/assets/cantina/papas-asado.webp",
+  "/assets/cantina/papas-cheddar-panceta.webp",
+  "/assets/cantina/papas-cheddar.webp",
+  "/assets/cantina/papas-clasicas.webp",
+  "/assets/cantina/papas-provenzal.webp",
+  "/assets/cantina/pebete.webp",
+  "/assets/cantina/pelotas-od-pro.webp",
+  "/assets/cantina/pelotas-winar.webp",
+  "/assets/cantina/pizza-especial.webp",
+  "/assets/cantina/pizza.webp",
+  "/assets/cantina/pizzetas.webp",
+  "/assets/cantina/stella.webp",
+  "/assets/cantina/tostados.webp",
   "/assets/logo.webp", "/assets/icons/icon-192.png", "/assets/icons/icon-192-any.png",
 ];
 

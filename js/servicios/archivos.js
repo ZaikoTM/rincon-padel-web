@@ -72,6 +72,93 @@ export async function achicarImagen(archivo, maximo = 1280, calidad = 0.78) {
   }
 }
 
+/**
+ * Imagen de un producto: conserva la transparencia. Si vino con fondo blanco liso, se lo saca, y recorta
+ * lo que sobra alrededor para que todos los productos queden del mismo tamaño.
+ */
+export async function recortarProducto(archivo, maximo = 1000) {
+  archivo = await asegurarCompatible(archivo);
+  if (!archivo?.type?.startsWith("image/")) throw new Error("Elegí un archivo de imagen (foto).");
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => { throw new Error("No se pudo abrir la imagen."); });
+    const escala = Math.min(1, maximo / Math.max(img.naturalWidth, img.naturalHeight)) || 1;
+    const c = document.createElement("canvas");
+    const w = (c.width = Math.max(1, Math.round((img.naturalWidth || maximo) * escala))), h = (c.height = Math.max(1, Math.round((img.naturalHeight || maximo) * escala)));
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, w, h);
+    const datos = x.getImageData(0, 0, w, h), px = datos.data;
+    const claro = (i) => px[i * 4 + 3] > 250 && Math.min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+    const esquinas = [0, w - 1, (h - 1) * w, h * w - 1];
+    if (esquinas.every((i) => claro(i) >= 244)) {
+      // Desde los bordes hacia adentro: lo blanco de adentro del producto (una etiqueta, por ejemplo) no se toca.
+      // Tampoco se entra por pasos angostos (la raya blanca de una pelota que llega al borde).
+      const PASO = Math.max(3, Math.round(Math.max(w, h) / 110)), lejos = new Uint16Array(w * h);
+      const mirar = (i, j) => { if (lejos[j] + 1 < lejos[i]) lejos[i] = lejos[j] + 1; };
+      for (let i = 0; i < w * h; i++) { lejos[i] = claro(i) >= 225 ? 999 : 0; if (i % w) mirar(i, i - 1); if (i >= w) { mirar(i, i - w); if (i % w) mirar(i, i - w - 1); if (i % w < w - 1) mirar(i, i - w + 1); } }
+      for (let i = w * h - 1; i >= 0; i--) { if (i % w < w - 1) mirar(i, i + 1); if (i < w * (h - 1)) { mirar(i, i + w); if (i % w < w - 1) mirar(i, i + w + 1); if (i % w) mirar(i, i + w - 1); } }
+      // visto: cuántos pasos más se puede avanzar desde ahí por un lugar angosto (hasta el borde del producto).
+      const visto = new Uint8Array(w * h);
+      let pila = [], angostos = [];
+      const ver = (i, resto = PASO + 1) => {
+        if (visto[i] || !lejos[i]) return;
+        if (lejos[i] > PASO) { visto[i] = PASO + 1; pila.push(i); } else if (resto > 1) angostos.push([i, resto - 1]);
+      };
+      for (let i = 0; i < w; i++) { ver(i); ver((h - 1) * w + i); }
+      for (let j = 0; j < h; j++) { ver(j * w); ver(j * w + w - 1); }
+      const vecinos = (i, resto) => { const col = i % w; if (col) ver(i - 1, resto); if (col < w - 1) ver(i + 1, resto); if (i >= w) ver(i - w, resto); if (i < w * (h - 1)) ver(i + w, resto); };
+      while (pila.length) vecinos(pila.pop(), PASO + 1);
+      while (angostos.length) {
+        const tanda = angostos; angostos = [];
+        for (const [i, resto] of tanda) if (!visto[i]) { visto[i] = resto; vecinos(i, resto); }
+      }
+      // Cuanto más blanco, más transparente: el borde queda suave.
+      for (let i = 0; i < w * h; i++) if (visto[i]) px[i * 4 + 3] = Math.round(Math.max(0, 250 - claro(i)) * 6);
+      x.putImageData(datos, 0, 0);
+    }
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let i = 0; i < w * h; i++) if (px[i * 4 + 3] > 20) { const a = i % w, b = (i / w) | 0; if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; }
+    if (x1 < 0) throw new Error("La imagen está vacía. Probá con otra.");
+    const f = document.createElement("canvas");
+    f.width = x1 - x0 + 1; f.height = y1 - y0 + 1;
+    f.getContext("2d").drawImage(c, x0, y0, f.width, f.height, 0, 0, f.width, f.height);
+    // Safari no arma WebP: devuelve PNG, que también guarda la transparencia.
+    return await new Promise((ok) => f.toBlob(ok, "image/webp", 0.95));
+  } finally { URL.revokeObjectURL(url); }
+}
+/** ¿Hace falta marcar el producto a mano? No, si ya viene con transparencia o el fondo es blanco liso. */
+function tieneFondo(img) {
+  const c = document.createElement("canvas"); c.width = c.height = 40;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(img, 0, 0, 40, 40);
+  const px = x.getImageData(0, 0, 40, 40).data;
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 200) return false;
+  return ![0, 39, 1560, 1599].every((i) => Math.min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) >= 244);
+}
+
+/** Prepara y sube la imagen de un producto. Devuelve la URL, o null si se cancela. */
+export async function subirImagenProducto(archivo) {
+  archivo = await asegurarCompatible(archivo);
+  if (!archivo?.type?.startsWith("image/")) throw new Error("Elegí un archivo de imagen (foto).");
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => { throw new Error("No se pudo abrir la imagen."); });
+    if (img.naturalWidth && tieneFondo(img)) {
+      const { marcarContorno } = await import("../componentes/contornoFoto.js");
+      archivo = await marcarContorno(img, archivo);
+      if (!archivo) return null;
+    }
+  } finally { URL.revokeObjectURL(url); }
+  return conCarga(async () => {
+    const blob = await recortarProducto(archivo);
+    return servidor.subirImagen(blob, "cantina", blob.type === "image/webp" ? "webp" : "png");
+  }, "Preparando la imagen…");
+}
+
 /** Achica y sube. Devuelve la URL pública. */
 export async function subirImagen(archivo, carpeta, { maximo = 1280 } = {}) {
   // El círculo de carga queda visible todo el proceso (convertir HEIC, achicar y subir).
