@@ -3,7 +3,8 @@
  */
 import * as Sinc from "../offline/sinc.js";
 import * as T from "../servicios/turnos.js";
-import { frenadaPor, dependientes } from "../offline/reglas.js";
+import { fechasFijo, frenadaPor, dependientes } from "../offline/reglas.js";
+import { textoMotivo } from "../padel/cancelaciones.js";
 import { celularLegible } from "../auth.js";
 import { textoForma, textoSaldo } from "../padel/pagos.js";
 import { duracionTexto, etiquetaDia, formatoPesos, hoyAR, minutosAHora, minutosDesde, sumarDias } from "../padel/tiempo.js";
@@ -67,13 +68,15 @@ function queEs(o) {
     },
     clase_cobros: () => (o.accion === "borrar" ? "Borrar un cobro de clase" : `${r.concepto === "pack" ? "Pack mensual" : "Cobro de clase"}${r.monto ? ` · ${formatoPesos(r.monto)}` : ""}${v.cobrado ? " · cobrado" : v.cobrado === false ? " · sin cobrar" : ""}`),
     bloqueos: () => (o.accion === "borrar" ? "Liberar un horario" : "Marcar horario ocupado"),
-    turnos_fijos: () => "“No viene esta semana”",
+    turnos_fijos: () => (fechasFijo(o).repone.length ? "Vuelve el turno fijo" : "“No viene esta semana”"),
+    cancelaciones: () => (o.accion === "borrar" ? "Borrar el motivo de una cancelación" : v.tipo === "dia" ? "Día de lluvia" : `Motivo: ${textoMotivo(v)}`),
     consumos: () => (o.accion === "insertar" ? "Cuenta de la cantina" : o.accion === "borrar" ? "Borrar una cuenta de la cantina" : "Dividir una cuenta de la cantina"),
     consumo_items: () => (o.accion === "borrar" ? "Sacar un consumo" : v.cantidad ? `Consumo · ${v.cantidad} u.` : "Cambiar entre quiénes se divide un consumo"),
     consumo_pagos: () => (o.accion === "borrar" ? "Deshacer un cobro de cantina" : `Cobro de cantina · ${formatoPesos(r.monto)} · ${textoForma(r.forma)}`),
     alumnos: () => (o.accion === "insertar" ? "Alumno nuevo" : "Editar alumno"),
   }[o.tabla]();
-  return { que, quien, cuando: cuando(r) || (r.fecha ? etiquetaDia(r.fecha) : "") };
+  const fijo = o.tabla === "turnos_fijos" ? [...fechasFijo(o).repone, ...fechasFijo(o).libera].map((f) => etiquetaDia(f)).join(", ") : "";
+  return { que, quien, cuando: fijo || cuando(r) || (r.fecha ? etiquetaDia(r.fecha) : "") };
 }
 function comoQuedo(o) {
   const a = o.actual || {};
@@ -136,6 +139,7 @@ function fila(o, cola) {
   let botones = "";
   if (o.estado === "conflicto") {
     if (o.motivo === "choque" && o.tabla === "reservas") botones = boton("horario", "Elegir otro horario", "primario");
+    else if (o.motivo === "choque" && o.tabla === "turnos_fijos") botones = boton("reintentar", "Probar de nuevo", "primario");
     else if (o.motivo === "choque") botones = boton("forzar", "Marcar ocupado igual", "primario");
     else if (["cambiado", "cancelado", "duplicado"].includes(o.motivo)) botones = boton("forzar", "Guardar lo que anoté", "primario");
     else if (o.motivo === "rechazado") botones = boton("reintentar", "Probar de nuevo", "primario");

@@ -8,6 +8,8 @@ import { ocurrenciaFijo } from "../padel/disponibilidad.js";
 import { totalesPorForma } from "../padel/pagos.js";
 import { INICIO_COBROS } from "../padel/periodos.js";
 import { obtenerReglas } from "./turnos.js";
+import { cancelacionesEntre } from "./cancelaciones.js";
+import { resumirCancelaciones } from "../padel/cancelaciones.js";
 
 const INICIO_DIA = 8 * 60; // 08:00
 const FIN_CANCHA = 26 * 60; // 02:00 del día siguiente (último turno 00:30 + 1:30)
@@ -24,14 +26,18 @@ function diaDe(iso) {
 const claveCliente = (celular, nombre) => (celular ? "c:" + celular : "n:" + String(nombre || "").trim().toLowerCase());
 
 export async function calcularEstadisticas(desde, hasta) {
-  const [reservas, fijos, bloqueos, torneos, inscripciones, reglas] = await Promise.all([
+  const [reservas, fijos, todosBloqueos, torneos, inscripciones, reglas, cancelaciones] = await Promise.all([
     repo.listar("reservas", { gte: { inicio: aISO(desde, 0) }, lt: { inicio: aISO(hasta, FIN_DIA) } }),
     repo.listar("turnos_fijos"),
     repo.listar("bloqueos", { lt: { inicio: aISO(hasta, FIN_DIA) }, gte: { fin: aISO(desde, 0) } }),
     repo.listar("torneos"),
     repo.listar("inscripciones"),
     obtenerReglas(),
+    cancelacionesEntre(desde, hasta).catch((e) => { console.warn("[cancelaciones]", e); return []; }),
   ]);
+  // Un horario cerrado por lluvia no es cancha usada.
+  const suspendidos = new Set(cancelaciones.map((c) => c.id));
+  const bloqueos = todosBloqueos.filter((b) => !suspendidos.has(b.id));
   const precio = (min) => reglas.duraciones.find((d) => d.minutos === min)?.precio || 0;
 
   const dias = [];
@@ -137,6 +143,7 @@ export async function calcularEstadisticas(desde, hasta) {
     clases: { cantidad: clases.length, horas: clases.reduce((s, r) => s + Number(r.duracion_min), 0) / 60 },
     frecuentes,
     torneos: torneosRes,
+    cancelaciones: resumirCancelaciones(cancelaciones, fijos, { desde, hasta }),
   };
 }
 

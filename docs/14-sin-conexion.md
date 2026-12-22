@@ -6,7 +6,7 @@ El panel (admin.html) funciona igual con o sin internet. El resto de la web abre
 - **Guardar:** si no hay conexión, el cambio queda en una cola y se sube solo, en orden, con el panel abierto. Cada fila nueva lleva su id desde el dispositivo: reintentar no duplica.
 - **Choques:** antes de subir se compara con cómo está la web. Si alguien tomó el horario o cambió lo mismo, queda "para revisar" en el cartel de arriba. Nunca se pisa ni se descarta solo.
 
-Sin internet se puede: agendar, mover, eliminar y cobrar turnos; marcar "no vino"; cargar y cobrar clases, packs; marcar o liberar horarios; "no viene esta semana"; fichas de alumnos; anotar, dividir y cobrar consumos.
+Sin internet se puede: agendar, mover, eliminar y cobrar turnos; marcar "no vino"; cargar y cobrar clases, packs; marcar o liberar horarios; "no viene esta semana" con su motivo, deshacerlo y marcar un día de lluvia; fichas de alumnos; anotar, dividir y cobrar consumos.
 Necesita internet: torneos, fotos, precios y productos, turnos fijos nuevos, planes y seguimiento de alumnos, avisos y configuración.
 
 Archivos: `js/offline/reglas.js` (reglas, con tests), `js/offline/sinc.js` (cola y copia), `js/offline/almacen.js` (IndexedDB), `js/componentes/estadoSinc.js` (cartel).

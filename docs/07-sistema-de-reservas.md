@@ -100,7 +100,7 @@ Como hay una sola cancha, la página de Turnos muestra **una lista por día** (c
 
 ## Implementado (14/12/2026)
 - Web: `turnos.html` → `reserva.html` (comprobante / espera del pago) → `mi-cuenta.html` (mis reservas, cancelar con 24 h).
-- Panel: `admin.html` (agenda, reserva manual, "cobré el saldo", "no vino", turnos fijos con "no viene esta semana", bloqueos, caja, precios, encargados, avisos enviados).
+- Panel: `admin.html` (agenda, reserva manual, "cobré el saldo", "no vino", turnos fijos con "no viene esta semana" y su motivo, día de lluvia (tabla `cancelaciones`, estadísticas en Panel → Lluvia y cancelaciones), bloqueos, caja, precios, encargados, avisos enviados).
 - Base: `supabase/migrations/20261214120000_esquema_inicial.sql` (restricción de exclusión anti doble reserva, funciones `crear_reserva_pendiente`, `ocupacion_publica`, `cancelar_mi_reserva`, `reservar_clase`).
 - Servidor: `supabase/functions/crear-reserva`, `webhook-mercadopago`, `notificar-encargados`, `reservar-clase`.
 - Si un pago llega tarde y el horario ya se ocupó, la reserva queda como `pago_sin_turno` y se avisa a los encargados para devolver o reubicar.

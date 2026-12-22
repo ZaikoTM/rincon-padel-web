@@ -306,6 +306,9 @@ export async function liberarFechaFijo(fijo, fecha) {
   return repo.actualizar("turnos_fijos", fijo.id, { excepciones: ex });
 }
 
+/** Deshace lo anterior: el turno fijo vuelve a ocupar esa fecha. */
+export const reponerFechaFijo = (fijo, fecha) => repo.actualizar("turnos_fijos", fijo.id, { excepciones: (fijo.excepciones || []).filter((f) => f !== fecha) });
+
 /* Encargados y avisos */
 export const listarEncargados = () => repo.listar("encargados", { orden: "nombre" });
 export async function guardarEncargado(e) {

@@ -115,6 +115,9 @@ export async function pestañaInformes(panel) {
               <tr><td>Agendados desde el Panel</td><td>${e.turnos.manual}</td></tr>
               <tr><td>No vinieron</td><td>${e.turnos.ausentes}</td></tr>
               <tr><td>Cancelados</td><td>${e.turnos.canceladas}</td></tr>
+              <tr><td>Días de lluvia</td><td>${e.cancelaciones.diasLluvia.length}</td></tr>
+              <tr><td>Suspendidos por lluvia</td><td>${e.cancelaciones.porLluvia}</td></tr>
+              <tr><td>Con aviso de que no venían (otros motivos)</td><td>${e.cancelaciones.otros}</td></tr>
               <tr><td>Horas de turnos fijos</td><td>${horas(e.porTipo.fijos)}</td></tr>
               <tr><td>Horas de clases</td><td>${horas(e.porTipo.clases)}</td></tr>
               <tr><td>Horas bloqueadas (torneos, eventos)</td><td>${horas(e.porTipo.bloqueos)}</td></tr>
@@ -180,7 +183,7 @@ export async function pestañaInformes(panel) {
 /* ---------- Copia manual de todos los datos (además de la automática diaria de GitHub) ---------- */
 const TABLAS_RESPALDO = ["config_club", "tarifas", "encargados", "reservas", "turnos_fijos", "bloqueos", "torneos", "categorias", "inscripciones", "zonas", "partidos",
   "jugadores", "perfiles", "profesores", "horarios_clase", "precios_clases", "fotos_clases", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "clase_cobros",
-  "cantina_productos", "consumos", "consumo_items", "consumo_pagos",
+  "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones",
   "consultas", "alertas_turno", "avisos", "publicaciones", "resenas", "disponibles", "inscripcion_pagos", "inscripcion_bajas", "espera_torneo"];
 
 async function descargarRespaldo(boton) {

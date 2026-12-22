@@ -66,7 +66,7 @@ export const listarRegistro = (limite = 150) => repo.listar("registro_cambios", 
 
 /** Resume en castellano qué cambió entre dos versiones de una fila. */
 export function resumenCambio(r) {
-  const NOMBRES = { reservas: "Reserva", turnos_fijos: "Turno fijo", bloqueos: "Bloqueo", torneos: "Torneo", inscripciones: "Inscripción", partidos: "Partido", zonas: "Zona", tarifas: "Tarifa", config_club: "Configuración", profesores: "Profesor", horarios_clase: "Horario de clase", perfiles: "Perfil", consultas: "Consulta", cantina_productos: "Producto de la cantina", consumos: "Cuenta de la cantina", consumo_items: "Consumo", consumo_pagos: "Cobro de cantina" };
+  const NOMBRES = { reservas: "Reserva", turnos_fijos: "Turno fijo", bloqueos: "Bloqueo", torneos: "Torneo", inscripciones: "Inscripción", partidos: "Partido", zonas: "Zona", tarifas: "Tarifa", config_club: "Configuración", profesores: "Profesor", horarios_clase: "Horario de clase", perfiles: "Perfil", consultas: "Consulta", cantina_productos: "Producto de la cantina", consumos: "Cuenta de la cantina", consumo_items: "Consumo", consumo_pagos: "Cobro de cantina", cancelaciones: "Motivo de cancelación" };
   const ACCION = { insert: "creó", update: "editó", delete: "borró" };
   const fila = r.despues || r.antes || {};
   const quien = fila.nombre || fila.jugador1 && `${fila.jugador1} y ${fila.jugador2}` || fila.motivo || fila.titulo || "";

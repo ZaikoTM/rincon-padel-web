@@ -6,7 +6,7 @@ import { montarLayout } from "../nav.js";
 import { requerirSesion, normalizarCelular, celularLegible, esDemo } from "../auth.js";
 import * as T from "../servicios/turnos.js";
 import { claveClase } from "../padel/cobrosClases.js";
-import { calcularHorarios } from "../padel/disponibilidad.js";
+import { calcularHorarios, seSuperponen } from "../padel/disponibilidad.js";
 import { hoyAR, sumarDias, etiquetaDia, partesDia, minutosAHora, minutosDesde, formatoPesos, duracionTexto, horaAMinutos } from "../padel/tiempo.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
@@ -26,6 +26,9 @@ import { FORMAS_PAGO, montoSaldo, textoSaldo, totalesPorForma } from "../padel/p
 import { abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
 import * as Consumos from "../servicios/consumos.js";
 import { abrirCuentaConsumo, nuevaEnTorneo, resumenConsumo } from "../componentes/cuentaConsumo.js";
+import { cancelacionesEntre, quitarLluvia, reponer } from "../servicios/cancelaciones.js";
+import { motivoDe, suspendidosDelDia, textoMotivo } from "../padel/cancelaciones.js";
+import { abrirLluvia, abrirMotivo } from "../componentes/motivoCancelacion.js";
 import { encender, estadoSinc } from "../offline/sinc.js";
 import { abrirPendientes, montarEstadoSinc } from "../componentes/estadoSinc.js";
 import { estadoPush, activarPush, desactivarPush, probarPush } from "../push.js";
@@ -89,8 +92,9 @@ function abrir(tab) {
   const difusion = cargar("./admin-difusion.js", "pestañaDifusion");
   const caja = cargar("./admin-caja.js", "pestañaCaja");
   const consumos = cargar("./admin-consumos.js", "pestañaConsumos");
+  const cancelaciones = cargar("./admin-cancelaciones.js", "pestañaCancelaciones");
   const eventos = cargar("./admin-eventos.js", "pestañaEventos");
-  ({ agenda, clientes, consumos, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, estadisticas, config, registro })[tab]()
+  ({ agenda, clientes, consumos, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, cancelaciones, estadisticas, config, registro })[tab]()
     ?.catch?.((e) => { if (tabActual === tab) sinInternet(e); });
   function sinInternet(e) { cartelError(panel, e, { titulo: "No se pudo abrir esta sección", reintentar: () => abrir(tab) }); }
 }
@@ -107,10 +111,10 @@ async function agenda() {
         <button class="btn btn--fantasma btn--chico" id="ag-hoy">Hoy</button>
         <span style="flex:1"></span>
         <button class="btn btn--fantasma btn--chico" id="ag-link">📲 Link de reservas</button>
-<button class="btn btn--fantasma btn--chico" id="ag-ocupado">⛔ Marcar ocupado</button>
+        <button class="btn btn--fantasma btn--chico" id="ag-ocupado">⛔ Marcar ocupado</button>
         <button class="btn btn--primario btn--chico" id="ag-nueva">+ Agendar turno</button>
       </div>
-      <h2 class="ag-titulo" id="ag-titulo"></h2>
+      <div class="ag-dia"><h2 class="ag-titulo" id="ag-titulo"></h2><button class="btn btn--fantasma btn--chico" id="ag-lluvia" disabled>🌧️ Llovió</button></div>
       <div id="ag-lista" class="ag-lista"></div>
     </div>
     <section class="seccion"><h2>Avisos enviados</h2><div id="ag-avisos" class="lista"></div></section>`;
@@ -134,23 +138,33 @@ async function pintarAgenda(silencioso = false) {
   const n = ++pedidoAgenda; // si se cambia de día mientras carga, vale el último
   $("#ag-titulo").textContent = etiquetaDia(fechaAgenda, true);
   const cont = $("#ag-lista");
+  $("#ag-lluvia").disabled = true;
   if (silencioso !== true) cargando(cont);
   try {
-    const [{ reservas, ocupados }, cobros, cuentas] = await Promise.all([
+    const [{ reservas, bloqueos, fijos, ocupados }, cobros, cuentas, cancelaciones] = await Promise.all([
       T.agendaDia(fechaAgenda),
       Cobros.cobrosEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[cobros]", e); return []; }), // la agenda se ve igual si esto falla
       Consumos.cuentasEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[consumos]", e); return []; }),
+      cancelacionesEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[cancelaciones]", e); return []; }),
     ]);
     if (n !== pedidoAgenda || !cont.isConnected) return;
     const items = [];
+    // Los que no se juegan (con su motivo) se siguen viendo; el cierre en la web de su horario va en la misma tarjeta.
+    const suspendidos = suspendidosDelDia(fechaAgenda, { reservas, fijos, bloqueos, cancelaciones });
+    const cierres = new Set(suspendidos.map((s) => s.id));
     for (const o of ocupados) {
-      if (o.tipo === "reserva") continue;
+      if (o.tipo === "reserva" || (o.tipo === "bloqueo" && cierres.has(o.ref.id))) continue;
       if (o.desde < 0 && o.hasta <= 480) continue; // empezó el día anterior y terminó de madrugada: se ve en ese día
       items.push({ desde: o.desde, hasta: o.hasta, tipo: o.tipo, ref: o.ref });
     }
     // Las eliminadas (canceladas) y vencidas no se muestran: quedan guardadas en la base como historial.
     for (const r of reservas.filter((x) => !["cancelada", "expirada"].includes(x.estado) && !(x.estado === "pendiente_pago" && x.vence_retencion && minutosHasta(x.vence_retencion) < -30))) items.push({ desde: minutosDesde(fechaAgenda, r.inicio), hasta: minutosDesde(fechaAgenda, r.fin), tipo: "reserva", ref: r });
+    for (const s of suspendidos) items.push({ ...s, tipo: "suspendido", suspendido: true, tomado: ocupados.some((o) => o.ref.id !== s.id && seSuperponen(s.desde, s.hasta, o.desde, o.hasta)) });
     items.sort((a, b) => a.desde - b.desde);
+    const juegan = items.filter((i) => i.tipo === "fijo" || (i.tipo === "reserva" && i.ref.estado === "confirmada"));
+    const ahora = fechaAgenda === T.diaDeTurno(new Date().toISOString()) ? minutosDesde(fechaAgenda, new Date().toISOString()) : null;
+    $("#ag-lluvia").disabled = false;
+    $("#ag-lluvia").onclick = () => abrirLluvia({ fecha: fechaAgenda, ahora, turnos: juegan.map((i) => ({ ...i, fijo: i.tipo === "fijo" })), alGuardar: pintarAgenda });
 
     const activas = reservas.filter((r) => ["confirmada", "jugada"].includes(r.estado));
     const resumen = `<div class="stats ag-stats">
@@ -158,24 +172,25 @@ async function pintarAgenda(silencioso = false) {
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">📌</span><div class="stat__valor">${items.filter((i) => i.tipo === "fijo").length}</div><div class="stat__etiqueta">Turnos fijos</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">💵</span><div class="stat__valor">${formatoPesos(activas.filter((r) => !r.saldo_cobrado && r.tipo !== "clase").reduce((t, r) => t + (r.precio_total - (r.sena_pagada ? r.sena : 0)), 0))}</div><div class="stat__etiqueta">Falta cobrar</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">🟢</span><div class="stat__valor">${calcularHorarios({ duracion: 90, ocupados }).filter((h) => h.libre).length}</div><div class="stat__etiqueta">Inicios libres (1:30 h)</div></div>
-    </div>${htmlCobradoDia(reservas.filter((r) => T.diaDeTurno(r.inicio) === fechaAgenda))}`;
+    </div>${htmlCobradoDia(reservas.filter((r) => T.diaDeTurno(r.inicio) === fechaAgenda))}${htmlLluvia(cancelaciones)}`;
+    cont.onclick = (e) => accionAgenda(e, { reservas, items, clases: new Map(), consumo: new Map() });
 
     if (!items.length) {
       cont.innerHTML = resumen + `<div class="vacio">No hay nada agendado este día.</div>`;
       return;
     }
-    const clases = new Map(items.filter((i) => i.ref?.tipo === "clase").map((i) => {
+    const clases = new Map(items.filter((i) => i.tipo !== "suspendido" && i.ref?.tipo === "clase").map((i) => {
       const clase = i.tipo === "fijo" ? Cobros.claseDeFijo(i.ref, fechaAgenda, i.desde) : Cobros.claseDeReserva(i.ref);
       const clave = Cobros.claveDe(clase);
       return [clave, { clase, cobros: cobros.filter((c) => claveClase(c) === clave) }];
     }));
     // La cuenta de la cantina de cada turno (vacía si todavía no consumieron nada).
-    const consumo = new Map(items.filter((i) => i.tipo !== "bloqueo").map((i) => {
+    const consumo = new Map(items.filter((i) => !["bloqueo", "suspendido"].includes(i.tipo)).map((i) => {
       const nueva = i.tipo === "fijo" ? Consumos.cuentaDeFijo(i.ref, fechaAgenda, i.desde) : Consumos.cuentaDeReserva(i.ref);
       return [i.ref.id, cuentas.find((c) => c.id === nueva.id) || nueva];
     }));
     cont.innerHTML = resumen + items.map((i) => itemAgenda(i, clases, consumo)).join("");
-    cont.onclick = (e) => accionAgenda(e, reservas, clases, consumo, items);
+    cont.onclick = (e) => accionAgenda(e, { reservas, clases, consumo, items });
   } catch (e) {
     if (n !== pedidoAgenda || !cont.isConnected) return;
     if (silencioso === true && cont.querySelector(".ag-item, .vacio")) return console.warn("[agenda]", e);
@@ -197,6 +212,14 @@ function htmlCobradoDia(reservas) {
 
 function minutosHasta(iso) { return Math.round((new Date(iso).getTime() - Date.now()) / 60000); }
 
+/** Renglón de la Agenda cuando el día está anotado como lluvioso. */
+function htmlLluvia(cancelaciones) {
+  const lluvia = cancelaciones.filter((c) => c.motivo === "lluvia");
+  if (!lluvia.length) return "";
+  const n = lluvia.filter((c) => c.tipo !== "dia").length;
+  return `<p class="ag-lluvia"><strong>🌧️ Día de lluvia</strong>${n ? `<span>${n} ${n === 1 ? "turno suspendido" : "turnos suspendidos"}</span>` : ""}${lluvia.some((c) => c.tipo === "dia") && !n ? `<button type="button" class="btn btn--fantasma btn--chico" data-no-llovio>No llovió</button>` : ""}</p>`;
+}
+
 /** Datos y botones de cobro de una clase en la Agenda. */
 function cobroAgenda(clave, clases) {
   const { cobros } = clases.get(clave);
@@ -215,6 +238,17 @@ function itemAgenda(i, clases, consumo) {
   const desde = minutosAHora(i.desde), hasta = minutosAHora(i.hasta);
   const dur = duracionTexto(i.hasta - i.desde);
   const hora = `<div class="ag-hora"><strong>${desde}</strong><span>${hasta}</span><small>${dur}</small></div>`;
+  if (i.tipo === "suspendido") {
+    const r = i.ref, sena = !i.fijo && r.tipo !== "clase" && r.sena_pagada;
+    return `<article class="ag-item ag-item--suspendido">${hora}
+      <div class="ag-cuerpo">
+        <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--suspendido">${i.fijo ? "No viene" : "Suspendido"}</span>${sinSubir(i.baja || i.ref)}</div>
+        <div class="ag-datos"><span class="ag-motivo">${motivoDe(i.baja?.motivo).icono} ${escapar(textoMotivo(i.baja))}</span>
+          <span>${i.tomado ? "Otra persona tomó el horario" : i.cerrado ? "Cerrado en la web" : "Libre en la web"}</span>${r.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(r.celular)}</a>` : ""}
+          ${sena ? `<span class="ag-plata ag-plata--cobrar">Había pagado ${formatoPesos(r.saldo_cobrado ? r.precio_total : r.sena)}</span>` : ""}</div>
+        <div class="ag-acciones"><button class="btn btn--secundario btn--chico" data-motivo-de="${i.id}">${i.baja ? "Cambiar motivo" : "Poner motivo"}</button>${i.tomado ? "" : `<button class="btn btn--fantasma btn--chico" data-reponer="${i.id}">Deshacer: sí viene</button>`}</div>
+      </div></article>`;
+  }
   const cantina = i.tipo === "bloqueo" ? null : resumenConsumo(consumo.get(i.ref.id));
   const btnCantina = `<button class="btn btn--secundario btn--chico" data-consumo="${i.ref.id}">🍺 Consumos</button>`;
   if (i.tipo === "fijo") {
@@ -266,7 +300,7 @@ function itemAgenda(i, clases, consumo) {
   </article>`;
 }
 
-async function accionAgenda(e, reservas, clases, consumo, items) {
+async function accionAgenda(e, { reservas, clases, consumo, items }) {
   const b = e.target.closest("button");
   if (!b) return;
   if ("revisar" in b.dataset) return abrirPendientes();
@@ -296,10 +330,15 @@ async function accionAgenda(e, reservas, clases, consumo, items) {
     if (!(await confirmar("¿Liberar este horario? Vuelve a quedar disponible en la web.", { si: "Liberar" }))) return;
     await conBoton(b, () => T.borrarBloqueo(b.dataset.liberarBloqueo));
   } else if (b.dataset.liberarFijo) {
-    const fijos = await T.listarFijos();
-    const f = fijos.find((x) => x.id === b.dataset.liberarFijo);
-    if (!(await confirmar(`¿Liberar el turno fijo de ${f.nombre} solo para el ${etiquetaDia(fechaAgenda)}?`))) return;
-    await conBoton(b, () => T.liberarFechaFijo(f, fechaAgenda));
+    const i = items.find((x) => x.tipo === "fijo" && x.ref.id === b.dataset.liberarFijo);
+    return abrirMotivo({ ...i, fijo: true }, fechaAgenda, pintarAgenda);
+  } else if (b.dataset.motivoDe) {
+    return abrirMotivo(items.find((x) => x.id === b.dataset.motivoDe), fechaAgenda, pintarAgenda);
+  } else if (b.dataset.reponer) {
+    const i = items.find((x) => x.id === b.dataset.reponer);
+    if (!(await conBoton(b, async () => { await reponer(i, fechaAgenda); return true; }))) return;
+  } else if ("noLlovio" in b.dataset) {
+    if (!(await conBoton(b, async () => { await quitarLluvia(fechaAgenda); return true; }))) return;
   } else return;
   toast("Listo.");
   pintarAgenda();

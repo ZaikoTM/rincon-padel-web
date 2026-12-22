@@ -197,7 +197,7 @@ function notificacionDemo(d, tabla, f) {
   if (n) (d.notificaciones ||= []).push({ id: uid(), leida: false, creado_en: ahora(), ...n });
 }
 
-const TABLAS_REGISTRO = new Set(["reservas", "turnos_fijos", "bloqueos", "torneos", "inscripciones", "partidos", "zonas", "tarifas", "config_club", "profesores", "horarios_clase", "perfiles", "consultas"]);
+const TABLAS_REGISTRO = new Set(["reservas", "turnos_fijos", "bloqueos", "torneos", "inscripciones", "partidos", "zonas", "tarifas", "config_club", "profesores", "horarios_clase", "perfiles", "consultas", "cancelaciones"]);
 /** En la demo imita el registro de cambios que en Supabase hace un trigger (solo cambios de un admin). */
 function registroDemo(d, tabla, accion, antes, despues) {
   if (!TABLAS_REGISTRO.has(tabla)) return;

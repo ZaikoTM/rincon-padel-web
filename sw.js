@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v55";
+const VERSION = "rp-v56";
 const FUENTES = "rp-fuentes";
 const ESPERA = 2500; // más que esto y se usa la copia
 
@@ -40,6 +40,7 @@ const PANEL = [
   "/js/componentes/marcoHistoria.js",
   "/js/componentes/menuAdmin.js",
   "/js/componentes/mosaicoTorneo.js",
+  "/js/componentes/motivoCancelacion.js",
   "/js/componentes/proximosEventos.js",
   "/js/componentes/contornoFoto.js",
   "/js/componentes/recortarFoto.js",
@@ -56,6 +57,7 @@ const PANEL = [
   "/js/offline/sinc.js",
   "/js/padel/albumes.js",
   "/js/padel/categorias.js",
+  "/js/padel/cancelaciones.js",
   "/js/padel/clientes.js",
   "/js/padel/cobrosClases.js",
   "/js/padel/consumos.js",
@@ -72,6 +74,7 @@ const PANEL = [
   "/js/padel/zonas.js",
   "/js/paginas/admin-alumnos.js",
   "/js/paginas/admin-caja.js",
+  "/js/paginas/admin-cancelaciones.js",
   "/js/paginas/admin-clientes.js",
   "/js/paginas/admin-cobros.js",
   "/js/paginas/admin-consultas.js",
@@ -93,6 +96,7 @@ const PANEL = [
   "/js/servicios/alumnos.js",
   "/js/servicios/archivos.js",
   "/js/servicios/caja.js",
+  "/js/servicios/cancelaciones.js",
   "/js/servicios/clases.js",
   "/js/servicios/clientes.js",
   "/js/servicios/club.js",

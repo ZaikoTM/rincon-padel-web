@@ -7,15 +7,17 @@
  * `base` es cómo estaba lo que se tocó en el momento de anotarlo.
  */
 
+import { idCuentaFijo } from "../padel/consumos.js";
+
 /** Tablas que se copian enteras. En `reservas` solo desde hace DIAS_RESERVAS días. */
-export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos"];
+export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones"];
 export const DIAS_RESERVAS = 120;
 
 /** Lo que se puede cambiar sin internet. El resto necesita conexión. */
 export function sePuedeAnotar(accion, tabla, valores) {
   if (tabla === "turnos_fijos") return accion === "actualizar" && Object.keys(valores).join() === "excepciones"; // "No viene esta semana"
   if (tabla === "alumnos") return accion !== "borrar";
-  return ["reservas", "bloqueos", "clase_cobros", "consumos", "consumo_items", "consumo_pagos"].includes(tabla);
+  return ["reservas", "bloqueos", "clase_cobros", "consumos", "consumo_items", "consumo_pagos", "cancelaciones"].includes(tabla);
 }
 
 /** Lo que la base completa sola al crear una fila (la copia local lo necesita igual). */
@@ -27,6 +29,7 @@ export const POR_DEFECTO = {
   consumos: { reserva_id: null, fijo_id: null, torneo_id: null, torneo_nombre: null, celular: null, hora: null, personas: [] },
   consumo_items: { sabor: null, promo_cantidad: null, promo_precio: null, para: [] },
   consumo_pagos: { persona: null, nombre: "" },
+  cancelaciones: { fijo_id: null, reserva_id: null, nombre: "", clase: false, hora: null, duracion_min: 0, detalle: "" },
 };
 
 /* ---------- Comparar ---------- */
@@ -92,7 +95,10 @@ export function conPendientes(tabla, filas, cola) {
 /* ---------- Orden y dependencias ---------- */
 const REFERENCIAS = ["reserva_id", "alumno_id", "grupo_id", "fijo_id", "consumo_id"];
 export const idsDe = (o) => [o.id, ...REFERENCIAS.map((c) => o.valores?.[c])].filter(Boolean);
-const dependeDe = (o, x) => x.n < o.n && (x.id === o.id || (x.accion === "insertar" && idsDe(o).includes(x.id)));
+/** Al deshacer una cancelación también se borran su motivo y su cierre: si el turno no pudo volver, eso no se borra. */
+const parteDeDeshacer = (o, x) => o.accion === "borrar" && ["cancelaciones", "bloqueos"].includes(o.tabla) && x.accion === "actualizar"
+  && (x.tabla === "turnos_fijos" ? fechasFijo(x).repone.some((f) => idCuentaFijo(x.id, f) === o.id) : x.tabla === "reservas" && x.id === o.id && x.valores.estado === "confirmada");
+const dependeDe = (o, x) => x.n < o.n && (x.id === o.id || parteDeDeshacer(o, x) || (x.accion === "insertar" && idsDe(o).includes(x.id)));
 /** ¿Espera a otro cambio anterior que quedó para revisar? (el cobro de un turno que chocó; lo consumido en ese turno) */
 export function frenadaPor(o, cola) {
   for (const x of cola) {
@@ -104,13 +110,19 @@ export function frenadaPor(o, cola) {
 }
 /** Los que no tienen sentido si se descarta `o`. */
 export function dependientes(o, cola) {
-  if (o.accion !== "insertar") return [];
+  if (o.accion !== "insertar") return cola.filter((x) => x.n > o.n && parteDeDeshacer(x, o));
   const salen = [o];
   for (const x of cola) if (x.n > o.n && salen.some((s) => s.accion === "insertar" && idsDe(x).includes(s.id))) salen.push(x);
   return salen.slice(1);
 }
 
 /* ---------- Decidir si un cambio entra ---------- */
+/** Fechas que un cambio en un turno fijo libera ("no viene") y las que vuelve a ocupar (se deshizo). */
+export function fechasFijo(o) {
+  const antes = o.base?.excepciones || [], ahora = o.valores.excepciones || [];
+  return { libera: ahora.filter((f) => !antes.includes(f)), repone: antes.filter((f) => !ahora.includes(f)) };
+}
+
 // Marcas de tiempo que cambian solas: no cuentan como diferencia.
 const SIN_COMPARAR = new Set(["cobrado_en", "cancelada_en"]);
 const BAJAS = ["cancelada", "expirada", "pago_sin_turno"];
@@ -125,9 +137,9 @@ export const camposPisados = (o, actual) => Object.keys(o.valores).filter((k) =>
 export function decidirActualizar(o, actual) {
   if (!actual) return o.valores.estado === "expirada" ? { listo: true } : { conflicto: "borrado" };
   if (o.tabla === "turnos_fijos" && o.valores.excepciones) {
-    // Se suman las fechas liberadas acá a las que se hayan liberado desde otro lado.
-    const nuevas = o.valores.excepciones.filter((f) => !(o.base?.excepciones || []).includes(f));
-    const todas = [...new Set([...(actual.excepciones || []), ...nuevas])];
+    // Se suman las fechas liberadas acá (y se sacan las repuestas) a las que se hayan liberado desde otro lado.
+    const { libera, repone } = fechasFijo(o);
+    const todas = [...new Set([...(actual.excepciones || []), ...libera])].filter((f) => !repone.includes(f));
     return iguales(todas, actual.excepciones) ? { listo: true } : { subir: { excepciones: todas } };
   }
   // Una seña vencida que al final se pagó (o que ya se marcó) no se toca.

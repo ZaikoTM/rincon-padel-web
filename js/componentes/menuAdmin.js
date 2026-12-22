@@ -23,6 +23,7 @@ const I = {
   config: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>'),
   disponibles: svg('<circle cx="9" cy="7.5" r="3"/><path d="M3.5 19c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><path d="M17.5 6v6M14.5 9h6"/>'),
   resenas: svg('<path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>'),
+  cancelaciones: svg('<path d="M7 15.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 8.6a3.5 3.5 0 0 1 .3 6.9H7Z"/><path d="m8.5 18-.8 2M12.4 18l-.8 2M16.3 18l-.8 2"/>'),
   informes: svg('<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5h4"/><path d="M9 17v-3M12 17v-5M15 17v-2"/>'),
   eventos: svg('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m12 12.5 1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.2-2.2 1.2.4-2.4-1.7-1.7 2.4-.3z" stroke-width="1.3"/>'),
   difusion: svg('<path d="M4 10v4h3l6 4V6L7 10H4Z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
@@ -56,6 +57,7 @@ export const GRUPOS = [
   { titulo: "Números", items: [
     { tab: "caja", texto: "Caja", ayuda: "Cuánto recaudaste por día, semana o mes" },
     { tab: "estadisticas", texto: "Estadísticas", ayuda: "Ocupación y tendencias" },
+    { tab: "cancelaciones", texto: "Lluvia y cancelaciones", ayuda: "Días de lluvia y turnos que no se jugaron" },
     { tab: "informes", texto: "Informes", ayuda: "Resumen del mes, exportar e imprimir" },
   ] },
   { titulo: "Ajustes", items: [

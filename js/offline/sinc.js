@@ -12,14 +12,15 @@ import * as A from "./almacen.js";
 import * as R from "./reglas.js";
 import { haySesionGuardada } from "../datos/supabase.js";
 import { aISO, hoyAR, sumarDias, minutosDesde } from "../padel/tiempo.js";
-import { ocupadosDelDia, reservaActiva, seSuperponen } from "../padel/disponibilidad.js";
+import { ocupadosDelDia, ocurrenciaFijo, reservaActiva, seSuperponen } from "../padel/disponibilidad.js";
+import { idCuentaFijo } from "../padel/consumos.js";
 import { diaDeTurno } from "../servicios/turnos.js";
 
 const MS = { leer: 6000, leerSinCopia: 25000, guardar: 12000, probar: 6000, subir: 20000, copiar: 30000 };
 const ESPERAS = [4, 8, 15, 30, 60]; // segundos entre intentos mientras no hay conexión
 const CADA_COPIA = 5 * 60000;
 const PAGINA = 1000; // la base devuelve como mucho 1000 filas por pedido
-const PAGINADAS = new Set(["reservas", "clase_cobros", "bloqueos", "alumnos", "consumos", "consumo_items", "consumo_pagos"]);
+const PAGINADAS = new Set(["reservas", "clase_cobros", "bloqueos", "alumnos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones"]);
 
 const estado = { activa: false, enLinea: true, sesionVencida: false, subiendo: false, copiaDe: null, cola: [] };
 const oyentes = new Set();
@@ -317,6 +318,13 @@ async function subir(o) {
       const con = await buscarChoque(o.tabla, { ...actual, ...o.valores });
       if (con) return { motivo: "choque", con };
     }
+    // Un turno fijo que vuelve a una fecha que había dejado libre: puede haberla tomado otra persona.
+    if (o.tabla === "turnos_fijos") for (const fecha of R.fechasFijo(o).repone) {
+      const h = ocurrenciaFijo({ ...actual, excepciones: [] }, fecha);
+      if (!h) continue;
+      const con = await buscarChoque(o.tabla, { id: o.id, inicio: aISO(fecha, h.desde), fin: aISO(fecha, h.hasta) }, idCuentaFijo(o.id, fecha)); // el cierre por lluvia de ese mismo turno no cuenta
+      if (con) return { motivo: "choque", con };
+    }
     try {
       const fila = await enviar({ ...o, valores: d.subir === true ? {} : d.subir });
       await reflejar(o, fila);
@@ -336,7 +344,13 @@ async function subirNuevo(o, actual) {
     return null;
   };
   // Ya había llegado en un intento anterior (se cortó justo antes de recibir la respuesta).
-  if (actual) return terminar(actual);
+  if (actual) {
+    // El motivo de un turno lo pueden haber anotado desde otro dispositivo: vale el último.
+    if (o.tabla === "cancelaciones" && !["motivo", "detalle"].every((k) => R.iguales(actual[k], o.valores[k]))) {
+      return terminar(await pedir((corte) => web.actualizar(o.tabla, o.id, { motivo: o.valores.motivo, detalle: o.valores.detalle }, "id", corte)));
+    }
+    return terminar(actual);
+  }
   if (["reservas", "bloqueos"].includes(o.tabla) && !o.forzar) {
     const con = await buscarChoque(o.tabla, { ...o.valores, id: o.id });
     if (con) return { motivo: "choque", con };
@@ -371,7 +385,7 @@ async function cambiarId(o, id) {
 }
 
 /** ¿Con qué se pisa este horario en la web, ahora? (reservas, bloqueos y turnos fijos) */
-async function buscarChoque(tabla, fila) {
+async function buscarChoque(tabla, fila, ignorar = null) {
   const fecha = diaDeTurno(fila.inicio);
   const ini = minutosDesde(fecha, fila.inicio), fin = minutosDesde(fecha, fila.fin);
   const cruza = { lt: { inicio: fila.fin }, gt: { fin: fila.inicio } };
@@ -380,7 +394,7 @@ async function buscarChoque(tabla, fila) {
     pedir((corte) => web.listar("bloqueos", cruza, corte)),
     pedir((corte) => web.listar("turnos_fijos", { eq: { activo: true } }, corte)),
   ]);
-  const con = ocupadosDelDia(fecha, { reservas, bloqueos, fijos }).find((x) => x.ref.id !== fila.id && seSuperponen(ini, fin, x.desde, x.hasta));
+  const con = ocupadosDelDia(fecha, { reservas, bloqueos, fijos }).find((x) => x.ref.id !== fila.id && x.ref.id !== ignorar && seSuperponen(ini, fin, x.desde, x.hasta));
   if (con) return { tipo: con.tipo, clase: con.ref.tipo === "clase", web: con.ref.canal === "web", nombre: con.ref.nombre || con.ref.etiqueta || con.ref.motivo || "", celular: con.ref.celular || null, desde: con.desde, hasta: con.hasta };
   // Una seña online vencida ya no ocupa la cancha, pero la base la cuenta hasta marcarla (igual que verificarLibre).
   if (tabla === "reservas") for (const r of reservas) if (r.estado === "pendiente_pago" && !reservaActiva(r) && r.id !== fila.id) await pedir((corte) => web.actualizar("reservas", r.id, { estado: "expirada" }, "id", corte));

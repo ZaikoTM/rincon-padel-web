@@ -2353,3 +2353,26 @@ button.cn-prod:active, .cn-sabor button:active { border-color: var(--verde); bac
 .ct-prod__precio small { font-size: .75rem; color: var(--texto-suave); }
 .ct-prod__promo { padding: 3px 9px; border-radius: 999px; font-size: .8rem; font-weight: 700; color: var(--verde); background: var(--verde-tenue); }
 .servicio__link { display: inline-block; margin-top: 8px; font-size: .88rem; font-weight: 700; color: var(--verde); }
+
+/* ---------- Motivo de cancelación y días de lluvia ---------- */
+.ag-dia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.ag-item--suspendido { --color: #7fb2d9; border-style: dashed; }
+.ag-item--suspendido .ag-hora strong { text-decoration: line-through; text-decoration-thickness: 2px; }
+.estado--suspendido { color: #9fcdf0; }
+.ag-datos .ag-motivo { font-weight: 700; color: var(--texto); overflow-wrap: anywhere; }
+.ag-lluvia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid rgba(127, 178, 217, .4); border-radius: 14px; background: rgba(127, 178, 217, .1); }
+.ag-lluvia span { color: var(--texto-suave); font-size: .9rem; }
+.ag-lluvia .btn { margin-left: auto; }
+.mc-quien { display: grid; gap: 2px; margin: 0; }
+.mc-quien strong { font-size: 1.15rem; overflow-wrap: anywhere; }
+.mc-quien span { color: var(--texto-suave); font-size: .9rem; }
+.mc-lista { display: grid; gap: 8px; }
+.mc-check { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 14px; background: rgba(255, 255, 255, .03); cursor: pointer; }
+.mc-check:has(input:checked) { border-color: var(--verde); }
+.mc-check input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--verde); }
+.mc-check span { min-width: 0; overflow-wrap: anywhere; }
+.mc-check small { display: block; margin-top: 2px; color: var(--texto-suave); font-size: .82rem; }
+.lc-barras .barras__fila { grid-template-columns: 12.5em 1fr 2em; }
+@media (max-width: 460px) { .lc-barras .barras__fila { grid-template-columns: 11.5em 1fr 1.6em; gap: 8px; } }
+.lc-turnos small { display: block; color: var(--texto-suave); }
+.lc-turnos b { white-space: normal; text-align: right; overflow-wrap: anywhere; }
