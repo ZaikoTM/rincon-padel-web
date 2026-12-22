@@ -14,6 +14,7 @@ export const ESTADOS_TORNEO = {
 
 /** Etiqueta del torneo: si ya pasó su fecha es "Finalizado", aunque nadie lo haya marcado en el panel. */
 export function etiquetaTorneo(t) {
+  if (t.estado === "cancelado") return { estado: "cancelada", texto: "Cancelado" }; // se cancela con su botón, no desde "Editar"
   const estado = torneoTerminado(t) ? "finalizado" : t.estado;
   const cerrada = estado === "inscripcion" && t.cierre_inscripcion && new Date(t.cierre_inscripcion) <= new Date();
   return { estado, texto: cerrada ? "Inscripción cerrada" : ESTADOS_TORNEO[estado] || estado };

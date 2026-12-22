@@ -3,7 +3,7 @@
  */
 import { resumenCancelaciones } from "../servicios/cancelaciones.js";
 import { htmlPeriodo, periodoInicial, tocarPeriodo } from "../componentes/filtroPeriodo.js";
-import { motivoDe, textoMotivo } from "../padel/cancelaciones.js";
+import { esEvento, motivoDe, textoMotivo } from "../padel/cancelaciones.js";
 import { nombreMes, rangoDe } from "../padel/periodos.js";
 import { etiquetaDia, hoyAR, minutosAHora, sumarDias } from "../padel/tiempo.js";
 import { cargando, escapar } from "../ui.js";
@@ -51,7 +51,7 @@ function pintar(r) {
       ${stat(r.porLluvia, `Suspendidos por lluvia${r.horasLluvia ? ` (${horas(r.horasLluvia)})` : ""}`)}
       ${stat(r.otros, "Cancelados por otros motivos")}
     </div>
-    ${!r.total && !r.diasLluvia.length ? `<div class="aviso" style="margin-top:12px">No hay lluvia ni cancelaciones anotadas en este período. Se anotan desde la Agenda, con “No viene esta semana” o “Llovió”.</div>` : `
+    ${!r.total && !r.diasLluvia.length ? `<div class="aviso" style="margin-top:12px">No hay lluvia ni cancelaciones anotadas en este período. Se anotan desde la Agenda, con “No viene esta semana”, “Cancelar” o “Llovió”.</div>` : `
     <div class="cj-grilla">
       <div class="tarjeta"><h3>Por motivo</h3><div class="barras lc-barras">
         ${motivos.map((m) => `<div class="barras__fila"><span class="barras__et">${m.icono} ${m.texto}</span><span class="barras__pista"><span class="barras__barra" style="width:${(m.cantidad / max) * 100}%"></span></span><span class="barras__valor">${m.cantidad}</span></div>`).join("")}</div>
@@ -64,6 +64,6 @@ function pintar(r) {
     ${r.evolucion.length > 1 ? `<div class="tarjeta" style="margin-top:10px"><h3 style="margin:0 0 6px">${r.porMes ? "Mes por mes" : "Semana por semana"}</h3><div class="cj-ancha"><table class="cj-tabla"><thead><tr><th></th><th>Días de lluvia</th><th>Por lluvia</th><th>Otros</th></tr></thead><tbody>
       ${r.evolucion.map((g) => `<tr><td>${r.porMes ? nombreMes(g.desde) : `${etiquetaDia(g.desde)} al ${etiquetaDia(sumarDias(g.desde, 6))}`}</td><td>${g.dias}</td><td>${g.lluvia}</td><td>${g.otros}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
     ${r.total ? `<div class="tarjeta" style="margin-top:10px"><h3 style="margin:0 0 6px">Turno por turno</h3><div class="lista-datos lc-turnos">
-      ${lista.map((c) => `<div><span>${escapar(c.nombre || "Sin nombre")}${c.clase ? ` <span class="chip">Clase</span>` : ""}<small>${etiquetaDia(c.fecha)}${c.hora == null ? "" : `, ${minutosAHora(c.hora)}`}</small></span><b>${motivoDe(c.motivo).icono} ${escapar(textoMotivo(c.motivo ? c : null))}</b></div>`).join("")}</div>
+      ${lista.map((c) => `<div><span>${escapar(c.nombre || "Sin nombre")}${c.clase || esEvento(c) ? ` <span class="chip">${c.clase ? "Clase" : c.tipo === "torneo" ? "Torneo" : "Evento"}</span>` : ""}<small>${etiquetaDia(c.fecha)}${c.hora == null ? "" : `, ${minutosAHora(c.hora)}`}</small></span><b>${motivoDe(c.motivo).icono} ${escapar(textoMotivo(c.motivo ? c : null))}</b></div>`).join("")}</div>
       ${r.turnos.length > lista.length ? `<button type="button" class="btn btn--fantasma btn--chico" data-todos>Ver los ${r.turnos.length}</button>` : ""}</div>` : ""}`}`;
 }

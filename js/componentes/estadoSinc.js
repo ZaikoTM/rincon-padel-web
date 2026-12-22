@@ -54,7 +54,7 @@ const cuando = (x) => {
 };
 function queEs(o) {
   const v = o.valores, r = o.resumen || {};
-  const quien = [r.apellido, r.nombre].filter(Boolean).join(" ") || r.etiqueta || r.motivo || "";
+  const quien = [r.apellido, r.nombre].filter(Boolean).join(" ") || r.etiqueta || r.titulo || r.motivo || "";
   const que = {
     reservas: () => {
       const cosa = r.tipo === "clase" ? "clase" : "turno";
@@ -70,6 +70,8 @@ function queEs(o) {
     bloqueos: () => (o.accion === "borrar" ? "Liberar un horario" : "Marcar horario ocupado"),
     turnos_fijos: () => (fechasFijo(o).repone.length ? "Vuelve el turno fijo" : "“No viene esta semana”"),
     cancelaciones: () => (o.accion === "borrar" ? "Borrar el motivo de una cancelación" : v.tipo === "dia" ? "Día de lluvia" : `Motivo: ${textoMotivo(v)}`),
+    torneos: () => (v.estado === "cancelado" ? "Cancelar un torneo" : "El torneo vuelve a estar en pie"),
+    eventos: () => (v.activo ? "Volver a mostrar un evento" : "Sacar un evento de Inicio"),
     consumos: () => (o.accion === "insertar" ? "Cuenta de la cantina" : o.accion === "borrar" ? "Borrar una cuenta de la cantina" : "Dividir una cuenta de la cantina"),
     consumo_items: () => (o.accion === "borrar" ? "Sacar un consumo" : v.cantidad ? `Consumo · ${v.cantidad} u.` : "Cambiar entre quiénes se divide un consumo"),
     consumo_pagos: () => (o.accion === "borrar" ? "Deshacer un cobro de cantina" : `Cobro de cantina · ${formatoPesos(r.monto)} · ${textoForma(r.forma)}`),

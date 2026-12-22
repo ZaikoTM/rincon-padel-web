@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v61";
+const VERSION = "rp-v62";
 const ESPERA = 2500; // más que esto y se usa la copia
 
 /* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
@@ -27,12 +27,14 @@ const PANEL = [
   "/js/club-info.js",
   "/js/componentes/avisoNovedades.js",
   "/js/componentes/campanita.js",
+  "/js/componentes/cancelarEvento.js",
   "/js/componentes/cargaSubida.js",
   "/js/componentes/cobrarSaldo.js",
   "/js/componentes/cobroClase.js",
   "/js/componentes/compartirDisponibles.js",
   "/js/componentes/compartirFlyer.js",
   "/js/componentes/compartirReservas.js",
+  "/js/componentes/contornoFoto.js",
   "/js/componentes/cuentaConsumo.js",
   "/js/componentes/elegirDestino.js",
   "/js/componentes/elegirPago.js",
@@ -47,7 +49,6 @@ const PANEL = [
   "/js/componentes/mosaicoTorneo.js",
   "/js/componentes/motivoCancelacion.js",
   "/js/componentes/proximosEventos.js",
-  "/js/componentes/contornoFoto.js",
   "/js/componentes/recortarFoto.js",
   "/js/componentes/tarjetaTorneo.js",
   "/js/config.js",
@@ -61,8 +62,8 @@ const PANEL = [
   "/js/offline/reglas.js",
   "/js/offline/sinc.js",
   "/js/padel/albumes.js",
-  "/js/padel/categorias.js",
   "/js/padel/cancelaciones.js",
+  "/js/padel/categorias.js",
   "/js/padel/clientes.js",
   "/js/padel/cobrosClases.js",
   "/js/padel/consumos.js",
@@ -103,6 +104,7 @@ const PANEL = [
   "/js/servicios/archivos.js",
   "/js/servicios/caja.js",
   "/js/servicios/cancelaciones.js",
+  "/js/servicios/cancelarEventos.js",
   "/js/servicios/clases.js",
   "/js/servicios/clientes.js",
   "/js/servicios/club.js",
@@ -115,6 +117,7 @@ const PANEL = [
   "/js/servicios/eventos.js",
   "/js/servicios/fotosClases.js",
   "/js/servicios/jugadores.js",
+  "/js/servicios/planilla.js",
   "/js/servicios/preciosClases.js",
   "/js/servicios/resenas.js",
   "/js/servicios/torneos.js",

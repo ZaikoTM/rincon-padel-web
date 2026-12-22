@@ -1,11 +1,14 @@
 /** Panel → Eventos: los "Próximos eventos" de Inicio (flyer, fecha, horario, detalle y link). */
-import { listarEventosAdmin, guardarEvento, actualizarEvento, borrarEvento, moverEvento } from "../servicios/eventos.js";
+import { listarEventosAdmin, listarEventosDeCancha, guardarEvento, actualizarEvento, borrarEvento, moverEvento } from "../servicios/eventos.js";
 import { horarioEvento } from "../componentes/proximosEventos.js";
 import { listarTorneos } from "../servicios/torneos.js";
 import { torneoTerminado } from "../padel/vigencia.js";
 import { achicarImagen } from "../servicios/archivos.js";
 import { recortarFoto } from "../componentes/recortarFoto.js";
-import { hoyAR, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
+import { abrirCancelarEvento, botonesCancelado, escucharCancelado, htmlCancelado } from "../componentes/cancelarEvento.js";
+import { eventosCancelados, objetivoDeBloqueo, objetivoDeEvento } from "../servicios/cancelarEventos.js";
+import { repo } from "../datos/index.js";
+import { hoyAR, etiquetaDia, minutosAHora, sumarDias } from "../padel/tiempo.js";
 import { escapar, conBoton, toast, confirmar, cargando, modal, datosFormulario, urlImagenSegura } from "../ui.js";
 
 const img = (u) => (u && u.startsWith("/") ? u : urlImagenSegura(u));
@@ -19,7 +22,10 @@ export async function pestañaEventos(panel) {
       <div class="seccion__titulo"><h2>Próximos eventos</h2><button class="btn btn--primario btn--chico" id="ev-nuevo">+ Evento</button></div>
       <p class="texto-suave">Se muestran en Inicio, debajo de "Libres hoy", con su flyer. Los que ya pasaron se ocultan solos. Si además querés que la cancha figure ocupada en Turnos, usá Agenda → "Marcar ocupado".</p>
       <div id="ev-lista" class="lista"></div>
-    </section>`;
+    </section>
+    <section class="seccion" id="ev-cancha" hidden><h2>Marcados en la Agenda</h2>
+      <p class="texto-suave">Ocupan la cancha y se ven en Próximos torneos.</p><div class="lista"></div></section>
+    <section class="seccion" id="ev-cancelados" hidden><h2>Cancelados</h2><div class="lista"></div></section>`;
   const lista = panel.querySelector("#ev-lista");
   let datos = { proximos: [], pasados: [] };
   let torneos = [];
@@ -34,6 +40,7 @@ export async function pestañaEventos(panel) {
           ${pasado ? "" : `<button class="btn btn--fantasma btn--chico" data-a="subir" ${i === 0 ? "disabled" : ""} aria-label="Mover antes">↑</button>
           <button class="btn btn--fantasma btn--chico" data-a="bajar" ${i === total - 1 ? "disabled" : ""} aria-label="Mover después">↓</button>`}
           <button class="btn btn--fantasma btn--chico" data-a="editar">✏️ Editar</button>
+          ${pasado ? "" : `<button class="btn btn--fantasma btn--chico" data-a="cancelar">Cancelar</button>`}
           <button class="btn btn--fantasma btn--chico" data-a="ocultar">${e.activo ? "🙈 Ocultar" : "👁️ Mostrar"}</button>
           <button class="btn btn--fantasma btn--peligro-suave btn--chico" data-a="borrar" aria-label="Borrar ${escapar(e.titulo)}">🗑️</button>
         </div>
@@ -41,10 +48,40 @@ export async function pestañaEventos(panel) {
 
   async function pintar() {
     cargando(lista, "Cargando eventos…", { filas: 2 });
-    datos = await listarEventosAdmin();
+    const hoy = hoyAR();
+    const [todos, cancha, cancelados] = await Promise.all([listarEventosAdmin(), listarEventosDeCancha().catch((e) => { console.warn(e); return []; }),
+      eventosCancelados(sumarDias(hoy, -30), "2999-12-31").catch((e) => { console.warn(e); return []; })]);
+    // Lo cancelado va en su lista, con "Deshacer", y no como un evento oculto más.
+    const fuera = new Set(cancelados.flatMap((c) => c.guardado?.eventos || []));
+    datos = { proximos: todos.proximos.filter((e) => e.activo || !fuera.has(e.id)), pasados: todos.pasados };
     const { proximos, pasados } = datos;
+    pintarCancha(cancha);
+    pintarCancelados(cancelados);
     lista.innerHTML = (proximos.length ? proximos.map((e, i) => item(e, i, proximos.length, false)).join("") : `<div class="tarjeta vacio">No hay eventos próximos. Tocá "+ Evento" para cargar uno.</div>`)
       + (pasados.length ? `<details style="margin-top:10px"><summary class="texto-suave">Eventos pasados (${pasados.length})</summary><div class="lista" style="margin-top:8px">${pasados.map((e) => item(e, 0, 1, true)).join("")}</div></details>` : "");
+  }
+
+  function pintarCancha(cancha) {
+    const sec = panel.querySelector("#ev-cancha"), cont = sec.querySelector(".lista");
+    sec.hidden = !cancha.length;
+    cont.innerHTML = cancha.map((e) => `<div class="tarjeta ev-admin">
+      ${img(e.imagen_url) ? `<img class="ev-admin__img" src="${escapar(img(e.imagen_url))}" alt="" loading="lazy">` : `<span class="ev-admin__img" aria-hidden="true"></span>`}
+      <div style="flex:1;min-width:0;display:grid;gap:4px"><strong>${escapar(e.titulo)}</strong><span class="item__sub">${escapar(etiquetaDia(e.fecha, true))} · ${escapar(horarioEvento(e))}</span>
+        <div class="chips"><button class="btn btn--secundario btn--chico" data-cancelar="${escapar(e.id)}">Cancelar evento</button></div></div></div>`).join("");
+    cont.onclick = (ev) => {
+      const b = ev.target.closest("[data-cancelar]");
+      if (b) conBoton(b, async () => abrirCancelarEvento(await objetivoDeBloqueo(await repo.obtener("bloqueos", "id", b.dataset.cancelar)), pintar));
+    };
+  }
+
+  /** Un torneo de varios días tiene una fila por jornada: se muestra una sola vez. */
+  function pintarCancelados(filas) {
+    const sec = panel.querySelector("#ev-cancelados"), cont = sec.querySelector(".lista");
+    const lista = filas.filter((c, i) => c.tipo !== "torneo" || !c.torneo_id || filas.findIndex((x) => x.tipo === "torneo" && x.torneo_id === c.torneo_id) === i).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    sec.hidden = !lista.length;
+    cont.innerHTML = lista.map((c) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(c.nombre)}</span>
+      <span class="item__sub">${escapar(etiquetaDia(c.fecha, true))} · ${htmlCancelado(c)}</span></div><div class="item__acciones">${botonesCancelado(c)}</div></div>`).join("");
+    cont.onclick = (ev) => { const b = ev.target.closest("button"); if (b) escucharCancelado(b, lista, pintar); };
   }
 
   function formEvento(e = {}) {
@@ -124,6 +161,7 @@ export async function pestañaEventos(panel) {
     if (!e) return;
     try {
       if (b.dataset.a === "editar") return formEvento(e);
+      if (b.dataset.a === "cancelar") return conBoton(b, async () => abrirCancelarEvento(await objetivoDeEvento(e), pintar));
       if (b.dataset.a === "subir" || b.dataset.a === "bajar") await moverEvento(id, b.dataset.a === "subir" ? -1 : 1);
       else if (b.dataset.a === "ocultar") await actualizarEvento(id, { activo: !e.activo });
       else if (b.dataset.a === "borrar") {

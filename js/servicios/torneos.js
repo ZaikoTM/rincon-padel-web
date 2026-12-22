@@ -23,7 +23,8 @@ export function nombrePropio(texto) {
 export async function listarTorneos({ incluirBorradores = false } = {}) {
   const filtro = { orden: "fecha_inicio" };
   if (!incluirBorradores) filtro.neq = { estado: "borrador" };
-  return repo.listar("torneos", filtro);
+  const lista = await repo.listar("torneos", filtro);
+  return incluirBorradores ? lista : lista.filter((t) => t.estado !== "cancelado"); // los cancelados solo los ve el panel
 }
 
 export const obtenerTorneo = (slug) => repo.obtener("torneos", "slug", slug);
@@ -84,6 +85,7 @@ export const listarInscripcionesAdmin = (torneoId) => repo.listar("inscripciones
 
 /** ¿Se puede inscribir ahora? Devuelve {abierta, motivo}. */
 export function estadoInscripcion(torneo, inscriptos = [], categoria = null) {
+  if (torneo.estado === "cancelado") return { abierta: false, motivo: "El torneo se canceló." };
   if (torneoTerminado(torneo)) return { abierta: false, motivo: "El torneo ya se jugó." };
   if (torneo.estado !== "inscripcion") return { abierta: false, motivo: "La inscripción está cerrada." };
   if (torneo.cierre_inscripcion && new Date(torneo.cierre_inscripcion) < new Date()) return { abierta: false, motivo: "La inscripción cerró." };
@@ -302,6 +304,7 @@ export async function guardarDuracionPartidos(torneo, minutos) {
  * Bloquea la cancha en Turnos para esas jornadas.
  */
 export async function programarFixture(torneo, jornadas, { categoria = null, reprogramar = false, duracion: durElegida = null } = {}) {
+  if (torneo.estado === "cancelado") throw new Error("El torneo está cancelado. Deshacé la cancelación para programar horarios.");
   const duracion = Number(durElegida) || Number(torneo.duracion_partido_min) || 75;
   const todos = await listarPartidos(torneo.id);
   const candidatos = todos

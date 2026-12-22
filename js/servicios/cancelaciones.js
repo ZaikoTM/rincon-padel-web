@@ -48,7 +48,7 @@ async function sacarCobros(t, fecha, pagados) {
 export const yaPaso = (t, fecha) => minutosDesde(fecha, new Date().toISOString()) >= t.hasta;
 
 /** Crea la fila o, si ya estaba, la cambia. */
-async function anotar(id, datos) {
+export async function anotar(id, datos) {
   const [ya] = await repo.listar(TABLA, { eq: { id } });
   if (ya) return repo.actualizar(TABLA, id, { motivo: datos.motivo, detalle: datos.detalle });
   return repo.insertar(TABLA, { id, ...datos });

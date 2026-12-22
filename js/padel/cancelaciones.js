@@ -5,26 +5,52 @@
  */
 import { ocurrenciaFijo } from "./disponibilidad.js";
 import { idCuentaFijo } from "./consumos.js";
-import { diaSemana, sumarDias } from "./tiempo.js";
+import { diaSemana, minutosDesde, sumarDias } from "./tiempo.js";
 
 /** `cierra`: por ese motivo no puede jugar nadie, así que se propone cerrar el horario en la web. */
 export const MOTIVOS = [
   { id: "lluvia", texto: "Lluvia", icono: "🌧️", cierra: true },
-  { id: "cliente", texto: "Canceló el cliente", enClase: "Canceló el alumno", icono: "🙋" },
+  { id: "cliente", texto: "Canceló el cliente", enClase: "Canceló el alumno", enEvento: "Canceló el organizador", icono: "🙋" },
   { id: "sin_aviso", texto: "No avisó", icono: "🔕" },
   { id: "club", texto: "Feriado o club cerrado", icono: "🔒", cierra: true },
   { id: "otro", texto: "Otro motivo", icono: "✏️" },
 ];
 export const motivoDe = (id) => MOTIVOS.find((m) => m.id === id) || { id: null, texto: "Sin motivo", icono: "❔" };
-export const nombreMotivo = (id, clase = false) => { const m = motivoDe(id); return (clase && m.enClase) || m.texto; };
+/** `de`: "evento" si es un evento o torneo, true si es una clase. */
+export const nombreMotivo = (id, de = false) => { const m = motivoDe(id); return (de === "evento" ? m.enEvento : de && m.enClase) || m.texto; };
+export const MOTIVOS_EVENTO = MOTIVOS.filter((m) => m.id !== "sin_aviso");
+export const esEvento = (c) => c?.tipo === "evento" || c?.tipo === "torneo";
 /** "Lluvia", "Canceló el cliente · se lesionó"… */
-export const textoMotivo = (c) => (c ? [nombreMotivo(c.motivo, c.clase), c.detalle].filter(Boolean).join(" · ") : "Sin motivo");
+export const textoMotivo = (c) => (c ? [nombreMotivo(c.motivo, esEvento(c) ? "evento" : c.clase), c.detalle].filter(Boolean).join(" · ") : "Sin motivo");
 
 /** La cancelación de un turno tiene siempre el mismo id. El horario cerrado en la web (bloqueo) usa ese mismo id. */
 export const idCancelacion = (t, fecha) => (t.fijo ? idCuentaFijo(t.ref.id, fecha) : t.ref.id);
 export const idDiaLluvia = (fecha) => `00000000-0000-4000-8000-0000${fecha.replaceAll("-", "")}`;
 
-/** Turnos de un día que no se juegan: fijos que no vienen y reservas suspendidas con motivo. */
+/* ---------- Eventos y torneos ---------- */
+const simple = (s) => String(s || "").normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+export const mismoNombre = (a, b) => !!simple(a) && simple(a) === simple(b);
+/** Lo necesario para volver a marcar el horario tal como estaba, con el mismo id. */
+export const copiaBloqueo = (b) => Object.fromEntries(["id", "inicio", "fin", "motivo", "etiqueta", "torneo_id", "imagen_url", "detalle"].map((k) => [k, b[k] ?? null]));
+
+/** Filas a guardar al cancelar: una por horario que ocupaba (así cuentan bien el día y las horas), o una sola si no ocupaba la cancha. */
+export function filasDeCancelacion(o, { soloHorario = false } = {}) {
+  const torneo = !soloHorario && o.torneo;
+  const comun = { tipo: torneo ? "torneo" : "evento", nombre: o.nombre, torneo_id: torneo ? torneo.id : null };
+  const guardado = { eventos: soloHorario ? [] : o.eventos, ...(torneo ? { torneo_estado: torneo.estado } : {}) };
+  if (!o.bloqueos.length) {
+    const e = o.evento, dura = e && e.desde !== null && e.hasta !== null ? e.hasta - e.desde : 0;
+    return [{ ...comun, id: torneo ? torneo.id : e.id, fecha: o.fecha, hora: e?.desde ?? null, duracion_min: dura, guardado: { ...guardado, bloqueo: null } }];
+  }
+  return o.bloqueos.map((b) => {
+    const fecha = diaDe(b.inicio), hora = minutosDesde(fecha, b.inicio);
+    return { ...comun, id: b.id, fecha, hora, duracion_min: minutosDesde(fecha, b.fin) - hora, guardado: { ...guardado, bloqueo: copiaBloqueo(b) } };
+  });
+}
+/** Día del club: lo que empieza antes de las 03:00 es del día anterior. */
+const diaDe = (iso) => new Date(new Date(iso).getTime() - 6 * 3600e3).toISOString().slice(0, 10);
+
+/** Lo de un día que no se juega: fijos que no vienen, reservas suspendidas con motivo y eventos o torneos cancelados. */
 export function suspendidosDelDia(fecha, { reservas = [], fijos = [], bloqueos = [], cancelaciones = [] }) {
   const cerrados = new Set(bloqueos.map((b) => b.id));
   const armar = (t) => {
@@ -42,6 +68,10 @@ export function suspendidosDelDia(fecha, { reservas = [], fijos = [], bloqueos =
     if (r.estado !== "cancelada" || !conMotivo.has(r.id)) continue;
     const desde = Math.round((new Date(r.inicio) - new Date(`${fecha}T00:00:00-03:00`)) / 60000);
     salida.push(armar({ desde, hasta: desde + Number(r.duracion_min), fijo: false, ref: r }));
+  }
+  for (const c of cancelaciones) {
+    if (!esEvento(c) || c.hora === null || c.hora === undefined || cerrados.has(c.id)) continue;
+    salida.push({ desde: c.hora, hasta: c.hora + Number(c.duracion_min), fijo: false, evento: true, id: c.id, ref: { id: c.id, nombre: c.nombre }, baja: c, cerrado: false });
   }
   return salida;
 }
@@ -70,7 +100,7 @@ export function resumirCancelaciones(filas, fijos, { desde, hasta }) {
 
   const personas = new Map();
   for (const c of turnos) {
-    if (!["cliente", "sin_aviso", "otro"].includes(c.motivo)) continue; // la lluvia y el club cerrado no son culpa del cliente
+    if (!["cliente", "sin_aviso", "otro"].includes(c.motivo) || esEvento(c)) continue; // la lluvia y el club cerrado no son culpa del cliente
     const k = c.nombre.trim().toLowerCase();
     const p = personas.get(k) || { nombre: c.nombre, veces: 0 };
     p.veces++;

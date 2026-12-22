@@ -15,6 +15,8 @@ import { torneoTerminado } from "../padel/vigencia.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
 import { planilla as pintarPlanilla } from "./admin-planilla.js";
 import { nuevaEnTorneo } from "../componentes/cuentaConsumo.js";
+import { abrirCancelarEvento, abrirMotivoEvento, deshacerEvento, htmlCancelado } from "../componentes/cancelarEvento.js";
+import { cancelacionDeTorneo, objetivoDeTorneo } from "../servicios/cancelarEventos.js";
 import { elegirResultado } from "../componentes/selectorResultado.js";
 
 montarLayout();
@@ -131,7 +133,7 @@ function formTorneo(t = null) {
 /* ---------------- Abrir / cerrar inscripciones con un toque ---------------- */
 const inscripcionAbierta = (t) => t.estado === "inscripcion" && !(t.cierre_inscripcion && new Date(t.cierre_inscripcion) <= new Date());
 function botonInscripcion(t) {
-  if (torneoTerminado(t) || t.estado === "en_curso") return "";
+  if (torneoTerminado(t) || ["en_curso", "cancelado"].includes(t.estado)) return "";
   if (inscripcionAbierta(t)) return `<button class="btn btn--primario btn--chico" id="btn-inscripcion" data-accion="cerrar">🔒 Cerrar inscripciones</button>`;
   return `<button class="btn btn--secundario btn--chico" id="btn-inscripcion" data-accion="abrir">🔓 ${t.estado === "borrador" ? "Abrir" : "Reabrir"} inscripciones</button>`;
 }
@@ -162,8 +164,9 @@ async function abrirTorneo(id) {
 
 async function recargar() {
   const t = ctx.torneo;
-  [ctx.insc, ctx.zonas, ctx.partidos, ctx.espera, ctx.bajas] = await Promise.all([S.listarInscripcionesAdmin(t.id), S.listarZonas(t.id), S.listarPartidos(t.id),
-    t.limite_parejas ? S.listarEsperaAdmin(t.id) : [], S.listarBajas(t.id)]);
+  [ctx.insc, ctx.zonas, ctx.partidos, ctx.espera, ctx.bajas, ctx.baja] = await Promise.all([S.listarInscripcionesAdmin(t.id), S.listarZonas(t.id), S.listarPartidos(t.id),
+    t.limite_parejas ? S.listarEsperaAdmin(t.id) : [], S.listarBajas(t.id),
+    t.estado === "cancelado" ? cancelacionDeTorneo(t.id).catch(() => null) : null]);
   // Lugares "2º Zona A" de la llave: si la zona ya terminó, se completan con la pareja.
   const cambios = await S.resolverOrigenesLlave(t.id, ctx.zonas, ctx.partidos).catch(() => 0);
   if (cambios) ctx.partidos = await S.listarPartidos(t.id);
@@ -171,23 +174,32 @@ async function recargar() {
 
 const nombre = (id) => (id ? S.nombrePareja(ctx.insc.find((i) => i.id === id)) || "Pareja" : "A definir");
 
+/** Un torneo que ya se jugó no se cancela; si pasó la fecha sin ningún resultado (llovió y se anota después), sí. */
+const sePuedeCancelar = (t) => !["cancelado", "finalizado"].includes(t.estado) && (!torneoTerminado(t) || !ctx.partidos.some((p) => p.sets?.length));
+
 function pintarTorneo() {
-  const t = ctx.torneo;
+  const t = ctx.torneo, cancelado = t.estado === "cancelado";
   const secciones = [["inscripciones", "Inscripciones"], ["zonas", "Zonas"], ["fixture", "Horarios"], ["resultados", "Resultados"], ["llave", "Llave"], ["planilla", "💰 Planilla"]];
   raiz.innerHTML = `
     <div class="tarjeta" style="display:grid;gap:8px;margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <div><h2 style="margin:0">${escapar(t.nombre)}</h2><div class="texto-suave">${rangoFechas(t)} · <span class="estado estado--${etiquetaTorneo(t).estado}">${etiquetaTorneo(t).texto}</span></div>
           <div class="texto-suave" style="font-size:.85rem">${escapar((FORMATOS_PARTIDO[t.formato_partido] || FORMATOS_PARTIDO.tradicional).nombre)} · Zonas de 4: ${t.formato_zonas === "todos" ? "todos contra todos" : "ganadores/perdedores"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} por categoría` : ""}${t.cierre_inscripcion ? ` · Cierra ${escapar(fechaHoraTexto(t.cierre_inscripcion))}` : ""}</div></div>
-        <div class="chips"><button class="btn btn--fantasma btn--chico" id="volver">← Torneos</button><button class="btn btn--secundario btn--chico" id="cantina">🍺 Anotar consumo</button>${botonInscripcion(t)}<button class="btn btn--fantasma btn--chico" id="editar">Editar</button><button class="btn btn--fantasma btn--chico btn--peligro-suave" id="eliminar-torneo">Eliminar</button><a class="btn btn--secundario btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}" target="_blank">Ver página</a><a class="btn btn--primario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}&cat=${encodeURIComponent(ctx.categoria || "")}">📤 Compartir</a></div>
+        <div class="chips"><button class="btn btn--fantasma btn--chico" id="volver">← Torneos</button><button class="btn btn--secundario btn--chico" id="cantina">🍺 Anotar consumo</button>${botonInscripcion(t)}${cancelado ? "" : `<button class="btn btn--fantasma btn--chico" id="editar">Editar</button>`}${sePuedeCancelar(t) ? `<button class="btn btn--fantasma btn--chico" id="cancelar-torneo">Cancelar torneo</button>` : ""}<button class="btn btn--fantasma btn--chico btn--peligro-suave" id="eliminar-torneo">Eliminar</button><a class="btn btn--secundario btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}" target="_blank">Ver página</a><a class="btn btn--primario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}&cat=${encodeURIComponent(ctx.categoria || "")}">📤 Compartir</a></div>
       </div>
+      ${cancelado ? `<div class="aviso aviso--info"><div style="display:grid;gap:8px"><span><strong>Torneo cancelado.</strong> ${ctx.baja ? `${htmlCancelado(ctx.baja)}.` : ""} No se ve en Próximos torneos y sus horarios quedaron libres. Los inscriptos, pagos y resultados siguen acá.</span>
+        <span class="acciones-fila" style="justify-content:flex-start">${ctx.baja ? `<button class="btn btn--secundario btn--chico" id="ce-motivo">Cambiar motivo</button><button class="btn btn--primario btn--chico" id="ce-deshacer">Deshacer: sí se juega</button>` : ""}</span></div></div>` : ""}
     </div>
     <div class="subpestanas" id="sel-cat">${t.categorias.map((c) => `<button data-cat="${escapar(c)}" aria-selected="${c === ctx.categoria}">${escapar(c)} (${ctx.insc.filter((i) => i.categoria === c).length})</button>`).join("")}</div>
     <div class="subpestanas" id="sel-sec">${secciones.map(([k, v]) => `<button data-sec="${k}" aria-selected="${k === ctx.seccion}">${v}</button>`).join("")}</div>
     <div id="seccion"></div>`;
   $("#volver").onclick = lista;
   $("#cantina").onclick = () => nuevaEnTorneo({ torneo: { id: t.id, nombre: t.nombre }, alCambiar: () => {} });
-  $("#editar").onclick = () => formTorneo(t);
+  $("#editar")?.addEventListener("click", () => formTorneo(t));
+  const reabrir = () => abrirTorneo(t.id);
+  $("#cancelar-torneo")?.addEventListener("click", (e) => conBoton(e.currentTarget, async () => abrirCancelarEvento({ ...(await objetivoDeTorneo(t)), entero: true }, reabrir)));
+  $("#ce-motivo")?.addEventListener("click", () => abrirMotivoEvento(ctx.baja, reabrir));
+  $("#ce-deshacer")?.addEventListener("click", (e) => deshacerEvento(e.currentTarget, ctx.baja, reabrir));
   $("#btn-inscripcion")?.addEventListener("click", (e) => cambiarInscripcion(t, e.currentTarget));
   $("#eliminar-torneo").onclick = async (e) => {
     if (!(await confirmar(`¿Eliminar "${t.nombre}"? Se borran sus inscripciones, zonas, partidos, resultados y los bloqueos de cancha. No se puede deshacer.`, { peligro: true, si: "Eliminar torneo" }))) return;

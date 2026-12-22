@@ -102,6 +102,7 @@ function pintar() {
         <div class="texto-suave">${rangoFechas(t)} · Rincón Pádel</div>
         <div class="chips">${t.categorias.map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
         <div class="texto-suave" style="font-size:.9rem">${t.precio_inscripcion ? `Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador · ` : ""}${escapar(formato().nombre)}</div>
+        ${t.estado === "cancelado" ? `<div class="aviso aviso--info">Este torneo se canceló. Si estabas anotado, escribile al club.</div>` : ""}
         ${t.estado === "inscripcion" && !torneoTerminado(t) ? `<div style="font-size:.9rem">${ins.abierta ? `${t.cierre_inscripcion ? `Inscripción hasta el <strong>${escapar(fechaHoraTexto(t.cierre_inscripcion))}</strong>` : "Inscripción abierta"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} parejas por categoría` : ""}` : `<span class="texto-suave">${escapar(ins.motivo)}</span>`}</div>` : ""}
         ${ctx.partidos.some((p) => p.en_vivo) ? `<div><span class="en-vivo-chip">● Hay partidos en vivo</span></div>` : ""}
         <div class="link-torneo">
@@ -110,7 +111,7 @@ function pintar() {
           <button class="btn btn--secundario btn--chico" type="button" id="btn-compartir-link">📲 Compartir</button>
         </div>
         <div class="acciones-fila">${ins.abierta ? `<button class="btn btn--primario btn--chico btn-invitar" type="button" id="btn-invitar">📣 Invitar a inscribirse</button>` : ""}<a class="btn btn--secundario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}">📤 Compartir ${hayZonas ? "cruces y horarios" : "en historias"}</a>
-          <a class="btn btn--fantasma btn--chico" target="_blank" rel="noopener" href="${escapar(linkGoogleCalendarDias({ titulo: `${t.nombre} · Rincón Pádel`, desde: t.fecha_inicio, hasta: t.fecha_fin || t.fecha_inicio, detalle: `Torneo de pádel en Rincón Pádel. Categorías: ${t.categorias.join(", ")}. Info y horarios: ${CLUB.sitio}/torneo.html?t=${t.slug}`, lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}` }))}">📅 Agregar a Google Calendar</a></div>
+          <a class="btn btn--fantasma btn--chico" ${t.estado === "cancelado" ? "hidden" : ""} target="_blank" rel="noopener" href="${escapar(linkGoogleCalendarDias({ titulo: `${t.nombre} · Rincón Pádel`, desde: t.fecha_inicio, hasta: t.fecha_fin || t.fecha_inicio, detalle: `Torneo de pádel en Rincón Pádel. Categorías: ${t.categorias.join(", ")}. Info y horarios: ${CLUB.sitio}/torneo.html?t=${t.slug}`, lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}` }))}">📅 Agregar a Google Calendar</a></div>
       </div>
     </section>
     <div class="subpestanas pestanas-torneo" role="tablist" id="tabs-torneo">
@@ -675,7 +676,7 @@ function datosParaGoogle(t) {
     const ld = {
       "@context": "https://schema.org", "@type": "SportsEvent", name: t.nombre, url, description: desc, sport: "Padel",
       startDate: t.fecha_inicio, endDate: t.fecha_fin || t.fecha_inicio,
-      eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      eventStatus: `https://schema.org/${t.estado === "cancelado" ? "EventCancelled" : "EventScheduled"}`, eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
       image: [t.afiche_url ? new URL(t.afiche_url, location.href).href : "https://rinconpadel.com.ar/assets/og-rinconpadel.jpg"],
       location: { "@type": "SportsActivityLocation", name: "Rincón Pádel", address: { "@type": "PostalAddress", streetAddress: "Buenos Aires y Cinto", addressLocality: "Villaguay", addressRegion: "Entre Ríos", addressCountry: "AR" } },
       organizer: { "@type": "Organization", name: "Rincón Pádel", url: "https://rinconpadel.com.ar/" },

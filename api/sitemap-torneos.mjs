@@ -12,7 +12,7 @@ const escaparXml = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", "
 export default async function handler(req, res) {
   let torneos = [];
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/torneos?select=slug,fecha_inicio,fecha_fin,estado,creado_en&estado=neq.borrador&order=fecha_inicio.desc&limit=200`, {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/torneos?select=slug,fecha_inicio,fecha_fin,estado,creado_en&estado=not.in.(borrador,cancelado)&order=fecha_inicio.desc&limit=200`, {
       headers: { apikey: CLAVE_PUBLICA, Authorization: `Bearer ${CLAVE_PUBLICA}` },
     });
     if (r.ok) torneos = await r.json();

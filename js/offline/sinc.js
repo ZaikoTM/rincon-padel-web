@@ -234,7 +234,7 @@ async function escribir(accion, tabla, id, valores = {}) {
     o.base = Object.fromEntries([...Object.keys(o.valores), "estado", "cobrado"].filter((k) => k in actual).map((k) => [k, actual[k]]));
   }
   const vista = { ...R.POR_DEFECTO[tabla], ...(actual || {}), ...o.valores, id };
-  o.resumen = Object.fromEntries(["nombre", "inicio", "fin", "tipo", "celular", "fecha", "monto", "motivo", "etiqueta", "precio_total", "apellido", "concepto", "cantidad", "sabor", "forma"].filter((k) => vista[k] !== undefined).map((k) => [k, vista[k]]));
+  o.resumen = Object.fromEntries(["nombre", "inicio", "fin", "tipo", "celular", "fecha", "monto", "motivo", "etiqueta", "titulo", "precio_total", "apellido", "concepto", "cantidad", "sabor", "forma"].filter((k) => vista[k] !== undefined).map((k) => [k, vista[k]]));
   if (accion === "insertar" && tabla === "clase_cobros" && o.valores.concepto !== "pack") {
     o.conocidos = R.conPendientes(tabla, copia?.filas || [], estado.cola).filter((c) => mismaClase(c, o.valores)).map((c) => c.id);
   }

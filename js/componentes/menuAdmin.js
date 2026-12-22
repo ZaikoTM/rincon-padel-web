@@ -44,7 +44,7 @@ export const GRUPOS = [
     { tab: "bloqueos", texto: "Bloqueos", ayuda: "Horarios cerrados", claves: "cerrar cancha feriado mantenimiento" },
     { tab: "clientes", texto: "Clientes", ayuda: "Quiénes pidieron turno y su WhatsApp", claves: "teléfono celular contacto" },
     { tab: "disponibles", texto: "Quiero jugar", ayuda: "Avisos de jugadores disponibles", claves: "falta uno" },
-    { tab: "cancelaciones", texto: "Lluvia y cancelaciones", ayuda: "Días de lluvia y turnos que no se jugaron", claves: "suspender motivo" },
+    { tab: "cancelaciones", texto: "Lluvia y cancelaciones", ayuda: "Días de lluvia, turnos y eventos que no se jugaron", claves: "suspender motivo" },
   ] },
   { titulo: "Clases", items: [
     { tab: "clases", texto: "Clases", ayuda: "Clases programadas", claves: "profesor" },

@@ -10,12 +10,14 @@
 import { idCuentaFijo } from "../padel/consumos.js";
 
 /** Tablas que se copian enteras. En `reservas` solo desde hace DIAS_RESERVAS días. */
-export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones"];
+export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones", "torneos", "eventos"];
 export const DIAS_RESERVAS = 120;
 
 /** Lo que se puede cambiar sin internet. El resto necesita conexión. */
 export function sePuedeAnotar(accion, tabla, valores) {
   if (tabla === "turnos_fijos") return accion === "actualizar" && Object.keys(valores).join() === "excepciones"; // "No viene esta semana"
+  if (tabla === "torneos") return accion === "actualizar" && Object.keys(valores).join() === "estado"; // cancelar un torneo o deshacerlo
+  if (tabla === "eventos") return accion === "actualizar" && Object.keys(valores).join() === "activo"; // sacarlo de Inicio o volver a mostrarlo
   if (tabla === "alumnos") return accion !== "borrar";
   return ["reservas", "bloqueos", "clase_cobros", "consumos", "consumo_items", "consumo_pagos", "cancelaciones"].includes(tabla);
 }
@@ -24,12 +26,12 @@ export function sePuedeAnotar(accion, tabla, valores) {
 export const POR_DEFECTO = {
   reservas: { tipo: "turno", canal: "web", estado: "pendiente_pago", perfil_id: null, celular: null, alumno_id: null, grupo_id: null, precio_total: 0, sena: 0, sena_pagada: false, sena_forma: null, saldo_cobrado: false, saldo_pagos: null, vence_retencion: null, notas: null },
   clase_cobros: { concepto: "clase", reserva_id: null, fijo_id: null, grupo_id: null, alumno_id: null, con_pack: false, cobrado: false, cobrado_en: null, pagos: null, destino: null },
-  bloqueos: { motivo: null, etiqueta: null, torneo_id: null },
+  bloqueos: { motivo: null, etiqueta: null, torneo_id: null, imagen_url: null, detalle: null },
   alumnos: { activo: true },
   consumos: { reserva_id: null, fijo_id: null, torneo_id: null, torneo_nombre: null, celular: null, hora: null, personas: [], paga_despues: false },
   consumo_items: { sabor: null, promo_cantidad: null, promo_precio: null, para: [] },
   consumo_pagos: { persona: null, nombre: "", destino: null },
-  cancelaciones: { fijo_id: null, reserva_id: null, nombre: "", clase: false, hora: null, duracion_min: 0, detalle: "" },
+  cancelaciones: { fijo_id: null, reserva_id: null, nombre: "", clase: false, hora: null, duracion_min: 0, detalle: "", torneo_id: null, guardado: null },
 };
 
 /* ---------- Comparar ---------- */

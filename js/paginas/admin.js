@@ -31,6 +31,8 @@ import { abrirCuentaConsumo, nuevaEnTorneo, resumenConsumo } from "../componente
 import { cancelacionesEntre, motivosDeReservas, quitarLluvia, reponer } from "../servicios/cancelaciones.js";
 import { motivoDe, suspendidosDelDia, textoMotivo } from "../padel/cancelaciones.js";
 import { abrirLluvia, abrirMotivo, claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
+import { abrirCancelarEvento, botonesCancelado, escucharCancelado, htmlCancelado } from "../componentes/cancelarEvento.js";
+import { objetivoDeBloqueo } from "../servicios/cancelarEventos.js";
 import { encender, estadoSinc } from "../offline/sinc.js";
 import { abrirPendientes, montarEstadoSinc } from "../componentes/estadoSinc.js";
 import { estadoPush, activarPush, desactivarPush, probarPush } from "../push.js";
@@ -244,6 +246,14 @@ function itemAgenda(i, clases, consumo) {
   const desde = minutosAHora(i.desde), hasta = minutosAHora(i.hasta);
   const dur = duracionTexto(i.hasta - i.desde);
   const hora = `<div class="ag-hora"><strong>${desde}</strong><span>${hasta}</span><small>${dur}</small></div>`;
+  if (i.evento) {
+    return `<article class="ag-item ag-item--suspendido">${hora}
+      <div class="ag-cuerpo">
+        <div class="ag-cabeza"><h3>${escapar(i.ref.nombre)}</h3><span class="estado estado--suspendido">${i.baja.tipo === "torneo" ? "Torneo cancelado" : "Evento cancelado"}</span>${sinSubir(i.baja)}</div>
+        <div class="ag-datos">${htmlCancelado(i.baja)}<span>${i.tomado ? "El horario ya se volvió a ocupar" : "Libre en la web"}</span></div>
+        <div class="ag-acciones">${botonesCancelado(i.baja)}</div>
+      </div></article>`;
+  }
   if (i.tipo === "suspendido") {
     const r = i.ref, sena = !i.fijo && r.tipo !== "clase" && r.sena_pagada;
     return `<article class="ag-item ag-item--suspendido">${hora}
@@ -271,7 +281,7 @@ function itemAgenda(i, clases, consumo) {
     return `<article class="ag-item ag-item--bloqueo">${hora}
       <div class="ag-cuerpo"><div class="ag-cabeza"><h3>${escapar(i.ref.etiqueta || i.ref.motivo || "Cancha bloqueada")}</h3><span class="estado estado--bloqueo">${i.ref.etiqueta ? (i.ref.torneo_id || /torneo|copa|cpv/i.test(i.ref.etiqueta) ? "🏆 Torneo" : "📣 Evento") : "Ocupado"}</span>${sinSubir(i.ref)}</div>
         ${i.ref.etiqueta ? `<p class="texto-suave" style="margin:2px 0 0;font-size:.85rem">Se ve en la web${i.ref.imagen_url ? " · 🖼️ con flyer" : ""}${i.ref.motivo && i.ref.motivo !== i.ref.etiqueta ? ` · Nota: ${escapar(i.ref.motivo)}` : ""}</p>` : ""}
-        <div class="ag-acciones">${T.esTorneo(i.ref) ? `<button class="btn btn--secundario btn--chico" data-consumo-torneo="${i.ref.id}">🍺 Consumos</button>` : ""}<button class="btn btn--fantasma btn--chico" data-liberar-bloqueo="${i.ref.id}">Liberar horario</button></div></div></article>`;
+        <div class="ag-acciones">${T.esTorneo(i.ref) ? `<button class="btn btn--secundario btn--chico" data-consumo-torneo="${i.ref.id}">🍺 Consumos</button>` : ""}<button class="btn btn--fantasma btn--chico" data-cancelar-evento="${i.ref.id}">Cancelar con motivo</button><button class="btn btn--fantasma btn--chico${i.ref.etiqueta ? " btn--peligro-suave" : ""}" data-liberar-bloqueo="${i.ref.id}">${i.ref.etiqueta ? "Eliminar" : "Liberar horario"}</button></div></div></article>`;
   }
   const r = i.ref;
   const esClase = r.tipo === "clase";
@@ -318,6 +328,8 @@ async function accionAgenda(e, { reservas, clases, consumo, items }) {
     const t = items.find((i) => i.ref.id === b.dataset.consumoTorneo).ref;
     return nuevaEnTorneo({ torneo: { id: t.torneo_id || null, nombre: t.etiqueta || t.motivo }, alCambiar: pintarAgenda });
   }
+  if (escucharCancelado(b, items.filter((i) => i.evento).map((i) => i.baja), pintarAgenda)) return;
+  if (b.dataset.cancelarEvento) return conBoton(b, async () => abrirCancelarEvento(await objetivoDeBloqueo(items.find((i) => i.tipo === "bloqueo" && i.ref.id === b.dataset.cancelarEvento).ref), pintarAgenda));
   if (b.dataset.saldo) return abrirCobrarSaldo(buscar(b.dataset.saldo), pintarAgenda);
   if (b.dataset.cobreClase) return cobrarTodo(b, clases.get(b.dataset.cobreClase).cobros, pintarAgenda);
   if (b.dataset.ausente) {
@@ -333,7 +345,8 @@ async function accionAgenda(e, { reservas, clases, consumo, items }) {
     if (!(await confirmar(`¿Eliminar ${r.tipo === "clase" ? "la clase" : "el turno"} de ${r.nombre}? El horario queda libre.`, { si: "Eliminar", peligro: true }))) return;
     await conBoton(b, () => T.cancelarReserva(r, true));
   } else if (b.dataset.liberarBloqueo) {
-    if (!(await confirmar("¿Liberar este horario? Vuelve a quedar disponible en la web.", { si: "Liberar" }))) return;
+    const { ref } = items.find((i) => i.tipo === "bloqueo" && i.ref.id === b.dataset.liberarBloqueo);
+    if (!(await confirmar(ref.etiqueta ? `¿Eliminar "${ref.etiqueta}"? Se borra con su flyer, el horario queda libre y no se puede deshacer. Si se suspendió, usá "Cancelar con motivo".` : "¿Liberar este horario? Vuelve a quedar disponible en la web.", ref.etiqueta ? { si: "Eliminar", peligro: true } : { si: "Liberar" }))) return;
     await conBoton(b, () => T.borrarBloqueo(b.dataset.liberarBloqueo));
   } else if (b.dataset.liberarFijo) {
     const i = items.find((x) => x.tipo === "fijo" && x.ref.id === b.dataset.liberarFijo);
@@ -640,9 +653,11 @@ async function bloqueos() {
   const lista = await T.listarBloqueosFuturos();
   cont.innerHTML = lista.length
     ? lista.map((b) => `<div class="item"><div class="item__principal"><span class="item__titulo">${escapar(fechaHoraTexto(b.inicio, b.fin))}</span><span class="item__sub">${b.etiqueta ? `🌐 ${escapar(b.etiqueta)}${b.imagen_url ? " 🖼️" : ""}${b.motivo && b.motivo !== b.etiqueta ? " · " + escapar(b.motivo) : ""}` : escapar(b.motivo || "")}</span></div>
-      <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-borrar="${b.id}">Quitar</button></div></div>`).join("")
+      <div class="item__acciones"><button class="btn btn--secundario btn--chico" data-cancelar="${b.id}">Cancelar con motivo</button><button class="btn btn--fantasma btn--chico" data-borrar="${b.id}">Quitar</button></div></div>`).join("")
     : `<div class="tarjeta vacio">No hay bloqueos próximos.</div>`;
   cont.onclick = async (e) => {
+    const c = e.target.closest("[data-cancelar]");
+    if (c) return conBoton(c, async () => abrirCancelarEvento(await objetivoDeBloqueo(lista.find((x) => x.id === c.dataset.cancelar)), bloqueos));
     const b = e.target.closest("[data-borrar]");
     if (b && (await confirmar("¿Quitar este bloqueo?"))) { await T.borrarBloqueo(b.dataset.borrar); bloqueos(); }
   };
