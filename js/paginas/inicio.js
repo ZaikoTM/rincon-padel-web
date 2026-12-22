@@ -12,7 +12,7 @@ import { abrirGaleria } from "../componentes/galeria.js";
 import { postsInstagram, postsConFoto, feedAutomatico, fotosDeTorneos, listarPublicaciones, fotosDeLaPagina, MAX_FOTOS_CANCHA } from "../servicios/club.js";
 import { hoyAR, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { $, escapar } from "../ui.js";
-import { montarProximosEventos } from "../componentes/proximosEventos.js";
+import { montarProximosEventos, montarEventosDeCancha } from "../componentes/proximosEventos.js";
 import { cartelError } from "../errores.js";
 
 montarLayout();
@@ -194,9 +194,10 @@ async function libresHoy() {
 async function torneos() {
   const cont = $("#proximos-torneos");
   try {
-    const { proximos, historicos } = separarTorneos(await listarTorneos());
+    const [torneos, eventos] = await Promise.all([listarTorneos(), montarEventosDeCancha($("#eventos-cancha"))]);
+    const { proximos, historicos } = separarTorneos(torneos);
     const lista = proximos.slice(0, 3);
-    cont.innerHTML = lista.length ? lista.map(tarjetaTorneo).join("") : `<div class="tarjeta vacio">No hay torneos próximos por ahora.${historicos.length ? ` <a href="torneos.html#historicos">Mirá los resultados de los anteriores</a>.` : ""}</div>`;
+    cont.innerHTML = lista.length ? lista.map(tarjetaTorneo).join("") : eventos ? "" : `<div class="tarjeta vacio">No hay torneos próximos por ahora.${historicos.length ? ` <a href="torneos.html#historicos">Mirá los resultados de los anteriores</a>.` : ""}</div>`;
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }

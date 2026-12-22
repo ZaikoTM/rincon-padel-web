@@ -24,8 +24,8 @@ export function separarTorneos(torneos, ahora = new Date()) {
   };
 }
 
-/** Evento pasado: después de su hora de fin; si no tiene, igual que un torneo. */
+/** Evento pasado: cuando terminó y además terminó su día (medianoche); sin hora de fin, igual que un torneo. */
 export function eventoPasado(e, ahora = new Date()) {
-  const hasta = e.hasta === null || e.hasta === undefined ? FIN_DEL_DIA : Number(e.hasta);
+  const hasta = e.hasta === null || e.hasta === undefined ? FIN_DEL_DIA : Math.max(Number(e.hasta), 1440);
   return ahora >= new Date(aISO(e.fecha_fin || e.fecha, hasta));
 }

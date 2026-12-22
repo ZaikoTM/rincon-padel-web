@@ -297,7 +297,7 @@ a.tarjeta:hover, .torneo-card:hover { border-color: rgba(91, 227, 58, 0.55); box
   .header .pestanas { display: none; }
   .barra-app {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     position: fixed;
     left: 0; right: 0; bottom: 0;
     z-index: 70;
@@ -316,7 +316,7 @@ a.tarjeta:hover, .torneo-card:hover { border-color: rgba(91, 227, 58, 0.55); box
     position: relative;
     display: grid; place-items: center; align-content: center; gap: 3px;
     color: #7a7a7a; text-decoration: none !important;
-    font: 700 0.6rem var(--fuente-titulos); text-transform: uppercase; letter-spacing: 0.04em;
+    font: 700 clamp(0.48rem, 2.35vw, 0.62rem) var(--fuente-titulos); text-transform: uppercase; letter-spacing: 0.01em;
   }
   .barra-app svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .barra-app a[aria-current="page"] { color: var(--verde); }
@@ -2082,6 +2082,7 @@ main > .turnos-cab { margin-bottom: 12px; }
   .eventos-fila { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); overflow: visible; }
   .eventos-fila--uno { grid-template-columns: minmax(260px, 360px); }
 }
+.eventos-fila[hidden] { display: none; }
 .evento-card { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: linear-gradient(180deg, #151515, #0f0f0f); border: 1px solid rgba(91,227,58,.22); box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: evento-entra .5s ease both; animation-delay: var(--retraso, 0ms); transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
 .evento-card:hover { transform: translateY(-4px); border-color: rgba(91,227,58,.6); box-shadow: 0 14px 36px rgba(0,0,0,.45), 0 0 22px rgba(91,227,58,.18); }
 @keyframes evento-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

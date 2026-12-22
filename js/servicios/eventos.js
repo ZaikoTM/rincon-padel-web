@@ -1,6 +1,8 @@
 /** Próximos eventos del club (tabla eventos). Los carga el admin en Panel → Eventos. */
 import { repo, servidor } from "../datos/index.js";
 import { eventoPasado } from "../padel/vigencia.js";
+import { aISO, hoyAR, minutosDesde, sumarDias } from "../padel/tiempo.js";
+import { esTorneo } from "./turnos.js";
 
 const TABLA = "eventos";
 const normalizar = (e) => ({
@@ -15,6 +17,23 @@ export async function listarProximosEventos(limite = 12) {
   return lista.filter((e) => e.activo && !eventoPasado(e))
     .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.desde ?? -1) - (b.desde ?? -1) || a.orden - b.orden))
     .slice(0, limite);
+}
+
+/**
+ * Torneos y desafíos cargados con "Marcar ocupado" (Panel → Agenda): ocupan la cancha pero no están en la tabla torneos.
+ * Van los que tienen flyer o nombre de torneo; los vinculados a un torneo no, porque ya sale su tarjeta.
+ */
+export async function listarEventosDeCancha(ahora = new Date()) {
+  const hoy = hoyAR(ahora);
+  const { bloqueos = [] } = await servidor.ocupacion(aISO(sumarDias(hoy, -1), 0), aISO(sumarDias(hoy, 365), 0));
+  return bloqueos
+    .filter((b) => b.etiqueta && !b.torneo_id && (b.imagen_url || esTorneo(b)))
+    .map((b) => {
+      const fecha = hoyAR(new Date(b.inicio));
+      return { id: String(b.id), titulo: b.etiqueta, subtitulo: null, fecha, fecha_fin: null, desde: minutosDesde(fecha, b.inicio), hasta: minutosDesde(fecha, b.fin), detalle: b.detalle || null, enlace: null, torneo_id: null, imagen_url: b.imagen_url || null };
+    })
+    .filter((e) => !eventoPasado(e, ahora))
+    .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.desde - b.desde));
 }
 
 /** Admin: todos (próximos primero, después los pasados). */

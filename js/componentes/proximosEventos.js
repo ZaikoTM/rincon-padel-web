@@ -1,5 +1,5 @@
 /** Inicio → "Próximos eventos": tarjetas con flyer, fecha, horario y botones (ver flyer, compartir, torneo). */
-import { listarProximosEventos } from "../servicios/eventos.js";
+import { listarProximosEventos, listarEventosDeCancha } from "../servicios/eventos.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
 import { escapar, modal, urlImagenSegura } from "../ui.js";
 import { BOTONES_FLYER, conectarBotonesFlyer } from "./compartirFlyer.js";
@@ -60,13 +60,8 @@ function abrirEvento(e) {
   if (u) conectarBotonesFlyer(m.nodo, { url: u, nombre: e.titulo, texto: `${e.titulo} · ${etiquetaDia(e.fecha, true)} · Rincón Pádel, Villaguay 🎾` });
 }
 
-/** Pinta la sección; si no hay eventos próximos, la oculta. */
-export async function montarProximosEventos(seccion) {
-  const cont = seccion.querySelector("[data-eventos]");
-  let lista = [];
-  try { lista = await listarProximosEventos(); } catch (e) { console.warn(e); }
-  if (!lista.length) { seccion.hidden = true; return; }
-  seccion.hidden = false;
+/** Pinta las tarjetas en una fila y conecta sus botones. */
+export function pintarEventos(cont, lista) {
   cont.innerHTML = lista.map(tarjeta).join("");
   cont.classList.toggle("eventos-fila--uno", lista.length === 1);
   cont.onclick = (ev) => {
@@ -74,4 +69,23 @@ export async function montarProximosEventos(seccion) {
     const e = b && lista.find((x) => x.id === b.dataset.ev);
     if (e) abrirEvento(e);
   };
+}
+
+/** Pinta la sección; si no hay eventos próximos, la oculta. */
+export async function montarProximosEventos(seccion) {
+  const cont = seccion.querySelector("[data-eventos]");
+  let lista = [];
+  try { lista = await listarProximosEventos(); } catch (e) { console.warn(e); }
+  if (!lista.length) { seccion.hidden = true; return; }
+  seccion.hidden = false;
+  pintarEventos(cont, lista);
+}
+
+/** "Próximos torneos": suma los eventos que ocupan la cancha. Devuelve cuántos mostró. */
+export async function montarEventosDeCancha(cont) {
+  let lista = [];
+  try { lista = await listarEventosDeCancha(); } catch (e) { console.warn(e); }
+  cont.hidden = !lista.length;
+  if (lista.length) pintarEventos(cont, lista);
+  return lista.length;
 }

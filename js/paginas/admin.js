@@ -466,7 +466,7 @@ async function formMarcarOcupado(alGuardar = null) {
       <div id="oc-publico" hidden>
         ${torneos.length ? `<div class="campo"><label>Torneo del club (opcional)</label><select id="oc-torneo"><option value="">— Otro / externo —</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>` : ""}
         <div class="campo"><label>Nombre que ve la gente</label><input name="etiqueta" maxlength="90" placeholder="Ej. CPV · Tu Bazar en Línea vs Veremos que sale"></div>
-        <div class="campo"><label>Flyer (opcional)</label><input type="file" name="flyer" accept="image/*,.heic,.heif"><small class="texto-suave">Se ve en Turnos y en el Calendario al tocar "Ver flyer y equipos".</small></div>
+        <div class="campo"><label>Flyer (opcional)</label><input type="file" name="flyer" accept="image/*,.heic,.heif"><small class="texto-suave">Se ve en Próximos torneos (Inicio y Torneos), en Turnos y en el Calendario.</small></div>
         <div class="campo"><label>Equipos / jugadores (opcional, se ve en la web)</label><textarea name="detalle" rows="4" maxlength="1500" placeholder="Ej. VEREMOS QUE SALE&#10;5ª López&#10;…"></textarea></div>
       </div>
       <div class="campo"><label>Nota privada (solo la ves vos)</label><input name="motivo" value="Ocupado">

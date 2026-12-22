@@ -37,6 +37,12 @@ test("separarTorneos ordena próximos por cercanía e históricos del más nuevo
   assert.deepEqual(r.historicos.map((t) => t.nombre), ["2026-12-20", "2026-11-01"]);
 });
 
+test("evento que termina temprano sigue vigente hasta que termina el día", () => {
+  const e = { fecha: "2026-12-22", fecha_fin: null, desde: 600, hasta: 720 };
+  assert.equal(eventoPasado(e, ar("2026-12-22", "23:59")), false);
+  assert.equal(eventoPasado(e, ar("2026-12-23", "00:00")), true);
+});
+
 test("evento: pasa a la hora de fin; todo el día, a la mañana siguiente", () => {
   const cpv = { fecha: "2026-12-19", fecha_fin: null, desde: 1230, hasta: 1590 };
   assert.equal(eventoPasado(cpv, ar("2026-12-20", "01:00")), false);

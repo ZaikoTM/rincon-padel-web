@@ -75,8 +75,8 @@ function sumarDiasLocal(fecha, n) {
   return d.toISOString().slice(0, 10);
 }
 
-/** ¿El bloqueo es por un torneo? (vinculado a un torneo o con "torneo"/"copa" en el nombre). */
-export const esTorneo = (b) => !!(b?.torneo_id || /torneo|copa|americano|cpv|liga|super ?8/i.test(b?.etiqueta || ""));
+/** ¿El bloqueo es por un torneo? (vinculado a un torneo o con "torneo", "copa", "suma 13", "A vs B"… en el nombre). */
+export const esTorneo = (b) => !!(b?.torneo_id || /torneo|copa|americano|cpv|liga|super ?8|\bsuma ?\d|\bvs\b/i.test(b?.etiqueta || ""));
 
 /** Eventos con nombre público del día (torneos, CPV…), para el aviso de Turnos. */
 export async function eventosDelDia(fecha) {

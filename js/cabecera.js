@@ -17,6 +17,7 @@
     clases: icono('<circle cx="9.5" cy="9" r="5"/><path d="m13 12.5 6.5 6.5"/><path d="m18 17.5 2-2"/><circle cx="18" cy="5" r="1.6"/>'),
     instagram: icono('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/>'),
     club: icono('<path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/><path d="M12 5V2.5l3 1.2-3 1.3"/>'),
+    cantina: icono('<path d="M5 8h11v10.5A2.5 2.5 0 0 1 13.5 21h-6A2.5 2.5 0 0 1 5 18.5V8Z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 2.5 2.5v1a2.5 2.5 0 0 1-2.5 2.5H16"/><path d="M9 12v5M12 12v5"/><path d="M5 8a2.5 2.5 0 0 1 2.6-3 3.2 3.2 0 0 1 5.8 0A2.5 2.5 0 0 1 16 8"/>'),
   };
   const PESTANAS = [
     { href: "turnos.html", texto: "Turnos", tambien: ["reserva.html"] },
@@ -33,7 +34,8 @@
     { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
     { href: "clases.html", texto: "Clases", icono: "clases" },
     { href: "ranking.html", texto: "Ranking", icono: "ranking" },
-    { href: "club.html", texto: "Club", icono: "club", tambien: ["cantina.html"] },
+    { href: "cantina.html", texto: "Cantina", icono: "cantina" },
+    { href: "club.html", texto: "Club", icono: "club" },
   ];
   const actual = location.pathname.split("/").pop() || "index.html";
   const marca = (t) => (t.href === actual || (t.tambien || []).includes(actual) ? 'aria-current="page"' : "");

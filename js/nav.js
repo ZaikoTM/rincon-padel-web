@@ -46,7 +46,7 @@ export async function montarLayout() {
           <div class="footer__links">
             <a href="turnos.html">${ICONOS.turnos}Reservar</a>
             <a href="disponibles.html">${ICONOS.clases}Quiero jugar</a>
-            <a href="cantina.html">${ICONOS.club}Cantina y precios</a>
+            <a href="cantina.html">${ICONOS.cantina}Cantina y precios</a>
             <a href="${CLUB.instagram}" target="_blank" rel="noopener">${ICONOS.instagram}@rinconpadel.vg</a>
             <a href="#" data-instalar hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instalar app</a>
           </div>
@@ -205,7 +205,6 @@ function montarVolver(actual) {
     "compartir.html": q.get("t") ? `torneo.html?t=${encodeURIComponent(q.get("t"))}` : "torneos.html",
     "galeria.html": "torneos.html",
     "calendario.html": "torneos.html",
-    "cantina.html": "club.html",
     "reserva.html": "turnos.html",
     "mi-cuenta.html": "index.html",
     "terminos.html": "index.html",
