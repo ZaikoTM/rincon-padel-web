@@ -25,6 +25,7 @@ import { montarMenuAdmin, TABS } from "../componentes/menuAdmin.js";
 import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
 import { FORMAS_PAGO, montoSaldo, textoSaldo, totalesPorForma } from "../padel/pagos.js";
 import { abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
+import { pedirDestino } from "../componentes/elegirDestino.js";
 import * as Consumos from "../servicios/consumos.js";
 import { abrirCuentaConsumo, nuevaEnTorneo, resumenConsumo } from "../componentes/cuentaConsumo.js";
 import { cancelacionesEntre, motivosDeReservas, quitarLluvia, reponer } from "../servicios/cancelaciones.js";
@@ -48,7 +49,11 @@ let fechaAgenda = hoyAR();
   }
   if (!perfil) return;
   if (await encender()) montarEstadoSinc($(".panel-titulo"), refrescarPantalla);
-  const menu = montarMenuAdmin($("#tabs-admin"), (t) => { menu.marcar(t); abrir(t); scrollTo({ top: 0, behavior: "smooth" }); });
+  const menu = montarMenuAdmin($("#tabs-admin"), (t) => { menu.marcar(t); abrir(t); scrollTo({ top: 0, behavior: "smooth" }); }, (accion) => {
+    if (accion === "agendar") { menu.marcar("agenda"); if (tabActual !== "agenda") abrir("agenda"); return formReservaManual(); }
+    history.replaceState(null, "", `#consumos?ver=${accion}`);
+    menu.marcar("consumos"); abrir("consumos"); scrollTo({ top: 0, behavior: "smooth" });
+  });
   const inicial = location.hash.slice(1).split("?")[0];
   const tabInicial = TABS.includes(inicial) ? inicial : "agenda";
   menu.marcar(tabInicial);
@@ -282,7 +287,7 @@ function itemAgenda(i, clases, consumo) {
        <span>${r.canal === "admin" ? "Manual" : "Web"}</span>
        <span class="ag-plata ${r.sena_pagada ? "ag-plata--ok" : ""}">Seña ${r.sena_pagada ? `${formatoPesos(r.sena)} ${ICO.ok}` : "sin pagar"}</span>
        ${r.saldo_cobrado
-      ? `<button type="button" class="ag-plata ag-plata--ok ag-plata--editar" data-saldo="${r.id}" title="Cambiar la forma de pago">Saldo cobrado · ${textoSaldo(r) || "¿cómo pagó?"} ${ICO.ok}</button>`
+      ? `<button type="button" class="ag-plata ag-plata--ok ag-plata--editar" data-saldo="${r.id}" title="Cambiar la forma de pago">Saldo cobrado · ${textoSaldo(r) || "¿cómo pagó?"}${r.saldo_destino ? ` a ${escapar(r.saldo_destino)}` : ""} ${ICO.ok}</button>`
       : `<span class="ag-plata ag-plata--cobrar">Cobrar ${formatoPesos(montoSaldo(r))}</span>`}`;
   return `<article class="ag-item ag-item--${esClase ? "clase" : r.estado}">${hora}
     <div class="ag-cuerpo">
@@ -413,7 +418,7 @@ async function formReservaManual() {
   $m("#rm-forma").onclick = (e) => { const b = e.target.closest("[data-forma]"); if (!b) return; estado.forma = b.dataset.forma; marcar("#rm-forma", "data-forma", estado.forma); };
   pintarHoras();
   setTimeout(() => $m(`#rm-dias [data-fecha="${estado.fecha}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }), 50);
-  f.onsubmit = (e) => {
+  f.onsubmit = async (e) => {
     e.preventDefault();
     if (estado.inicio === null) return;
     const d = datosFormulario(f);
@@ -423,9 +428,12 @@ async function formReservaManual() {
     const precio = precioDe(estado.duracion) ?? Number(d.precio);
     if (!(precio > 0)) { toast("Poné el precio del turno.", "error"); return f.precio.focus(); }
     if (estado.pago !== "nada" && !estado.forma) return toast("Elegí cómo te pagó.", "error");
+    const boton = e.submitter || $m("#rm-guardar");
+    const destino = estado.pago === "nada" ? null : await pedirDestino(estado.forma);
+    if (destino === undefined) return;
     const notas = [`Vendido por ${estado.canal}`, d.notas].filter(Boolean).join(" · ");
-    conBoton(e.submitter, async () => {
-      const nueva = await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, precio, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", formaPago: estado.forma, notas });
+    conBoton(boton, async () => {
+      const nueva = await T.crearReservaManual({ fecha: estado.fecha, inicio: estado.inicio, duracion: estado.duracion, precio, nombre: d.nombre.trim(), celular: cel, senaPagada: estado.pago !== "nada", saldoCobrado: estado.pago === "todo", formaPago: estado.forma, destino, notas });
       m.cerrar();
       if (!nueva._pendiente) toast("Turno agendado. Ya figura ocupado en la web.");
       fechaAgenda = estado.fecha;

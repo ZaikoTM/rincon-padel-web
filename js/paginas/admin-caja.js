@@ -55,6 +55,9 @@ function pintar(c) {
       <div class="tarjeta"><h3>Turnos por forma de pago</h3>
         ${t.formas.length ? `<div class="lista-datos">${t.formas.map((f) => `<div><span>${f.texto}</span><b>${formatoPesos(f.monto)}</b></div>`).join("")}</div>
         <p class="cj-nota">Son ${formatoPesos(t.senas)} de señas y ${formatoPesos(t.saldos)} de saldos. Las señas de la web entran por Mercado Pago.${t.formas.some((f) => f.id === "sin_detallar") ? " “Sin detallar” se completa desde la Agenda, tocando “Saldo cobrado”." : ""}</p>` : `<p class="cj-nota">No hay turnos cobrados en este período.</p>`}</div>
+      ${c.destinos.length ? `<div class="tarjeta"><h3>A quién le transfirieron</h3>
+        <div class="lista-datos">${c.destinos.map((d) => `<div><span>${escapar(d.nombre)} <small class="texto-suave">${plural(d.cantidad, "pago", "pagos")}</small></span><b>${formatoPesos(d.monto)}</b></div>`).join("")}</div>
+        <p class="cj-nota">Suma turnos y cantina, donde se anotó a quién.</p></div>` : ""}
       ${c.cantina.cantidad ? `<div class="tarjeta"><h3>Cantina y artículos por forma de pago</h3>
         ${c.cantina.formas.length ? `<div class="lista-datos">${c.cantina.formas.map((f) => `<div><span>${f.texto}</span><b>${formatoPesos(f.monto)}</b></div>`).join("")}</div>` : `<p class="cj-nota">Todavía no se cobró nada.</p>`}
         ${c.cantina.categorias.length > 1 ? `<h3 style="margin-top:14px">Vendido por rubro</h3><div class="lista-datos">${c.cantina.categorias.map((k) => `<div><span>${{ bebida: "Bebidas", comida: "Comidas", snack: "Snacks", deporte: "Artículos deportivos" }[k.id]}</span><b>${formatoPesos(k.monto)}</b></div>`).join("")}</div>` : ""}

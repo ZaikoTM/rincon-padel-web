@@ -147,7 +147,7 @@ function menuCantinaDemo() {
     p("Papas fritas clásicas", "papas_clasicas", "snack", 2500), p("Papas fritas asado criollo", "papas_asado", "snack", 2700), p("Papas fritas cheddar", "papas_cheddar", "snack", 2700),
     p("Papas fritas cheddar, panceta y verdeo", "papas_cheddar_panceta", "snack", 2700), p("Papas fritas provenzal", "papas_provenzal", "snack", 2700), p("Maní sabor jamón", "mani_jamon", "snack", 2500), p("Maní con manteca", "mani_manteca", "snack", 2500),
     p("Palitos salados", "palitos", "snack", 2000), p("Chizitos", "chizitos", "snack", 2000, { detalle: "palitos de maíz sabor queso" }),
-    p("Cubregrip", "grip", "deporte", 4000, { sabores: ["Negro", "Azul", "Naranja"] }), p("Tubo de pelotas OD PRO Luxury", "pelotas_od_pro", "deporte", 10000, { detalle: "2 unidades" }), p("Tubo de pelotas WINar", "pelotas_winar", "deporte", 12000, { detalle: "2 unidades" }),
+    p("Cubregrip", "grip", "deporte", 4000), p("Tubo de pelotas OD PRO Luxury", "pelotas_od_pro", "deporte", 10000, { detalle: "2 unidades" }), p("Tubo de pelotas WINar", "pelotas_winar", "deporte", 12000, { detalle: "2 unidades" }),
   ].map((x, i) => ({ ...x, orden: (i + 1) * 10 }));
 }
 

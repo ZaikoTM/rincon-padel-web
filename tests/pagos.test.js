@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { repartoSaldo, textoSaldo, totalesPorForma, montoSaldo } from "../js/padel/pagos.js";
+import { repartoSaldo, textoSaldo, totalesPorForma, totalesPorDestino, montoSaldo } from "../js/padel/pagos.js";
 
 const turno = (extra = {}) => ({ canal: "admin", precio_total: 20000, sena: 10000, sena_pagada: false, saldo_cobrado: true, ...extra });
 
@@ -38,4 +38,10 @@ test("totales por forma: suma señas y saldos, y la seña de la web es Mercado P
   assert.deepEqual(totalesPorForma(lista).map((x) => [x.id, x.monto]), [
     ["efectivo", 15000], ["transferencia", 10000], ["mercado_pago", 10000], ["otro", 15000], ["sin_detallar", 20000],
   ]);
+});
+
+test("a quién le transfirieron: turnos y cantina, sin contar el efectivo", () => {
+  const r = turno({ saldo_pagos: { efectivo: 5000, transferencia: 15000 }, saldo_destino: "Augusto" });
+  const t = totalesPorDestino([r, turno({ saldo_pagos: { efectivo: 20000 } })], [{ destino: "Augusto", monto: 3000 }, { destino: "Lucía", monto: 1000 }, { destino: null, monto: 9000 }]);
+  assert.deepEqual(t.map((x) => [x.nombre, x.monto, x.cantidad]), [["Augusto", 18000, 2], ["Lucía", 1000, 1]]);
 });

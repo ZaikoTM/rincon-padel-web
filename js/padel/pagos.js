@@ -11,6 +11,8 @@ export const FORMAS_PAGO = [
   { id: "mercado_pago", texto: "Mercado Pago", icono: "📱" },
   { id: "otro", texto: "Otro", icono: "🧾" },
 ];
+/** Formas en las que la plata va a la cuenta de alguien: se anota a quién. */
+export const llevaDestino = (forma) => forma === "transferencia" || forma === "mercado_pago";
 /** Lo que se cobró sin anotar cómo (los turnos cobrados antes de tener esta opción). */
 export const SIN_DETALLAR = "sin_detallar";
 
@@ -62,4 +64,28 @@ export function totalesPorForma(reservas) {
     for (const [id, monto] of Object.entries(repartoSaldo(r))) sumar(id, monto);
   }
   return [...FORMAS_PAGO.map((f) => f.id), SIN_DETALLAR].filter((id) => total[id]).map((id) => ({ id, texto: textoForma(id), monto: total[id] }));
+}
+
+/** Lo cobrado de los turnos que fue a la cuenta de alguien: [{ destino, monto }]. */
+function transferidoEnTurno(r) {
+  const saldo = Object.entries(repartoSaldo(r)).filter(([f]) => llevaDestino(f)).reduce((s, [, m]) => s + m, 0);
+  return [{ destino: r.saldo_destino, monto: saldo }, { destino: r.sena_destino, monto: montoSena(r) }].filter((x) => x.destino && x.monto > 0);
+}
+
+/** Cuánto le transfirieron a cada uno, entre turnos y cantina: [{ nombre, monto, cantidad }], de mayor a menor. */
+export function totalesPorDestino(reservas, pagosCantina = []) {
+  const mapa = new Map();
+  for (const { destino, monto } of [...reservas.flatMap(transferidoEnTurno), ...pagosCantina.filter((p) => p.destino).map((p) => ({ destino: p.destino, monto: num(p.monto) }))]) {
+    const x = mapa.get(destino) || { nombre: destino, monto: 0, cantidad: 0 };
+    x.monto += monto; x.cantidad++;
+    mapa.set(destino, x);
+  }
+  return [...mapa.values()].sort((a, b) => b.monto - a.monto || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+/** Nombres ya usados, del más usado al menos. */
+export function destinosUsados(reservas, pagosCantina) {
+  const veces = new Map();
+  for (const n of [...reservas.flatMap((r) => [r.saldo_destino, r.sena_destino]), ...pagosCantina.map((p) => p.destino)]) if (n) veces.set(n, (veces.get(n) || 0) + 1);
+  return [...veces].sort((a, b) => b[1] - a[1]).map(([n]) => n);
 }

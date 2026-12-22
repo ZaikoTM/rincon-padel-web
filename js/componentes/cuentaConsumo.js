@@ -2,10 +2,11 @@
  * Cuenta de la cantina: ventana para anotar lo que consumieron, dividirlo y marcar quién pagó.
  */
 import * as S from "../servicios/consumos.js";
-import { listarTorneos } from "../servicios/torneos.js";
+import { listarInscripcionesAdmin, listarTorneos } from "../servicios/torneos.js";
 import { torneoTerminado } from "../padel/vigencia.js";
 import { claveJugador } from "../padel/ranking.js";
-import { conImportes, esGenerico, quienesPagan } from "../padel/consumos.js";
+import { conImportes, esGenerico, masPedidos, quienesPagan } from "../padel/consumos.js";
+import { pedirDestino } from "./elegirDestino.js";
 import { imagenProducto } from "./iconosCatalogo.js";
 import { FORMAS_PAGO, textoForma } from "../padel/pagos.js";
 import { etiquetaDia, formatoPesos, minutosAHora } from "../padel/tiempo.js";
@@ -15,6 +16,7 @@ import { cartelError, mensajeAmigable } from "../errores.js";
 /** "21/12 22:15" (hora de Argentina). */
 export const momento = (iso) => new Date(iso).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).replace(",", "");
 const horaDe = (iso) => (iso ? ` <small>${momento(iso).split(" ")[1]}</small>` : "");
+const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const plata = (n) => (n ? formatoPesos(n) : "Gratis");
 export const deDonde = (c) => [c.tipo === "torneo" ? `🏆 ${c.torneo_nombre || "Torneo"}` : c.tipo === "turno" ? `🎾 ${c.clase ? "Clase" : "Turno"}${c.hora == null ? "" : ` ${minutosAHora(c.hora)}`}` : "👤 Suelto", etiquetaDia(c.fecha)].join(" · ");
 
@@ -24,7 +26,7 @@ export function resumenConsumo(c) {
   return `<span class="ag-plata ${c.falta ? "ag-plata--cobrar" : "ag-plata--ok"}">🍺 ${formatoPesos(c.total)}${c.falta ? ` · falta ${formatoPesos(c.falta)}` : " ✓"}</span>${c.sinSubir ? `<span class="estado estado--sin-subir">⏳ Sin subir</span>` : ""}`;
 }
 
-/** Pregunta cuánto y cómo pagó. `alCobrar(monto, forma)` guarda; si solo paga una parte, se cambia el monto. */
+/** Pregunta cuánto y cómo pagó. `alCobrar(monto, forma, destino)` guarda; si solo paga una parte, se cambia el monto. */
 export function pedirPago({ titulo, quien, monto, fijo = false, alCobrar }) {
   const m = modal({
     titulo,
@@ -43,16 +45,20 @@ export function pedirPago({ titulo, quien, monto, fijo = false, alCobrar }) {
     if (!pone) return toast("Poné cuánto paga.", "error");
     if (pone > monto) return toast(`Lo que falta es ${formatoPesos(monto)}. Poné ese monto o menos.`, "error");
     yendo = true;
-    if (await conBoton(b, async () => { await alCobrar(pone, b.dataset.forma); return true; })) { m.cerrar(); toast("¡Cobrado!"); }
+    const destino = await pedirDestino(b.dataset.forma);
+    if (destino === undefined) { yendo = false; return; }
+    if (await conBoton(b, async () => { await alCobrar(pone, b.dataset.forma, destino); return true; })) { m.cerrar(); toast("¡Cobrado!"); }
     yendo = false;
   };
 }
 
 /** Abre la cuenta. Llama a `alCambiar` al cerrar, si algo cambió. */
-export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
+export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}, { anotar: directo = false } = {}) {
   let cuenta = cuentaInicial, menu = null, gente = [], ocupado = false, cambio = false;
-  let agregando = !cuenta.items.length, itemAbierto = null;
+  let agregando = directo || !cuenta.items.length, itemAbierto = null;
   let quien = ""; // id de quien pide lo que se está tocando; vacío = para todos
+  let rubro = "top", buscar = "", recientes = [];
+  const abiertos = new Set(); // productos con los gustos a la vista
   let antes = null; // la gente que había, si se sumó alguien que se guarda recién al anotar
   const carrito = new Map(); // "producto|sabor|quien" → { producto, sabor, quien, cantidad }
   const paraTodos = cuenta.tipo === "turno" ? (cuenta.clase ? "Toda la clase" : "Todo el turno") : "Toda la cuenta";
@@ -95,21 +101,38 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
     ocupado = false;
   }
 
+  const cuantos = (p, sabor = "") => carrito.get(claveDe({ producto: p, sabor, quien }))?.cantidad || 0;
+  const pasos = (p, n, sabor = "") => `<span class="cn-cant">${n ? `<button type="button" data-menos="${p.id}" data-sabor="${escapar(sabor)}" aria-label="Uno menos de ${escapar(sabor || p.nombre)}">−</button><b>${n}</b>` : ""}<button type="button" class="cn-mas" data-mas="${p.id}" data-sabor="${escapar(sabor)}" aria-label="Sumar ${escapar(sabor || p.nombre)}">+</button></span>`;
+  function htmlProducto(p) {
+    const promo = p.promo_cantidad ? `${p.promo_cantidad} por ${formatoPesos(p.promo_precio)}` : "";
+    const nombre = `<b>${escapar(p.nombre).replace(/ (L|ml)$/, "&nbsp;$1")}</b>`;
+    if (!p.sabores?.length) {
+      const n = cuantos(p);
+      return `<div class="cn-prod${n ? " cn-prod--si" : ""}"><button type="button" class="cn-prod__toca" data-mas="${p.id}">${imagenProducto(p, "cn-prod__img")}<span class="cn-prod__txt">${nombre}${p.detalle || promo ? `<span>${escapar(p.detalle || promo)}</span>` : ""}</span></button>
+        <div class="cn-prod__pie"><span>${plata(p.precio)}</span>${pasos(p, n)}</div></div>`;
+    }
+    const n = p.sabores.reduce((t, x) => t + cuantos(p, x), 0), abierto = abiertos.has(p.id) || n > 0;
+    return `<div class="cn-prod${n ? " cn-prod--si" : ""}${abierto ? " cn-prod--sabores" : ""}"><button type="button" class="cn-prod__toca" data-gustos="${p.id}" aria-expanded="${abierto}">${imagenProducto(p, "cn-prod__img")}<span class="cn-prod__txt">${nombre}<span>${promo ? `${promo}${abierto ? ", mezclando gustos" : ""}` : ""}</span></span></button>
+      ${abierto ? p.sabores.map((x) => `<div class="cn-sabor"><button type="button" class="cn-sabor__uno" data-mas="${p.id}" data-sabor="${escapar(x)}">${escapar(x)}</button>${p.promo_cantidad ? `<button type="button" class="cn-sabor__pack" data-mas="${p.id}" data-sabor="${escapar(x)}" data-n="${p.promo_cantidad}" aria-label="Sumar ${p.promo_cantidad} de ${escapar(x)}">+${p.promo_cantidad}</button>` : ""}${pasos(p, cuantos(p, x), x)}</div>`).join("")
+        : `<div class="cn-prod__pie"><span>${plata(p.precio)}</span><span class="cn-elegir">Elegir gusto ▾</span></div>`}</div>`;
+  }
+  /** Los productos a la vista: lo buscado, lo más pedido o un rubro. Así no hay que recorrer toda la lista. */
+  const htmlLista = () => {
+    const activos = menu.filter((p) => p.activo !== false), q = plano(buscar);
+    const lista = q ? activos.filter((p) => q.split(/\s+/).every((x) => plano(`${p.nombre} ${p.detalle} ${(p.sabores || []).join(" ")}`).includes(x)))
+      : rubro === "top" ? masPedidos(activos, recientes) : activos.filter((p) => p.categoria === rubro);
+    const otra = q ? `✏️ Anotar “${escapar(buscar.trim())}” a mano` : "✏️ Otra cosa, con precio a mano";
+    return `<div class="cn-menu">${lista.map(htmlProducto).join("")}</div><button type="button" class="btn btn--secundario btn--bloque cn-otra" data-libre>${otra}</button>`;
+  };
   const htmlMenu = () => {
-    const cuantos = (p, sabor = "") => carrito.get(claveDe({ producto: p, sabor, quien }))?.cantidad || 0;
-    const globo = (n) => (n ? `<b class="cn-globo">${n}</b>` : "");
-    const producto = (p) => {
-      const promo = p.promo_cantidad ? `${p.promo_cantidad} por ${formatoPesos(p.promo_precio)}` : "";
-      if (!p.sabores?.length) return `<button type="button" class="cn-prod" data-mas="${p.id}">${globo(cuantos(p))}${imagenProducto(p, "cn-prod__img")}<span class="cn-prod__txt"><b>${escapar(p.nombre).replace(/ (L|ml)$/, "&nbsp;$1")}</b><span>${plata(p.precio)}${p.detalle ? ` · ${escapar(p.detalle)}` : ""}</span>${promo ? `<span>${promo}</span>` : ""}</span></button>`;
-      return `<div class="cn-prod cn-prod--sabores"><div class="cn-prod__cab">${imagenProducto(p, "cn-prod__img")}<span class="cn-prod__txt"><b>${escapar(p.nombre)}</b><span>${plata(p.precio)} c/u${promo ? ` · ${promo}, mezclando gustos` : ""}</span></span></div>
-        ${p.sabores.map((s) => `<div class="cn-sabor"><button type="button" class="cn-sabor__uno" data-mas="${p.id}" data-sabor="${escapar(s)}">${globo(cuantos(p, s))}${escapar(s)}</button>${p.promo_cantidad ? `<button type="button" class="cn-sabor__pack" data-mas="${p.id}" data-sabor="${escapar(s)}" data-n="${p.promo_cantidad}" aria-label="Sumar ${p.promo_cantidad} de ${escapar(s)}">+${p.promo_cantidad}</button>` : ""}</div>`).join("")}</div>`;
-    };
-    const activos = menu.filter((p) => p.activo !== false);
     const chip = (id, t) => `<button type="button" class="chip-btn" data-quien="${id}" aria-pressed="${id === quien}">${escapar(t)}</button>`;
-    const pide = `<div class="cn-pide"><h4 class="cn-tit">¿Quién lo pide?</h4><div class="cn-quienes">${chip("", paraTodos)}${cuenta.personas.map((p) => chip(p.id, p.nombre)).join("")}<button type="button" class="chip-btn" data-persona>+ Escribir nombre</button></div>
-      <div class="cn-rubros" role="group" aria-label="Ir a">${S.CATEGORIAS.filter(([k]) => activos.some((p) => p.categoria === k)).map(([k, t]) => `<button type="button" class="chip-btn" data-rubro="${k}">${t.replace("Artículos deportivos", "Artículos")}</button>`).join("")}</div></div>
-      <button type="button" class="btn btn--secundario btn--bloque" data-libre>✏️ Algo que no está en la lista</button>`;
-    return pide + S.CATEGORIAS.map(([k, t]) => { const ps = activos.filter((p) => p.categoria === k); return ps.length ? `<h4 class="cn-tit" data-de="${k}">${t}</h4><div class="cn-menu">${ps.map(producto).join("")}</div>` : ""; }).join("");
+    const rubros = [["top", "⭐ Más pedido"], ...S.CATEGORIAS.filter(([k]) => menu.some((p) => p.activo !== false && p.categoria === k))];
+    const solo = cuenta.tipo !== "turno" && !cuenta.personas.length; // la cuenta es de una sola persona: no hace falta preguntar
+    return `<div class="cn-pide">
+        <div class="cn-quienes" role="group" aria-label="¿Quién lo pide?"><span class="cn-para">${solo ? "Para" : "Pide"}</span>${chip("", solo && cuenta.nombre ? cuenta.nombre : paraTodos)}${cuenta.personas.map((p) => chip(p.id, p.nombre)).join("")}<button type="button" class="chip-btn" data-persona>+ ${solo ? "Otra persona" : "Nombre"}</button></div>
+        <input type="search" class="cn-buscar" placeholder="🔍 Buscar producto…" aria-label="Buscar producto" value="${escapar(buscar)}" autocomplete="off">
+        <div class="cn-rubros" role="group" aria-label="Rubro">${rubros.map(([k, t]) => `<button type="button" class="chip-btn" data-rubro="${k}" aria-pressed="${!buscar && k === rubro}">${t.replace("Artículos deportivos", "Artículos")}</button>`).join("")}</div></div>
+      <div class="cn-lista">${htmlLista()}</div>`;
   };
 
   const htmlItem = (i) => {
@@ -139,7 +162,7 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
         <p class="texto-suave cn-ayuda">Tocá 👤 en un consumo para elegir de quién es. Con el nombre puesto, si queda debiendo figura a su nombre en “Deben”.${cuenta.items.some((i) => i.para?.length) ? ` <button type="button" class="enlace-suave" data-igual>Dividir todo en partes iguales</button>` : ""}</p>` : ""}`;
   };
 
-  const htmlPagos = () => (cuenta.pagos.length ? `<h4 class="cn-tit">Cobrado</h4><div class="cob-lista">${cuenta.pagos.map((p) => `<div class="cob-item"><span class="cob-item__txt"><b>${escapar(cuenta.personas.find((x) => x.id === p.persona)?.nombre || p.nombre || "La cuenta")}</b><small>${textoForma(p.forma)}${p.creado_en ? ` · ${momento(p.creado_en)}` : ""}</small></span><span class="cob-item__monto">${formatoPesos(p.monto)}</span><button type="button" class="enlace-suave" data-deshacer="${p.id}">Deshacer</button></div>`).join("")}</div>` : "");
+  const htmlPagos = () => (cuenta.pagos.length ? `<h4 class="cn-tit">Cobrado</h4><div class="cob-lista">${cuenta.pagos.map((p) => `<div class="cob-item"><span class="cob-item__txt"><b>${escapar(cuenta.personas.find((x) => x.id === p.persona)?.nombre || p.nombre || "La cuenta")}</b><small>${textoForma(p.forma)}${p.destino ? ` a ${escapar(p.destino)}` : ""}${p.creado_en ? ` · ${momento(p.creado_en)}` : ""}</small></span><span class="cob-item__monto">${formatoPesos(p.monto)}</span><button type="button" class="enlace-suave" data-deshacer="${p.id}">Deshacer</button></div>`).join("")}</div>` : "");
 
   function pintar() {
     const c = cuenta, n = unidades();
@@ -147,10 +170,11 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
     // Qué se tocó y para quién, para revisar antes de anotar.
     const tocado = [...carrito].map(([k, x]) => `<button type="button" class="cn-tocado" data-quitar="${escapar(k)}" aria-label="Sacar ${escapar(x.producto.nombre)}">${x.cantidad} ${escapar(x.producto.nombre)}${x.sabor ? ` ${escapar(x.sabor)}` : ""} <small>${escapar(nombreDe(x.quien))}</small> ✕</button>`).join("");
     const pie = agregando
-      ? `${tocado ? `<div class="cn-tocados">${tocado}</div>` : ""}<button type="button" class="btn btn--primario btn--bloque btn--grande" data-anotar ${n ? "" : "disabled"}>${n ? `Anotar ${n} · ${plata(enCarrito)}` : "Tocá lo que consumieron"}</button>
-         ${n || c.items.length ? `<button type="button" class="btn btn--fantasma btn--chico btn--bloque" data-volver>${n ? "Borrar lo que toqué" : "Volver a la cuenta"}</button>` : ""}`
+      ? `${tocado ? `<div class="cn-tocados">${tocado}</div>` : ""}<div class="cn-listo"><button type="button" class="btn btn--primario btn--grande" data-anotar ${n ? "" : "disabled"}>${n ? `Anotar ${n} · ${plata(enCarrito)}` : "Tocá lo que pidieron"}</button>${n && enCarrito ? `<button type="button" class="btn btn--secundario btn--grande" data-anotar="cobrar">Anotar y cobrar</button>` : ""}</div>
+         ${n || c.items.length ? `<button type="button" class="enlace-suave" data-volver>${n ? "Borrar lo que toqué" : "Volver a la cuenta"}</button>` : ""}`
       : `<div class="cob-total"><span>Total <b>${formatoPesos(c.total)}</b></span>${c.pagado ? `<span class="ag-plata ag-plata--ok">Cobrado ${formatoPesos(c.pagado)}</span>` : ""}${c.falta ? `<span class="ag-plata ag-plata--cobrar">Falta ${formatoPesos(c.falta)}</span>` : ""}${c.deMas ? `<span class="ag-plata ag-plata--cobrar">Cobraste ${formatoPesos(c.deMas)} de más</span>` : ""}</div>
-         ${c.falta ? `<button type="button" class="btn btn--${c.personas.length ? "secundario" : "primario"} btn--bloque" data-cobrar="">Cobrar todo junto · ${formatoPesos(c.falta)}</button>` : ""}`;
+         ${c.falta ? `<button type="button" class="btn btn--${c.personas.length ? "secundario" : "primario"} btn--bloque" data-cobrar="">Cobrar todo junto · ${formatoPesos(c.falta)}</button>
+           <button type="button" class="btn btn--fantasma btn--bloque" data-despues aria-pressed="${!!c.paga_despues}">${c.paga_despues ? "🕒 Anotado para pagar después ✓" : "🕒 Paga después"}</button>` : ""}`;
     cuerpo.innerHTML = `${agregando ? htmlMenu() : `<div class="cn-items">${c.items.map(htmlItem).join("") || `<p class="texto-suave">Todavía no hay consumos.</p>`}</div>
         <button type="button" class="btn btn--secundario btn--bloque" data-agregar>+ Agregar consumo</button>
         ${c.items.length ? htmlDividir() : ""}${htmlPagos()}
@@ -165,10 +189,12 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
     m.nodo.scrollTop = arriba;
     if (fila()) fila().scrollLeft = corrida;
   }
+  const productoDe = (id) => menu.find((p) => p.id === id);
   function tocar({ producto, sabor, cantidad }) {
     const x = { producto, sabor, quien, cantidad: 0 }, k = claveDe(x);
     if (!carrito.has(k)) carrito.set(k, x);
     carrito.get(k).cantidad += cantidad;
+    if (carrito.get(k).cantidad <= 0) carrito.delete(k);
     pintarAca();
   }
   /** Alguien que no es del turno: su propia cuenta, así no entra en la división. */
@@ -184,17 +210,15 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
     if (!b || ocupado) return;
     const d = b.dataset;
     if (d.mas) {
-      tocar({ producto: menu.find((p) => p.id === d.mas), sabor: d.sabor || null, cantidad: Number(d.n) || 1 });
+      tocar({ producto: productoDe(d.mas), sabor: d.sabor || null, cantidad: Number(d.n) || 1 });
       return;
     }
-    if (d.rubro) {
-      const fijo = cuerpo.querySelector(".cn-pide");
-      m.nodo.scrollBy({ top: cuerpo.querySelector(`[data-de="${d.rubro}"]`).getBoundingClientRect().top - fijo.getBoundingClientRect().bottom, behavior: "smooth" });
-      return;
-    }
+    if (d.rubro) { rubro = d.rubro; buscar = ""; pintar(); m.nodo.scrollTop = 0; return; }
+    if (d.gustos) { if (!abiertos.delete(d.gustos)) abiertos.add(d.gustos); return pintarAca(); }
+    if (d.menos) return tocar({ producto: productoDe(d.menos), sabor: d.sabor || null, cantidad: -1 });
     if ("quien" in d) { quien = d.quien; return pintarAca(); }
     if (d.quitar) { carrito.delete(d.quitar); return pintarAca(); }
-    if ("libre" in d) return pedirProducto({ para: nombreDe(quien), alListo: (producto, cantidad) => { if (producto.id && !menu.some((p) => p.id === producto.id)) menu.push(producto); tocar({ producto, sabor: null, cantidad }); } });
+    if ("libre" in d) return pedirProducto({ para: nombreDe(quien), nombre: buscar.trim(), alListo: (producto, cantidad) => { if (producto.id && !menu.some((p) => p.id === producto.id)) menu.push(producto); buscar = ""; tocar({ producto, sabor: null, cantidad }); } });
     if ("persona" in d) {
       const item = agregando ? null : cuenta.items.find((x) => x.id === itemAbierto);
       return pedirPersona({ gente, cuenta, aparte: abrirAparte, alListo: (nombre) => {
@@ -205,8 +229,13 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
       } });
     }
     if ("volver" in d) { carrito.clear(); agregando = !cuenta.items.length; return pintar(); }
-    if ("agregar" in d) { agregando = true; quien = ""; pintar(); m.nodo.scrollTop = 0; return; }
-    if ("anotar" in d) return hacer(b, async () => { await anotar(); agregando = false; });
+    if ("agregar" in d) { agregando = true; quien = ""; buscar = ""; rubro = "top"; pintar(); m.nodo.scrollTop = 0; return; }
+    if ("anotar" in d) {
+      const pide = [...new Set([...carrito.values()].map((x) => x.quien))]; // si todo es de una sola persona, se le cobra a ella
+      await hacer(b, async () => { await anotar(); agregando = false; });
+      if (d.anotar === "cobrar" && !agregando && cuenta.falta) cuerpo.querySelector(`[data-cobrar="${pide.length === 1 ? pide[0] : ""}"]`)?.click();
+      return;
+    }
     if (d.abrir) { itemAbierto = itemAbierto === d.abrir ? null : d.abrir; return pintar(); }
     if (d.cant) {
       const i = cuenta.items.find((x) => x.id === d.cant);
@@ -227,9 +256,10 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
       const p = cuenta.personas.find((x) => x.id === d.cobrar);
       return pedirPago({
         titulo: "Cobrar consumos", quien: p?.nombre || cuenta.nombre || "Toda la cuenta", monto: p ? p.debe : cuenta.falta,
-        alCobrar: async (monto, forma) => { cambio = true; await S.cobrar(cuenta, { persona: p?.id || null, nombre: p?.nombre || cuenta.nombre, monto, forma }); await recargar(); },
+        alCobrar: async (monto, forma, destino) => { cambio = true; await S.cobrar(cuenta, { persona: p?.id || null, nombre: p?.nombre || cuenta.nombre, monto, forma, destino }); await recargar(); },
       });
     }
+    if ("despues" in d) return hacer(b, () => S.marcarDespues(cuenta, !cuenta.paga_despues));
     if (d.deshacer) {
       if (await confirmar("¿Deshacer este cobro? Vuelve a figurar por cobrar.", { si: "Deshacer" })) hacer(null, () => S.deshacerPago(d.deshacer));
       return;
@@ -239,6 +269,13 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
       cambio = true;
       if (await conBoton(b, async () => { await S.borrarCuenta(cuenta); return true; })) { m.cerrar(); toast("Cuenta borrada."); }
     }
+  };
+  cuerpo.oninput = (e) => {
+    if (!e.target.matches(".cn-buscar")) return;
+    buscar = e.target.value;
+    // Se redibuja solo la lista: el cursor sigue en el buscador.
+    cuerpo.querySelector(".cn-lista").innerHTML = htmlLista();
+    cuerpo.querySelectorAll("[data-rubro]").forEach((b) => b.setAttribute("aria-pressed", !buscar && b.dataset.rubro === rubro));
   };
   cuerpo.onchange = (e) => {
     const id = e.target.dataset.nombre;
@@ -252,7 +289,7 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}) {
   };
 
   try {
-    menu = await S.listarMenu();
+    [menu, recientes] = await Promise.all([S.listarMenu(), S.itemsRecientes()]);
     pintar();
   } catch (e) { return cartelError(cuerpo, e, { titulo: "No se pudo abrir la cantina" }); }
   gente = await S.personasConocidas();
@@ -285,11 +322,11 @@ function pedirPersona({ gente, cuenta, alListo, aparte }) {
 }
 
 /** Algo que no está en la lista: se escribe el nombre y el precio. Si se quiere, queda guardado para la próxima. */
-function pedirProducto({ para, alListo }) {
+function pedirProducto({ para, nombre: inicial = "", alListo }) {
   const m = modal({
     titulo: "Algo que no está en la lista",
     contenido: `<form class="form"><p class="texto-suave" style="margin:0">👤 Para: <b>${escapar(para)}</b></p>
-      <div class="campo"><label for="cn-l-nombre">¿Qué es?</label><input id="cn-l-nombre" required maxlength="60" autocomplete="off" placeholder="Ej. Alfajor de maicena"></div>
+      <div class="campo"><label for="cn-l-nombre">¿Qué es?</label><input id="cn-l-nombre" required maxlength="60" autocomplete="off" placeholder="Ej. Alfajor de maicena" value="${escapar(inicial)}"></div>
       <div class="fila-2"><div class="campo"><label for="cn-l-precio">Precio de cada uno ($)</label><input id="cn-l-precio" inputmode="numeric" required autocomplete="off" placeholder="Ej. 1.500"></div>
         <div class="campo"><label for="cn-l-cant">Cantidad</label><input id="cn-l-cant" type="number" inputmode="numeric" min="1" max="99" value="1" required></div></div>
       <div class="campo"><label for="cn-l-cat">Rubro</label><select id="cn-l-cat">${S.CATEGORIAS.map(([k, t]) => `<option value="${k}" ${k === "comida" ? "selected" : ""}>${t}</option>`).join("")}</select></div>
@@ -299,7 +336,7 @@ function pedirProducto({ para, alListo }) {
   const $m = (s) => m.nodo.querySelector(s), precio = $m("#cn-l-precio");
   const monto = () => Number(precio.value.replace(/\D/g, ""));
   precio.oninput = () => { precio.value = precio.value.replace(/\D/g, "") && monto().toLocaleString("es-AR"); };
-  $m("#cn-l-nombre").focus();
+  $m(inicial ? "#cn-l-precio" : "#cn-l-nombre").focus();
   $m("form").onsubmit = (e) => {
     e.preventDefault();
     const nombre = $m("#cn-l-nombre").value.trim(), cantidad = Math.min(99, Math.max(1, Math.round(Number($m("#cn-l-cant").value)) || 1));
@@ -319,41 +356,101 @@ function pedirProducto({ para, alListo }) {
 }
 
 /** Pregunta a nombre de quién va. Si esa persona ya tiene una cuenta de hoy, sigue en la misma. */
-async function pedirNombre({ titulo, torneos = null, torneo = null, alCambiar }) {
+export function nuevaDePersona(alCambiar) {
   const m = modal({
-    titulo,
+    titulo: "Anotar a una persona",
     contenido: `<form class="form">
-      ${torneos ? `<div class="campo"><label for="cn-torneo">Torneo</label><select id="cn-torneo">${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}<option value="">Otro torneo o evento</option></select></div>
-        <div class="campo" id="cn-otro" ${torneos.length ? "hidden" : ""}><label for="cn-evento">Nombre del torneo o evento</label><input id="cn-evento" maxlength="90" autocomplete="off" placeholder="Ej. CPV"></div>` : torneo ? `<p style="margin:0">🏆 <b>${escapar(torneo.nombre)}</b></p>` : ""}
-      <div class="campo"><label for="cn-quien">¿A nombre de quién?</label><input id="cn-quien" list="cn-gente-nueva" required autocomplete="off" placeholder="${torneos || torneo ? "Una persona, una pareja o una mesa" : "Apellido y nombre"}"><datalist id="cn-gente-nueva"></datalist></div>
+      <div class="campo"><label for="cn-quien">¿A nombre de quién?</label><input id="cn-quien" list="cn-gente-nueva" required autocomplete="off" placeholder="Apellido y nombre"><datalist id="cn-gente-nueva"></datalist></div>
       <button class="btn btn--primario btn--bloque btn--grande" type="submit">Seguir</button></form>`,
   });
   const $m = (s) => m.nodo.querySelector(s);
   let gente = [];
   S.personasConocidas().then((g) => { gente = g; const l = $m("#cn-gente-nueva"); if (l) l.innerHTML = opcionesGente(g); });
-  if (torneos) $m("#cn-torneo").onchange = (e) => { $m("#cn-otro").hidden = !!e.target.value; };
   $m("#cn-quien").focus();
   $m("form").onsubmit = (e) => {
     e.preventDefault();
     const nombre = $m("#cn-quien").value.trim();
     if (!nombre) return toast("Poné a nombre de quién va.", "error");
-    let cual = torneo;
-    if (torneos) {
-      const t = torneos.find((x) => x.id === $m("#cn-torneo").value);
-      cual = t ? { id: t.id, nombre: t.nombre } : { id: null, nombre: $m("#cn-evento").value.trim() };
-      if (!cual.nombre) return toast("Poné el nombre del torneo o evento.", "error");
-    }
     conBoton(e.submitter || $m("[type=submit]"), async () => {
-      const cuenta = await cuentaDeHoy(nombre, gente, cual);
+      const cuenta = await cuentaDeHoy(nombre, gente, null);
       m.cerrar();
-      abrirCuentaConsumo(cuenta, alCambiar);
+      abrirCuentaConsumo(cuenta, alCambiar, { anotar: true });
     });
   };
 }
-export const nuevaDePersona = (alCambiar) => pedirNombre({ titulo: "Anotar a una persona", alCambiar });
-/** Consumo en un torneo. Sin `torneo`, se elige entre los que no terminaron. */
+/** Alguien compra y paga en el momento: sin nombre, una cuenta por venta. */
+export const ventaRapida = (alCambiar) => abrirCuentaConsumo(S.cuentaDePersona({ nombre: "Venta rápida" }), alCambiar);
+
+/**
+ * Consumo en un torneo: los inscriptos a la vista, se toca el jugador y se anota. Al cerrar su cuenta se vuelve
+ * a la lista, para seguir con el próximo. Sin `torneo`, arranca en el que se está jugando.
+ */
 export async function nuevaEnTorneo({ torneo = null, alCambiar }) {
-  if (torneo) return pedirNombre({ titulo: "Consumo en el torneo", torneo, alCambiar });
-  const torneos = (await listarTorneos().catch(() => [])).filter((t) => !torneoTerminado(t));
-  return pedirNombre({ titulo: "Consumo en un torneo", torneos, alCambiar });
+  let torneos = [];
+  if (!torneo) {
+    const hoy = S.hoyDeTurnos();
+    torneos = (await listarTorneos().catch(() => [])).filter((t) => !torneoTerminado(t)).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
+    torneo = torneos.find((t) => t.fecha_inicio <= hoy) || torneos[0] || null;
+  }
+  let jugadores = [], cuentas = [], buscar = "", cambio = false, pedido = 0;
+  const m = modal({
+    titulo: "Consumo en el torneo",
+    contenido: `<div class="cn-torneo">
+      ${torneos.length ? `<select id="cn-torneo" aria-label="Torneo">${torneos.map((t) => `<option value="${t.id}" ${t.id === torneo?.id ? "selected" : ""}>🏆 ${escapar(t.nombre)}</option>`).join("")}<option value="">Otro torneo o evento…</option></select>` : torneo ? `<p style="margin:0">🏆 <b>${escapar(torneo.nombre)}</b></p>` : ""}
+      <input id="cn-evento" maxlength="90" autocomplete="off" placeholder="Nombre del torneo o evento" aria-label="Nombre del torneo o evento" ${torneo ? "hidden" : ""}>
+      <input type="search" id="cn-quien" autocomplete="off" placeholder="🔍 Buscar o escribir un nombre…" aria-label="Buscar o escribir un nombre">
+      <div class="cn-jugadores" aria-live="polite"></div></div>`,
+    alCerrar: () => { if (cambio) alCambiar(); },
+  });
+  const $m = (s) => m.nodo.querySelector(s);
+  const cual = () => torneo || { id: null, nombre: $m("#cn-evento").value.trim() };
+  const cuentaDe = (nombre) => cuentas.find((c) => c.tipo === "torneo" && c.torneo_nombre === cual().nombre && claveJugador(c.nombre) === claveJugador(nombre));
+
+  function pintar() {
+    const q = plano(buscar), escrito = buscar.trim();
+    // Los que ya tienen algo anotado hoy van primero; también los que no están inscriptos.
+    const vistos = new Set(jugadores.map((j) => claveJugador(j.nombre)));
+    const otros = cuentas.filter((c) => c.tipo === "torneo" && c.torneo_nombre === cual().nombre && !vistos.has(claveJugador(c.nombre))).map((c) => ({ nombre: c.nombre, dato: "" }));
+    const lista = [...jugadores, ...otros].map((j) => ({ ...j, cuenta: cuentaDe(j.nombre) }))
+      .filter((j) => q.split(/\s+/).every((x) => plano(`${j.nombre} ${j.dato}`).includes(x)))
+      .sort((a, b) => !!b.cuenta - !!a.cuenta || a.nombre.localeCompare(b.nombre, "es"));
+    const exacto = lista.some((j) => claveJugador(j.nombre) === claveJugador(escrito));
+    $m(".cn-jugadores").innerHTML = `${escrito && !exacto ? `<button type="button" class="btn btn--primario btn--bloque" data-jugador="${escapar(escrito)}">Anotar a “${escapar(escrito)}”</button>` : ""}
+      ${lista.map((j) => `<button type="button" class="cn-jugador" data-jugador="${escapar(j.nombre)}"><span><b>${escapar(j.nombre)}</b>${j.dato ? `<small>${escapar(j.dato)}</small>` : ""}</span>${j.cuenta?.items.length ? `<span class="ag-plata ${j.cuenta.falta ? "ag-plata--cobrar" : "ag-plata--ok"}">${j.cuenta.falta ? `Debe ${formatoPesos(j.cuenta.falta)}` : `${formatoPesos(j.cuenta.total)} ✓`}</span>` : `<span class="cn-jugador__mas" aria-hidden="true">+</span>`}</button>`).join("")}
+      ${lista.length || escrito ? "" : `<p class="texto-suave">Todavía no hay inscriptos cargados. Escribí el nombre arriba.</p>`}`;
+  }
+  async function cargar() {
+    const n = ++pedido, hoy = S.hoyDeTurnos();
+    const [insc, cs] = await Promise.all([torneo?.id ? listarInscripcionesAdmin(torneo.id).catch(() => []) : [], S.cuentasEntre(hoy, hoy).catch(() => [])]);
+    if (n !== pedido || !m.nodo.isConnected) return;
+    const mapa = new Map();
+    for (const i of insc) for (const [yo, cel, con] of [[i.jugador1, i.celular1, i.jugador2], [i.jugador2, i.celular2, i.jugador1]]) {
+      const k = claveJugador(yo || "");
+      if (k && !mapa.has(k)) mapa.set(k, { nombre: yo.trim(), celular: cel || null, dato: [i.categoria, con ? `con ${con.trim()}` : ""].filter(Boolean).join(" · ") });
+    }
+    jugadores = [...mapa.values()]; cuentas = cs;
+    pintar();
+  }
+  $m("#cn-quien").oninput = (e) => { buscar = e.target.value; pintar(); };
+  $m("#cn-evento").onchange = pintar;
+  if (torneos.length) $m("#cn-torneo").onchange = (e) => {
+    torneo = torneos.find((t) => t.id === e.target.value) || null;
+    $m("#cn-evento").hidden = !!torneo;
+    if (!torneo) $m("#cn-evento").focus();
+    cargar();
+  };
+  $m(".cn-jugadores").onclick = async (e) => {
+    const b = e.target.closest("[data-jugador]");
+    if (!b) return;
+    if (!cual().nombre) { toast("Poné el nombre del torneo o evento.", "error"); return $m("#cn-evento").focus(); }
+    const nombre = b.dataset.jugador, verCuenta = !!e.target.closest(".ag-plata"); // tocar lo que debe abre la cuenta; el resto, a anotar
+    await conBoton(b, async () => {
+      const gente = jugadores.some((j) => claveJugador(j.nombre) === claveJugador(nombre)) ? jugadores : await S.personasConocidas();
+      const cuenta = await cuentaDeHoy(nombre, gente, { id: cual().id, nombre: cual().nombre });
+      abrirCuentaConsumo(cuenta, () => { cambio = true; buscar = ""; const q = $m("#cn-quien"); if (q) q.value = ""; if (m.nodo.isConnected) cargar(); else alCambiar(); },
+        { anotar: !verCuenta });
+    });
+  };
+  $m(".cn-jugadores").innerHTML = `<p class="texto-suave">Cargando jugadores…</p>`;
+  cargar();
 }

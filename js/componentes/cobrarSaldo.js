@@ -3,6 +3,7 @@
  * o "Mixto" para repartir el monto. También sirve para corregir un cobro ya cargado.
  */
 import { FORMAS_PAGO, formasDelSaldo, montoSaldo, repartoSaldo } from "../padel/pagos.js";
+import { pedirDestino } from "./elegirDestino.js";
 import { actualizarReserva } from "../servicios/turnos.js";
 import { formatoPesos } from "../padel/tiempo.js";
 import { conBoton, escapar, modal, toast } from "../ui.js";
@@ -46,9 +47,15 @@ export function abrirCobrarSaldo(reserva, alGuardar) {
     alGuardar();
   });
 
-  n.querySelectorAll("[data-forma]").forEach((b) => {
-    b.onclick = () => guardar(b, { saldo_cobrado: true, saldo_pagos: { [b.dataset.forma]: saldo } }, corrige ? "Forma de pago guardada." : "Saldo cobrado.");
-  });
+  /** Guarda el cobro; si hubo transferencia, primero pregunta a quién. */
+  const cobrar = async (boton, pagos) => {
+    const destino = await pedirDestino(Object.keys(pagos));
+    if (destino === undefined) return;
+    // La columna se toca solo si hace falta: anotar un cobro en efectivo no depende de ella.
+    const cambia = destino || reserva.saldo_destino ? { saldo_destino: destino } : {};
+    guardar(boton, { saldo_cobrado: true, saldo_pagos: pagos, ...cambia }, corrige ? "Forma de pago guardada." : "Saldo cobrado.");
+  };
+  n.querySelectorAll("[data-forma]").forEach((b) => { b.onclick = () => cobrar(b, { [b.dataset.forma]: saldo }); });
   n.querySelector("[data-mixto]").onclick = (e) => {
     form.hidden = !form.hidden;
     e.currentTarget.setAttribute("aria-expanded", String(!form.hidden));
@@ -57,9 +64,9 @@ export function abrirCobrarSaldo(reserva, alGuardar) {
   form.oninput = revisar;
   form.onsubmit = (e) => {
     e.preventDefault();
-    guardar(e.submitter || form.querySelector("[type=submit]"), { saldo_cobrado: true, saldo_pagos: montos() }, corrige ? "Forma de pago guardada." : "Saldo cobrado.");
+    cobrar(e.submitter || form.querySelector("[type=submit]"), montos());
   };
   const deshacer = n.querySelector("[data-deshacer]");
-  if (deshacer) deshacer.onclick = () => guardar(deshacer, { saldo_cobrado: false, saldo_pagos: null }, "Listo, el saldo vuelve a figurar por cobrar.");
+  if (deshacer) deshacer.onclick = () => guardar(deshacer, { saldo_cobrado: false, saldo_pagos: null, ...(reserva.saldo_destino ? { saldo_destino: null } : {}) }, "Listo, el saldo vuelve a figurar por cobrar.");
   revisar();
 }

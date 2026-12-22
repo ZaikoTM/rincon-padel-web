@@ -37,6 +37,8 @@ async function leerCuentas(filtro) {
   return armarCuentas({ consumos, items, pagos });
 }
 export const cuentasEntre = (desde, hasta) => leerCuentas({ gte: { fecha: desde }, lte: { fecha: hasta } });
+/** Lo anotado en los últimos 30 días, para saber qué se pide más. */
+export const itemsRecientes = () => listarTodo("consumo_items", { gte: { fecha: sumarDias(hoyAR(), -30) } }).catch((e) => { console.warn("[consumos] más pedidos", e); return []; });
 /** Todo lo que falta cobrar, de cualquier día. */
 export const cuentasPorCobrar = async () => (await leerCuentas({ gte: { fecha: INICIO_COBROS } })).filter((c) => c.falta > 0);
 export async function abrirCuenta(id) {
@@ -121,8 +123,9 @@ export async function guardarSumados(cuenta, personas, antes) {
 }
 export const dividirEntre = (cuenta, n) => guardarPersonas(cuenta, ajustarPersonas(cuenta, n, cuenta.pagos, nuevoId));
 
-export const cobrar = (cuenta, { persona = null, nombre = "", monto, forma }) =>
-  repo.insertar("consumo_pagos", { consumo_id: cuenta.id, fecha: cuenta.fecha, persona, nombre, monto, forma, creado_en: new Date().toISOString() });
+export const cobrar = (cuenta, { persona = null, nombre = "", monto, forma, destino = null }) =>
+  repo.insertar("consumo_pagos", { consumo_id: cuenta.id, fecha: cuenta.fecha, persona, nombre, monto, forma, ...(destino ? { destino } : {}), creado_en: new Date().toISOString() });
+export const marcarDespues = (cuenta, si) => repo.actualizar("consumos", cuenta.id, { paga_despues: si });
 export const deshacerPago = (id) => repo.borrar("consumo_pagos", id);
 
 /** Borra la cuenta con lo que tenga adentro (de a uno, así también funciona sin conexión). */

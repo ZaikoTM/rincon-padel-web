@@ -14,6 +14,7 @@ import { hoyAR, sumarDias, formatoPesos } from "../padel/tiempo.js";
 import { torneoTerminado } from "../padel/vigencia.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
 import { planilla as pintarPlanilla } from "./admin-planilla.js";
+import { nuevaEnTorneo } from "../componentes/cuentaConsumo.js";
 import { elegirResultado } from "../componentes/selectorResultado.js";
 
 montarLayout();
@@ -178,13 +179,14 @@ function pintarTorneo() {
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
         <div><h2 style="margin:0">${escapar(t.nombre)}</h2><div class="texto-suave">${rangoFechas(t)} · <span class="estado estado--${etiquetaTorneo(t).estado}">${etiquetaTorneo(t).texto}</span></div>
           <div class="texto-suave" style="font-size:.85rem">${escapar((FORMATOS_PARTIDO[t.formato_partido] || FORMATOS_PARTIDO.tradicional).nombre)} · Zonas de 4: ${t.formato_zonas === "todos" ? "todos contra todos" : "ganadores/perdedores"}${t.limite_parejas ? ` · Cupo ${t.limite_parejas} por categoría` : ""}${t.cierre_inscripcion ? ` · Cierra ${escapar(fechaHoraTexto(t.cierre_inscripcion))}` : ""}</div></div>
-        <div class="chips"><button class="btn btn--fantasma btn--chico" id="volver">← Torneos</button>${botonInscripcion(t)}<button class="btn btn--fantasma btn--chico" id="editar">Editar</button><button class="btn btn--fantasma btn--chico btn--peligro-suave" id="eliminar-torneo">Eliminar</button><a class="btn btn--secundario btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}" target="_blank">Ver página</a><a class="btn btn--primario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}&cat=${encodeURIComponent(ctx.categoria || "")}">📤 Compartir</a></div>
+        <div class="chips"><button class="btn btn--fantasma btn--chico" id="volver">← Torneos</button><button class="btn btn--secundario btn--chico" id="cantina">🍺 Anotar consumo</button>${botonInscripcion(t)}<button class="btn btn--fantasma btn--chico" id="editar">Editar</button><button class="btn btn--fantasma btn--chico btn--peligro-suave" id="eliminar-torneo">Eliminar</button><a class="btn btn--secundario btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}" target="_blank">Ver página</a><a class="btn btn--primario btn--chico" href="compartir.html?t=${encodeURIComponent(t.slug)}&cat=${encodeURIComponent(ctx.categoria || "")}">📤 Compartir</a></div>
       </div>
     </div>
     <div class="subpestanas" id="sel-cat">${t.categorias.map((c) => `<button data-cat="${escapar(c)}" aria-selected="${c === ctx.categoria}">${escapar(c)} (${ctx.insc.filter((i) => i.categoria === c).length})</button>`).join("")}</div>
     <div class="subpestanas" id="sel-sec">${secciones.map(([k, v]) => `<button data-sec="${k}" aria-selected="${k === ctx.seccion}">${v}</button>`).join("")}</div>
     <div id="seccion"></div>`;
   $("#volver").onclick = lista;
+  $("#cantina").onclick = () => nuevaEnTorneo({ torneo: { id: t.id, nombre: t.nombre }, alCambiar: () => {} });
   $("#editar").onclick = () => formTorneo(t);
   $("#btn-inscripcion")?.addEventListener("click", (e) => cambiarInscripcion(t, e.currentTarget));
   $("#eliminar-torneo").onclick = async (e) => {

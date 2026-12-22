@@ -167,9 +167,37 @@ export function movimientos(cuentas) {
       const quien = !entre.length || entre.length === c.personas.length ? c.nombre : entre.map((p) => p.nombre).join(", ");
       filas.push({ tipo: "consumo", cuenta: c, en: i.creado_en, quien: quien || "Sin nombre", que: `${i.cantidad} ${i.nombre}${i.sabor ? ` · ${i.sabor}` : ""}`, categoria: i.categoria, cantidad: num(i.cantidad), forma: null, monto: i.importe });
     }
-    for (const p of c.pagos) filas.push({ tipo: "pago", cuenta: c, en: p.creado_en, quien: nombreDe(p.persona) || p.nombre || c.nombre || "Sin nombre", que: "Pago", forma: p.forma, monto: num(p.monto) });
+    for (const p of c.pagos) filas.push({ tipo: "pago", cuenta: c, en: p.creado_en, quien: nombreDe(p.persona) || p.nombre || c.nombre || "Sin nombre", que: "Pago", forma: p.forma, destino: p.destino || null, monto: num(p.monto) });
   }
   return filas.sort((a, b) => new Date(b.en || 0) - new Date(a.en || 0));
+}
+
+/** Cómo está una cuenta: pagada, con una parte paga, anotada para pagar después o sin pagar. */
+export const ESTADOS_CUENTA = [["sin_pagar", "Sin pagar"], ["despues", "Paga después"], ["parcial", "Pagó una parte"], ["pagada", "Pagado"]];
+export const estadoCuenta = (c) => (!c.falta ? "pagada" : c.pagado > 0 ? "parcial" : c.paga_despues ? "despues" : "sin_pagar");
+
+/** Cuentas que cumplen el filtro, de la más nueva a la más vieja: { estado, tipo, forma, destino, buscar }; vacío = todas. */
+export function filtrarPedidos(cuentas, { estado = "", tipo = "", forma = "", destino = "", buscar = "" } = {}, textoDe = () => "") {
+  const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const palabras = plano(buscar).split(/\s+/).filter(Boolean);
+  const ultimo = (c) => String(c.items.at(-1)?.creado_en || c.creado_en || c.fecha);
+  return cuentas.filter((c) => {
+    if (!c.items.length && !c.pagado) return false;
+    if (estado && estadoCuenta(c) !== estado) return false;
+    if (tipo && c.tipo !== tipo) return false;
+    // El método y a quién se transfirió tienen que ser del mismo pago.
+    if ((forma || destino) && !c.pagos.some((p) => (!forma || p.forma === forma) && (!destino || p.destino === destino))) return false;
+    const texto = plano([c.nombre, textoDe(c), ...c.personas.map((p) => p.nombre), ...c.items.map((i) => `${i.nombre} ${i.sabor || ""}`), ...c.pagos.map((p) => `${p.nombre} ${p.destino || ""}`)].join(" "));
+    return palabras.every((x) => texto.includes(x));
+  }).sort((a, b) => b.fecha.localeCompare(a.fecha) || ultimo(b).localeCompare(ultimo(a)));
+}
+
+/** Los productos más pedidos primero. Si todavía hay pocos, completa con el orden de la lista. */
+export function masPedidos(menu, items, cuantos = 9) {
+  const veces = new Map();
+  for (const i of items) if (i.producto_id) veces.set(i.producto_id, (veces.get(i.producto_id) || 0) + num(i.cantidad));
+  const orden = menu.map((p, k) => [p, veces.get(p.id) || 0, k]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
+  return orden.slice(0, cuantos).map(([p]) => p);
 }
 
 /** Totales de varias cuentas para la Caja y los informes. */

@@ -4,7 +4,7 @@
  * También cuánto gastó cada turno y cada cliente, sumando cancha y cantina.
  */
 import { aISO, hoyAR } from "../padel/tiempo.js";
-import { montoSaldo, montoSena, totalesPorForma } from "../padel/pagos.js";
+import { montoSaldo, montoSena, totalesPorDestino, totalesPorForma } from "../padel/pagos.js";
 import { totales } from "../padel/cobrosClases.js";
 import { diaDeCobro } from "../padel/periodos.js";
 import { diaDeTurno } from "./turnos.js";
@@ -47,6 +47,7 @@ export function resumirCaja(turnos, clases, hoy, cuentas = []) {
     turnos: { cantidad: turnos.length, senas, saldos, cobrado: senas + saldos, pendiente, formas: totalesPorForma(turnos) },
     clases: { cantidad: clases.filter((c) => c.concepto !== "pack").length, ...cl },
     cantina,
+    destinos: totalesPorDestino(turnos, cuentas.flatMap((c) => c.pagos)),
     cobrado: senas + saldos + cl.cobrado + cantina.cobrado,
     pendiente: pendiente + cl.pendiente + cantina.pendiente,
     dias: [...dias.values()].sort((a, b) => b.dia.localeCompare(a.dia)),

@@ -117,3 +117,25 @@ test("quien pide se suma a la cuenta sin quedarse con lo de todos", () => {
   const lleno = { ...turno, personas: uno.personas, items: [{ para: [a.id] }], pagos: [{ persona: b.id }] };
   assert.deepEqual(C.sumarPersona(lleno, { nombre: "Ana" }, { nuevoId }).personas.map((p) => p.nombre), ["Horacio", "Fede", "Jugador 3", "Jugador 4", "Ana"]);
 });
+
+test("estado del pedido y filtros de la lista", () => {
+  const c = (id, extra) => ({ id, tipo: "persona", nombre: id, fecha: "2026-12-22", personas: [], items: [item("Pizza", 10000)], pagos: [], pagado: 0, falta: 10000, ...extra });
+  const pagado = c("Ana", { falta: 0, pagado: 10000, pagos: [{ forma: "transferencia", destino: "Augusto", nombre: "Ana", monto: 10000 }] });
+  const parcial = c("Beto", { falta: 4000, pagado: 6000, paga_despues: true, tipo: "torneo", pagos: [{ forma: "efectivo", nombre: "Beto", monto: 6000 }] });
+  const despues = c("Ceci", { paga_despues: true }), debe = c("José", { fecha: "2026-12-23" }), vacia = c("Nadie", { items: [], falta: 0 });
+  const todas = [pagado, parcial, despues, debe, vacia];
+  assert.deepEqual([pagado, parcial, despues, debe].map(C.estadoCuenta), ["pagada", "parcial", "despues", "sin_pagar"]);
+  const ids = (f) => C.filtrarPedidos(todas, f).map((x) => x.id);
+  assert.equal(ids({}).length, 4);
+  assert.equal(ids({})[0], "José");
+  assert.deepEqual(ids({ estado: "despues" }), ["Ceci"]);
+  assert.deepEqual(ids({ forma: "transferencia", destino: "Augusto" }), ["Ana"]);
+  assert.deepEqual(ids({ forma: "efectivo", destino: "Augusto" }), []);
+  assert.deepEqual(ids({ tipo: "torneo" }), ["Beto"]);
+  assert.deepEqual(ids({ buscar: "jose pizza" }), ["José"]);
+});
+
+test("lo más pedido va primero y se completa con el orden del menú", () => {
+  const menu = ["a", "b", "c", "d"].map((id) => ({ id }));
+  assert.deepEqual(C.masPedidos(menu, [item("c", 1, 3), item("b", 1, 1)], 3).map((p) => p.id), ["c", "b", "a"]);
+});

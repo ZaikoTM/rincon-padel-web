@@ -26,9 +26,9 @@ export const POR_DEFECTO = {
   clase_cobros: { concepto: "clase", reserva_id: null, fijo_id: null, grupo_id: null, alumno_id: null, con_pack: false, cobrado: false, cobrado_en: null },
   bloqueos: { motivo: null, etiqueta: null, torneo_id: null },
   alumnos: { activo: true },
-  consumos: { reserva_id: null, fijo_id: null, torneo_id: null, torneo_nombre: null, celular: null, hora: null, personas: [] },
+  consumos: { reserva_id: null, fijo_id: null, torneo_id: null, torneo_nombre: null, celular: null, hora: null, personas: [], paga_despues: false },
   consumo_items: { sabor: null, promo_cantidad: null, promo_precio: null, para: [] },
-  consumo_pagos: { persona: null, nombre: "" },
+  consumo_pagos: { persona: null, nombre: "", destino: null },
   cancelaciones: { fijo_id: null, reserva_id: null, nombre: "", clase: false, hora: null, duracion_min: 0, detalle: "" },
 };
 

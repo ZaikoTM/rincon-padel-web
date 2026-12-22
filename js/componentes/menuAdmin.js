@@ -1,6 +1,7 @@
 /**
  * Menú del Panel del club: secciones agrupadas por tema, con íconos.
- * Compu: columna lateral fija. Celu: accesos rápidos + "Más" con la grilla completa.
+ * Compu: columna lateral fija. Celu: accesos rápidos + "Más" con todas las secciones.
+ * Arriba, lo que se hace todos los días y un buscador de secciones.
  */
 import { ICONOS } from "./iconos.js";
 
@@ -32,66 +33,85 @@ const I = {
 };
 
 export const GRUPOS = [
-  { titulo: "Reservas", items: [
-    { tab: "agenda", texto: "Agenda", ayuda: "Turnos del día" },
-    { tab: "clientes", texto: "Clientes", ayuda: "Quiénes pidieron turno y su WhatsApp" },
-    { tab: "fijos", texto: "Turnos fijos", ayuda: "Los de todas las semanas" },
-    { tab: "bloqueos", texto: "Bloqueos", ayuda: "Horarios cerrados" },
-    { tab: "consumos", texto: "Consumos", ayuda: "Cantina y artículos: anotar, cobrar y precios" },
-    { tab: "consultas", texto: "Consultas", ayuda: "Mensajes y eventos" },
-    { tab: "disponibles", texto: "Quiero jugar", ayuda: "Avisos de jugadores disponibles" },
+  { titulo: "Todos los días", items: [
+    { tab: "agenda", texto: "Agenda", ayuda: "Turnos del día", claves: "reservas turnos cancha cobrar saldo seña" },
+    { tab: "consumos", texto: "Consumos", ayuda: "Cantina y artículos: anotar, cobrar y precios", claves: "cantina buffet bebidas comida pedidos deben productos precios cerveza torneo" },
+    { tab: "caja", texto: "Caja", ayuda: "Cuánto recaudaste por día, semana o mes", claves: "plata recaudación pagos transferencias efectivo mercado pago cuánto gastó" },
+    { tab: "consultas", texto: "Consultas", ayuda: "Mensajes y eventos", claves: "whatsapp mensajes cumpleaños" },
+  ] },
+  { titulo: "Turnos", items: [
+    { tab: "fijos", texto: "Turnos fijos", ayuda: "Los de todas las semanas", claves: "semanal" },
+    { tab: "bloqueos", texto: "Bloqueos", ayuda: "Horarios cerrados", claves: "cerrar cancha feriado mantenimiento" },
+    { tab: "clientes", texto: "Clientes", ayuda: "Quiénes pidieron turno y su WhatsApp", claves: "teléfono celular contacto" },
+    { tab: "disponibles", texto: "Quiero jugar", ayuda: "Avisos de jugadores disponibles", claves: "falta uno" },
+    { tab: "cancelaciones", texto: "Lluvia y cancelaciones", ayuda: "Días de lluvia y turnos que no se jugaron", claves: "suspender motivo" },
   ] },
   { titulo: "Clases", items: [
-    { tab: "clases", texto: "Clases", ayuda: "Clases programadas" },
-    { tab: "alumnos", texto: "Alumnos", ayuda: "Fichas, grupos y planes" },
-    { tab: "cobros", texto: "Cobro de clases", ayuda: "Lo cobrado y lo que falta, por alumno" },
+    { tab: "clases", texto: "Clases", ayuda: "Clases programadas", claves: "profesor" },
+    { tab: "alumnos", texto: "Alumnos", ayuda: "Fichas, grupos y planes", claves: "niños escuela" },
+    { tab: "cobros", texto: "Cobro de clases", ayuda: "Lo cobrado y lo que falta, por alumno", claves: "pack plata" },
   ] },
-  { titulo: "Club", items: [
-    { href: "admin-torneos.html", icono: "torneos", texto: "Torneos", ayuda: "Inscripciones, zonas y llave" },
-    { tab: "jugadores", texto: "Jugadores", ayuda: "Categorías, ascensos y cuentas" },
-    { tab: "eventos", texto: "Eventos", ayuda: "Próximos eventos de Inicio, con flyer" },
-    { tab: "club", texto: "Club e Instagram", ayuda: "Info, fotos y publicaciones" },
-    { tab: "resenas", texto: "Reseñas", ayuda: "Aprobar y responder" },
-    { tab: "difusion", texto: "Avisos y QR", ayuda: "Avisos al celu de los jugadores, links y QR" },
+  { titulo: "Torneos y jugadores", items: [
+    { href: "admin-torneos.html", icono: "torneos", texto: "Torneos", ayuda: "Inscripciones, zonas y llave", claves: "fixture resultados parejas planilla" },
+    { tab: "jugadores", texto: "Jugadores", ayuda: "Categorías, ascensos y cuentas", claves: "ranking recategorizar" },
+    { tab: "eventos", texto: "Eventos", ayuda: "Próximos eventos de Inicio, con flyer", claves: "flyer" },
   ] },
-  { titulo: "Números", items: [
-    { tab: "caja", texto: "Caja", ayuda: "Cuánto recaudaste por día, semana o mes" },
-    { tab: "estadisticas", texto: "Estadísticas", ayuda: "Ocupación y tendencias" },
-    { tab: "cancelaciones", texto: "Lluvia y cancelaciones", ayuda: "Días de lluvia y turnos que no se jugaron" },
-    { tab: "informes", texto: "Informes", ayuda: "Resumen del mes, exportar e imprimir" },
+  { titulo: "La web", items: [
+    { tab: "club", texto: "Club e Instagram", ayuda: "Info, fotos y publicaciones", claves: "galería fotos" },
+    { tab: "resenas", texto: "Reseñas", ayuda: "Aprobar y responder", claves: "opiniones estrellas" },
+    { tab: "difusion", texto: "Avisos y QR", ayuda: "Avisos al celu de los jugadores, links y QR", claves: "notificaciones push compartir" },
   ] },
-  { titulo: "Ajustes", items: [
-    { tab: "config", texto: "Configuración", ayuda: "Precios, horarios y avisos" },
-    { tab: "registro", texto: "Registro", ayuda: "Quién cambió qué" },
+  { titulo: "Números y ajustes", items: [
+    { tab: "estadisticas", texto: "Estadísticas", ayuda: "Ocupación y tendencias", claves: "gráficos" },
+    { tab: "informes", texto: "Informes", ayuda: "Resumen del mes, exportar e imprimir", claves: "excel csv" },
+    { tab: "config", texto: "Configuración", ayuda: "Precios, horarios y avisos", claves: "tarifas seña" },
+    { tab: "registro", texto: "Registro", ayuda: "Quién cambió qué", claves: "historial cambios" },
   ] },
 ];
-const RAPIDOS = ["agenda", "clases", "alumnos", "consultas"];
+/** Lo que más se hace, a un toque desde cualquier sección. */
+const ACCIONES = [["agendar", "＋", "Agendar"], ["anotar", "🍺", "Anotar"], ["pedidos", "🧾", "Pedidos"], ["deben", "💵", "Deben"]];
+const RAPIDOS = ["agenda", "consumos", "caja", "clases"];
+const plano = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const todos = GRUPOS.flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.titulo })));
 export const TABS = todos.filter((i) => i.tab).map((i) => i.tab);
 
 const item = (i, clase) => i.href
-  ? `<a class="${clase}" href="${i.href}">${I[i.icono]}<span class="pm-txt"><b>${i.texto}</b><small>${i.ayuda}</small></span><span class="pm-ext" aria-hidden="true">→</span></a>`
-  : `<button type="button" class="${clase}" role="tab" data-tab="${i.tab}" aria-selected="false">${I[i.tab]}<span class="pm-txt"><b>${i.texto}</b><small>${i.ayuda}</small></span></button>`;
+  ? `<a class="${clase}" href="${i.href}" title="${i.ayuda}" data-busca="${plano(`${i.texto} ${i.ayuda} ${i.claves}`)}">${I[i.icono]}<span class="pm-txt"><b>${i.texto}</b><small>${i.ayuda}</small></span><span class="pm-ext" aria-hidden="true">→</span></a>`
+  : `<button type="button" class="${clase}" title="${i.ayuda}" data-busca="${plano(`${i.texto} ${i.ayuda} ${i.claves}`)}" role="tab" data-tab="${i.tab}" aria-selected="false">${I[i.tab]}<span class="pm-txt"><b>${i.texto}</b><small>${i.ayuda}</small></span></button>`;
 
-/** Dibuja el menú dentro de `nodo` y llama a `alElegir(tab)` al tocar una sección. */
-export function montarMenuAdmin(nodo, alElegir) {
+/** Dibuja el menú dentro de `nodo`. Llama a `alElegir(tab)` al tocar una sección y a `alHacer(accion)` en un acceso directo. */
+export function montarMenuAdmin(nodo, alElegir, alHacer) {
   nodo.innerHTML = `
     <div class="pm-rapido" role="tablist" aria-label="Secciones más usadas">
       ${RAPIDOS.map((t) => { const i = todos.find((x) => x.tab === t); return `<button type="button" role="tab" data-tab="${t}" aria-selected="false">${I[t]}<span>${i.texto}</span></button>`; }).join("")}
       <button type="button" class="pm-mas" role="tab" aria-expanded="false" aria-controls="pm-lista">${I.mas}<span>Más</span></button>
     </div>
+    <div class="pm-acciones" role="group" aria-label="Accesos directos">${ACCIONES.map(([k, ico, t]) => `<button type="button" data-accion="${k}"><span aria-hidden="true">${ico}</span>${t}</button>`).join("")}</div>
     <div class="pm-actual" aria-live="polite"></div>
     <nav class="pm-lista" id="pm-lista" aria-label="Secciones del panel">
+      <input type="search" class="pm-buscar" placeholder="🔍 Buscar sección…" aria-label="Buscar una sección del panel" autocomplete="off">
       ${GRUPOS.map((g) => `<div class="pm-grupo"><div class="pm-grupo__titulo">${g.titulo}</div>${g.items.map((i) => item(i, "pm-item")).join("")}</div>`).join("")}
+      <p class="pm-nada texto-suave" hidden>No hay una sección con ese nombre.</p>
     </nav>`;
   const mas = nodo.querySelector(".pm-mas");
   const abrirLista = (si) => { nodo.classList.toggle("pm--abierto", si); mas.setAttribute("aria-expanded", si); };
   mas.onclick = () => abrirLista(!nodo.classList.contains("pm--abierto"));
+  const buscador = nodo.querySelector(".pm-buscar"), items = [...nodo.querySelectorAll(".pm-item")];
+  const filtrar = () => {
+    const palabras = plano(buscador.value).split(/\s+/);
+    items.forEach((i) => { i.hidden = !palabras.every((p) => i.dataset.busca.includes(p)); });
+    nodo.querySelectorAll(".pm-grupo").forEach((g) => { g.hidden = !g.querySelector(".pm-item:not([hidden])"); });
+    nodo.querySelector(".pm-nada").hidden = items.some((i) => !i.hidden);
+  };
+  buscador.oninput = filtrar;
+  buscador.onkeydown = (e) => { if (e.key === "Enter" && buscador.value.trim()) items.find((i) => !i.hidden)?.click(); };
   nodo.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-tab]");
+    const b = e.target.closest("[data-tab], [data-accion], [data-volver]");
     if (!b) return;
     abrirLista(false);
-    alElegir(b.dataset.tab);
+    if (buscador.value) { buscador.value = ""; filtrar(); }
+    if (b.dataset.accion) return alHacer(b.dataset.accion);
+    alElegir(b.dataset.tab || "agenda");
   });
   return {
     marcar(tab) {
@@ -99,7 +119,7 @@ export function montarMenuAdmin(nodo, alElegir) {
       const i = todos.find((x) => x.tab === tab);
       const fueraDeRapidos = !RAPIDOS.includes(tab);
       mas.classList.toggle("pm-mas--activo", fueraDeRapidos);
-      nodo.querySelector(".pm-actual").innerHTML = fueraDeRapidos && i ? `${I[tab]}<span><small>${i.grupo}</small> ${i.texto}</span>` : "";
+      nodo.querySelector(".pm-actual").innerHTML = fueraDeRapidos && i ? `<button type="button" data-volver aria-label="Volver a la Agenda">←</button>${I[tab]}<span><small>${i.grupo}</small> ${i.texto}</span>` : "";
     },
   };
 }

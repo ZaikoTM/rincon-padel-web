@@ -199,7 +199,7 @@ export async function verificarLibre(fecha, inicio, fin, ignorarId = null) {
   for (const r of vencidas) await repo.actualizar("reservas", r.id, { estado: "expirada" });
 }
 
-export async function crearReservaManual({ fecha, inicio, duracion, precio = null, nombre, celular, senaPagada, saldoCobrado = false, formaPago = null, notas }) {
+export async function crearReservaManual({ fecha, inicio, duracion, precio = null, nombre, celular, senaPagada, saldoCobrado = false, formaPago = null, destino = null, notas }) {
   const reglas = await obtenerReglas();
   const total = precio ?? reglas.duraciones.find((d) => d.minutos === duracion)?.precio ?? 0;
   const montoSena = sena(total, reglas.porcentajeSena);
@@ -219,6 +219,8 @@ export async function crearReservaManual({ fecha, inicio, duracion, precio = nul
     saldo_cobrado: Boolean(saldoCobrado),
     saldo_pagos: saldoCobrado && formaPago ? { [formaPago]: total - montoSena } : null,
     notas: notas || null,
+    ...(destino && senaPagada ? { sena_destino: destino } : {}),
+    ...(destino && saldoCobrado ? { saldo_destino: destino } : {}),
   });
   // Si quedó sin subir, el aviso sale cuando se sube (offline/sinc.js).
   if (!reserva._pendiente) try { await servidor.notificarEncargados(reserva); } catch (e) { console.warn("[turnos] aviso", e); }

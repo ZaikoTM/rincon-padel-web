@@ -1,30 +1,37 @@
 /**
- * Panel → Consumos (solo admin): cuentas, historial, quiénes deben y los productos con sus precios
+ * Panel → Consumos (solo admin): anotar, los pedidos con su estado, quiénes deben y los productos con sus precios
  * (cantina y artículos deportivos).
  */
 import * as S from "../servicios/consumos.js";
-import { deudasPorPersona, movimientos, totalesCantina } from "../padel/consumos.js";
-import { abrirCuentaConsumo, deDonde, momento, nuevaDePersona, nuevaEnTorneo, pedirPago, resumenConsumo } from "../componentes/cuentaConsumo.js";
+import { ESTADOS_CUENTA, deudasPorPersona, estadoCuenta, filtrarPedidos, movimientos, totalesCantina } from "../padel/consumos.js";
+import { abrirCuentaConsumo, deDonde, momento, nuevaDePersona, nuevaEnTorneo, pedirPago, resumenConsumo, ventaRapida } from "../componentes/cuentaConsumo.js";
 import { DIBUJOS, imagenProducto } from "../componentes/iconosCatalogo.js";
 import { subirImagenProducto } from "../servicios/archivos.js";
 import { FORMAS_PAGO, textoForma } from "../padel/pagos.js";
 import { htmlPeriodo, periodoInicial, tocarPeriodo } from "../componentes/filtroPeriodo.js";
 import { rangoDe } from "../padel/periodos.js";
-import { formatoPesos, hoyAR } from "../padel/tiempo.js";
+import { etiquetaDia, formatoPesos, hoyAR, minutosDesde, sumarDias } from "../padel/tiempo.js";
 import { cargando, confirmar, conBoton, escapar, modal, toast } from "../ui.js";
 import { cartelError, mensajeAmigable } from "../errores.js";
 
-const st = { vista: "cuentas", periodo: periodoInicial("dia"), abiertos: new Set(), buscar: "", ver: "todo" };
+const SIN_FILTRO = { estado: "", tipo: "", forma: "", destino: "", buscar: "" };
+const st = { vista: "anotar", dia: null, periodo: periodoInicial("semana"), filtro: { ...SIN_FILTRO }, abiertos: new Set(), buscar: "", ver: "todo" };
 let cont = null, pedido = 0;
 
+const VISTAS = [["anotar", "Anotar"], ["pedidos", "Pedidos"], ["deben", "Deben"], ["menu", "Productos"]];
 export async function pestañaConsumos(panel) {
-  st.periodo.ancla = S.hoyDeTurnos(); // a la 1 de la mañana sigue siendo la noche de ayer
+  st.dia = S.hoyDeTurnos(); // a la 1 de la mañana sigue siendo la noche de ayer
+  st.periodo.ancla = st.dia;
+  const pedida = new URLSearchParams(location.hash.split("?")[1]).get("ver");
+  st.vista = VISTAS.some(([k]) => k === pedida) ? pedida : "anotar";
+  history.replaceState(null, "", "#consumos"); // al volver a tocar Consumos en el menú, se empieza en Anotar
   panel.innerHTML = `<section class="cob cn-panel">
-    <div class="al-cabecera"><div><h2 style="margin:0">Consumos</h2><p class="texto-suave" style="margin:2px 0 0;font-size:.88rem">Cantina y artículos: anotá, dividí la cuenta y marcá quién pagó. Solo lo ves vos.</p></div>
-      <div class="al-cabecera__btns"><button type="button" class="btn btn--primario btn--chico" data-persona>+ A una persona</button><button type="button" class="btn btn--secundario btn--chico" data-torneo>🏆 En un torneo</button></div></div>
-    <div class="segmentado cn-vistas" role="group" aria-label="Qué ver">${[["cuentas", "Cuentas"], ["historial", "Historial"], ["deben", "Deben"], ["menu", "Productos"]].map(([k, t]) => `<button type="button" data-vista="${k}">${t}</button>`).join("")}</div>
+    <h2 style="margin:0">Consumos</h2>
+    <div class="cn-nuevos"><button type="button" data-rapida><span aria-hidden="true">⚡</span>Venta rápida</button><button type="button" data-persona><span aria-hidden="true">👤</span>A una persona</button><button type="button" data-torneo><span aria-hidden="true">🏆</span>En un torneo</button></div>
+    <div class="segmentado cn-vistas" role="group" aria-label="Qué ver">${VISTAS.map(([k, t]) => `<button type="button" data-vista="${k}">${t}</button>`).join("")}</div>
     <div id="cn-cuerpo"></div></section>`;
   cont = panel.querySelector("#cn-cuerpo");
+  panel.querySelector("[data-rapida]").onclick = () => ventaRapida(() => ver());
   panel.querySelector("[data-persona]").onclick = () => nuevaDePersona(() => ver());
   panel.querySelector("[data-torneo]").onclick = () => nuevaEnTorneo({ alCambiar: () => ver() });
   panel.querySelector(".cn-vistas").onclick = (e) => { const b = e.target.closest("[data-vista]"); if (b) { st.vista = b.dataset.vista; ver(true); } };
@@ -35,44 +42,106 @@ export const refrescarConsumos = () => { if (cont?.isConnected && !document.quer
 
 async function ver(conCarga = false) {
   const n = ++pedido;
-  cont.parentElement.querySelectorAll("[data-vista]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.vista === st.vista));
+  cont.parentElement.querySelectorAll("[data-vista]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.vista === (st.vista === "historial" ? "pedidos" : st.vista)));
   if (conCarga) cargando(cont);
   try {
-    const pintar = await { cuentas: verCuentas, historial: verHistorial, deben: verDeudas, menu: verMenu }[st.vista]();
+    const pintar = await { anotar: verAnotar, pedidos: verPedidos, historial: verHistorial, deben: verDeudas, menu: verMenu }[st.vista]();
     if (n === pedido && cont.isConnected) pintar();
   } catch (e) {
     if (n === pedido) cartelError(cont, e, { titulo: "No se pudieron cargar los consumos", reintentar: () => ver(true) });
   }
 }
 
-/* ---------- Cuentas ---------- */
-async function verCuentas() {
-  const r = rangoDe(st.periodo, hoyAR());
-  const guardadas = await S.cuentasEntre(r.desde, r.hasta);
-  // De un día se ven todos los turnos, hayan consumido o no: se toca el turno y se anota.
-  const turnos = st.periodo.modo === "dia" ? await S.turnosConCuenta(r.desde, guardadas) : [];
-  const vistos = new Set(turnos.map((c) => c.id));
-  const otras = guardadas.filter((c) => !vistos.has(c.id)).sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora ?? 9999) - (a.hora ?? 9999));
-  const cuentas = [...turnos, ...otras], t = totalesCantina(guardadas);
+const tarjeta = (c, ahora = false) => `<button type="button" class="tarjeta cn-cuenta ${ahora ? "cn-cuenta--ahora" : ""}" data-cuenta="${c.id}">
+  <span class="cob-item__txt"><b>${escapar(c.nombre || "Sin nombre")}</b><small>${escapar(deDonde(c))}</small>${c.items.length ? `<small>${c.items.map((i) => `${i.cantidad} ${escapar(i.nombre)}`).join(", ")}</small>` : ""}</span>
+  <span class="cob-chips">${resumenConsumo(c) || `<span class="cn-anotar">+ Anotar</span>`}</span></button>`;
+
+/* ---------- Anotar: los turnos del día, el que está jugando primero ---------- */
+async function verAnotar() {
+  const guardadas = await S.cuentasEntre(st.dia, st.dia), turnos = await S.turnosConCuenta(st.dia, guardadas);
+  const vistos = new Set(turnos.map((c) => c.id)), hoy = S.hoyDeTurnos(), min = minutosDesde(st.dia, new Date().toISOString());
+  const otras = guardadas.filter((c) => !vistos.has(c.id)), cuentas = [...turnos, ...otras];
+  // El último que arrancó (o el que está por arrancar), mientras no hayan pasado dos horas y media.
+  const ahora = st.dia === hoy ? turnos.findLast((c) => c.hora <= min + 15 && min - c.hora < 150) : null;
   return () => {
-    const tarjeta = (c) => `<button type="button" class="tarjeta cn-cuenta" data-cuenta="${c.id}">
-      <span class="cob-item__txt"><b>${escapar(c.nombre || "Sin nombre")}</b><small>${escapar(deDonde(c))}</small>${c.items.length ? `<small>${c.items.map((i) => `${i.cantidad} ${escapar(i.nombre)}`).join(", ")}</small>` : ""}</span>
-      <span class="cob-chips">${resumenConsumo(c) || `<span>+ Anotar</span>`}</span></button>`;
-    cont.innerHTML = `${htmlPeriodo(st.periodo)}
-      <div class="al-stats cn-stats"><div><b>${formatoPesos(t.vendido)}</b><span>vendido</span></div><div><b>${formatoPesos(t.cobrado)}</b><span>cobrado</span></div><div><b class="cob-debe">${formatoPesos(t.pendiente)}</b><span>por cobrar</span></div></div>
-      ${turnos.length ? `<h3 class="cn-tit">Turnos del día</h3><div class="cob-alumnos">${turnos.map(tarjeta).join("")}</div>` : ""}
-      ${otras.length ? `<h3 class="cn-tit">${turnos.length ? "Personas y torneos" : "Cuentas"}</h3><div class="cob-alumnos">${otras.map(tarjeta).join("")}</div>` : ""}
-      ${cuentas.length ? "" : `<div class="tarjeta vacio al-vacio"><strong>No hay consumos en este período</strong></div>`}`;
+    const resto = turnos.filter((c) => c !== ahora);
+    const dia = st.dia === hoy ? "Hoy" : etiquetaDia(st.dia);
+    cont.innerHTML = `<div class="cob-nav cn-dia"><button type="button" class="btn btn--fantasma btn--chico" data-dia="${sumarDias(st.dia, -1)}" aria-label="Día anterior">←</button><b>${dia}</b><button type="button" class="btn btn--fantasma btn--chico" data-dia="${sumarDias(st.dia, 1)}" aria-label="Día siguiente">→</button></div>
+      ${ahora ? `<h3 class="cn-tit">Jugando ahora</h3><div class="cob-alumnos">${tarjeta(ahora, true)}</div>` : ""}
+      ${resto.length ? `<h3 class="cn-tit">${ahora ? "Los otros turnos" : "Turnos"}</h3><div class="cob-alumnos">${resto.map((c) => tarjeta(c)).join("")}</div>` : ""}
+      ${otras.length ? `<h3 class="cn-tit">Personas y torneos</h3><div class="cob-alumnos">${otras.map((c) => tarjeta(c)).join("")}</div>` : ""}
+      ${cuentas.length ? "" : `<div class="tarjeta vacio al-vacio"><strong>No hay turnos este día</strong><span class="texto-suave">Podés anotar con los botones de arriba.</span></div>`}`;
     cont.onclick = (e) => {
       const b = e.target.closest("button");
-      if (!b) return;
-      if (b.dataset.cuenta) return abrirCuentaConsumo(cuentas.find((c) => c.id === b.dataset.cuenta), () => ver());
-      if (tocarPeriodo(b, st.periodo) === "cambio") { if (b.dataset.periodo) st.periodo.ancla = S.hoyDeTurnos(); ver(true); }
+      if (b?.dataset.cuenta) return abrirCuentaConsumo(cuentas.find((c) => c.id === b.dataset.cuenta), () => ver());
+      if (b?.dataset.dia) { st.dia = b.dataset.dia; ver(true); }
     };
   };
 }
 
-/* ---------- Historial ---------- */
+/* ---------- Pedidos: cada cuenta con su estado, cómo pagó y a quién transfirió ---------- */
+const textoPago = (p) => `${textoForma(p.forma)}${p.destino ? ` a ${p.destino}` : ""}`;
+async function verPedidos() {
+  const r = rangoDe(st.periodo, hoyAR());
+  const todas = await S.cuentasEntre(r.desde, r.hasta);
+  const destinos = [...new Set(todas.flatMap((c) => c.pagos.map((p) => p.destino)).filter(Boolean))].sort();
+  let cuantos = 40;
+  return () => {
+    const f = st.filtro;
+    if (f.destino && !destinos.includes(f.destino)) f.destino = "";
+    const opciones = (lista, elegido) => lista.map(([k, t]) => `<option value="${escapar(k)}" ${k === elegido ? "selected" : ""}>${escapar(t)}</option>`).join("");
+    cont.innerHTML = `${htmlPeriodo(st.periodo)}
+      <div class="rk-chips" id="cn-estados" role="group" aria-label="Estado"></div>
+      <input type="search" class="cn-buscar" id="cn-buscar" placeholder="🔍 Persona, turno, torneo o producto…" aria-label="Buscar pedidos" value="${escapar(f.buscar)}">
+      <div class="cn-filtros">
+        <select data-filtro="tipo" aria-label="De dónde">${opciones([["", "Turnos, torneos y personas"], ["turno", "Turnos"], ["torneo", "Torneos"], ["persona", "Personas sueltas"]], f.tipo)}</select>
+        <select data-filtro="forma" aria-label="Cómo pagó">${opciones([["", "Cualquier forma de pago"], ...FORMAS_PAGO.map((x) => [x.id, x.texto])], f.forma)}</select>
+        ${destinos.length ? `<select data-filtro="destino" aria-label="A quién le transfirieron">${opciones([["", "Transferido a cualquiera"], ...destinos.map((d) => [d, `A ${d}`])], f.destino)}</select>` : ""}</div>
+      <div id="cn-pedidos"></div>
+      <button type="button" class="enlace-suave" data-historial>Ver todo hora por hora</button>`;
+    const pintarLista = () => {
+      const base = filtrarPedidos(todas, { ...f, estado: "" }, deDonde), filas = f.estado ? base.filter((c) => estadoCuenta(c) === f.estado) : base;
+      const chip = (k, t, n) => `<button type="button" class="rk-chip${k === f.estado ? " rk-chip--activa" : ""}" data-estado="${k}" aria-pressed="${k === f.estado}">${t} <small>${n}</small></button>`;
+      cont.querySelector("#cn-estados").innerHTML = chip("", "Todos", base.length) + ESTADOS_CUENTA.map(([k, t]) => chip(k, t, base.filter((c) => estadoCuenta(c) === k).length)).join("");
+      const t = totalesCantina(filas);
+      cont.querySelector("#cn-pedidos").innerHTML = `<p class="cob-total cn-suma"><span>Total <b>${formatoPesos(t.vendido)}</b></span><span>Cobrado <b>${formatoPesos(t.cobrado)}</b></span><span>Falta <b class="cob-debe">${formatoPesos(t.pendiente)}</b></span></p>
+        <div class="cob-alumnos">${filas.slice(0, cuantos).map(pedidoHtml).join("") || `<div class="tarjeta vacio al-vacio"><strong>No hay pedidos con ese filtro</strong></div>`}</div>
+        ${filas.length > cuantos ? `<button type="button" class="btn btn--fantasma btn--bloque" data-mas>Ver más (${filas.length - cuantos})</button>` : ""}`;
+    };
+    pintarLista();
+    cont.querySelector("#cn-buscar").oninput = (e) => { f.buscar = e.target.value; cuantos = 40; pintarLista(); };
+    cont.querySelectorAll("[data-filtro]").forEach((s) => { s.onchange = () => { f[s.dataset.filtro] = s.value; cuantos = 40; pintarLista(); }; });
+    cont.onclick = (e) => {
+      const b = e.target.closest("button"), d = b?.dataset;
+      if (!b) return;
+      const cuenta = todas.find((c) => c.id === (d.cuenta || d.cobrar));
+      if (d.cuenta) return abrirCuentaConsumo(cuenta, () => ver());
+      if (d.cobrar) return pedirPago({ titulo: "Cobrar consumos", quien: cuenta.nombre || "Toda la cuenta", monto: cuenta.falta, alCobrar: async (monto, forma, destino) => { await S.cobrar(cuenta, { nombre: cuenta.nombre, monto, forma, destino }); ver(); } });
+      if (d.despues) return conBoton(b, async () => { const c = todas.find((x) => x.id === d.despues); await S.marcarDespues(c, !c.paga_despues); ver(); });
+      if ("estado" in d) { f.estado = d.estado; cuantos = 40; return pintarLista(); }
+      if ("mas" in d) { cuantos += 100; return pintarLista(); }
+      if ("historial" in d) { st.vista = "historial"; return ver(true); }
+      if (tocarPeriodo(b, st.periodo) === "cambio") { if (d.periodo) st.periodo.ancla = S.hoyDeTurnos(); ver(true); }
+    };
+  };
+}
+function pedidoHtml(c) {
+  const estado = estadoCuenta(c), texto = ESTADOS_CUENTA.find(([k]) => k === estado)[1];
+  const hora = c.items[0]?.creado_en ? momento(c.items[0].creado_en) : "";
+  const piden = c.items.map((i) => { const de = (i.para || []).map((id) => c.personas.find((p) => p.id === id)?.nombre).filter(Boolean); return `${i.cantidad} ${escapar(i.nombre)}${i.sabor ? ` ${escapar(i.sabor)}` : ""}${de.length ? ` <i>(${de.map(escapar).join(", ")})</i>` : ""}`; }).join(" · ");
+  const deben = c.falta && c.personas.length > 1 ? c.personas.filter((p) => p.debe).map((p) => `${escapar(p.nombre)} ${formatoPesos(p.debe)}`).join(" · ") : "";
+  return `<article class="tarjeta cn-pedido cn-pedido--${estado}">
+    <button type="button" class="cn-pedido__ver" data-cuenta="${c.id}" aria-label="Abrir la cuenta de ${escapar(c.nombre || "sin nombre")}">
+      <span class="cn-pedido__cab"><b>${escapar(c.nombre || "Sin nombre")}</b><strong>${formatoPesos(c.total)}</strong></span>
+      <small>${escapar(deDonde(c))}${hora ? ` · pidió ${hora.split(" ")[1]}` : ""}</small>
+      <span class="cn-pedido__que">${piden}</span></button>
+    <div class="cn-pedido__pie"><span class="cn-estado cn-estado--${estado}">${texto}${estado === "parcial" ? `, falta ${formatoPesos(c.falta)}` : ""}</span>
+      ${c.pagos.map((p) => `<span class="cn-pago">${escapar(textoPago(p))} ${formatoPesos(p.monto)}${p.creado_en ? ` · ${momento(p.creado_en)}` : ""}</span>`).join("")}
+      ${deben ? `<span class="cn-pago">Deben: ${deben}</span>` : ""}</div>
+    ${c.falta ? `<div class="cn-pedido__botones"><button type="button" class="btn btn--primario btn--chico" data-cobrar="${c.id}">Cobrar ${formatoPesos(c.falta)}</button>${c.pagado ? "" : `<button type="button" class="btn btn--fantasma btn--chico" data-despues="${c.id}">${c.paga_despues ? "Quitar “paga después”" : "🕒 Paga después"}</button>`}</div>` : ""}</article>`;
+}
+
+/* ---------- Hora por hora ---------- */
 const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 async function verHistorial() {
   const r = rangoDe(st.periodo, hoyAR());
@@ -84,7 +153,7 @@ async function verHistorial() {
   };
   return () => {
     const chip = (k, t) => `<button type="button" class="rk-chip${k === st.ver ? " rk-chip--activa" : ""}" data-ver="${k}" aria-pressed="${k === st.ver}">${t}</button>`;
-    cont.innerHTML = `${htmlPeriodo(st.periodo)}
+    cont.innerHTML = `<button type="button" class="btn btn--fantasma btn--chico" data-pedidos>← Pedidos</button>${htmlPeriodo(st.periodo)}
       <div class="campo" style="margin-bottom:10px"><input type="search" id="cn-buscar" placeholder="Buscar persona o producto…" aria-label="Buscar persona o producto" value="${escapar(st.buscar)}"></div>
       <div class="rk-chips">${chip("todo", "Todo")}${chip("consumo", "Consumos")}${chip("pago", "Pagos")}${FORMAS_PAGO.map((f) => chip(f.id, f.texto)).join("")}</div>
       <div id="cn-movs"></div>`;
@@ -92,7 +161,7 @@ async function verHistorial() {
     const pintarLista = () => {
       const filas = elegidos(), suma = (tipo) => filas.filter((m) => m.tipo === tipo).reduce((s, m) => s + m.monto, 0);
       lista.innerHTML = `<div class="al-cabecera" style="margin:12px 0 8px"><p class="cob-total" style="margin:0"><span>Consumido <b>${formatoPesos(suma("consumo"))}</b></span><span>Pagado <b>${formatoPesos(suma("pago"))}</b></span></p>${filas.length ? `<button type="button" class="btn btn--fantasma btn--chico" data-csv>⬇️ Descargar</button>` : ""}</div>
-        ${filas.length ? `<div class="tarjeta cob-lista">${filas.slice(0, cuantos).map((m) => `<button type="button" class="cob-item cn-mov" data-cuenta="${m.cuenta.id}"><span class="cn-mov__hora">${m.en ? momento(m.en).replace(" ", "<br>") : ""}</span><span class="cob-item__txt"><b>${m.tipo === "pago" ? `💵 Pagó con ${textoForma(m.forma).toLowerCase().replace("mercado pago", "Mercado Pago").replace("otro", "otra forma")}` : escapar(m.que)}</b><small>${escapar(m.quien)} · ${escapar(deDonde(m.cuenta))}</small></span><span class="cob-item__monto ${m.tipo === "pago" ? "cn-mov--pago" : ""}">${formatoPesos(m.monto)}</span></button>`).join("")}</div>` : `<div class="tarjeta vacio al-vacio"><strong>No hay movimientos con ese filtro</strong></div>`}
+        ${filas.length ? `<div class="tarjeta cob-lista">${filas.slice(0, cuantos).map((m) => `<button type="button" class="cob-item cn-mov" data-cuenta="${m.cuenta.id}"><span class="cn-mov__hora">${m.en ? momento(m.en).replace(" ", "<br>") : ""}</span><span class="cob-item__txt"><b>${m.tipo === "pago" ? `💵 Pagó con ${textoForma(m.forma).toLowerCase().replace("mercado pago", "Mercado Pago").replace("otro", "otra forma")}${m.destino ? ` a ${escapar(m.destino)}` : ""}` : escapar(m.que)}</b><small>${escapar(m.quien)} · ${escapar(deDonde(m.cuenta))}</small></span><span class="cob-item__monto ${m.tipo === "pago" ? "cn-mov--pago" : ""}">${formatoPesos(m.monto)}</span></button>`).join("")}</div>` : `<div class="tarjeta vacio al-vacio"><strong>No hay movimientos con ese filtro</strong></div>`}
         ${filas.length > cuantos ? `<button type="button" class="btn btn--fantasma btn--bloque" data-mas>Ver más (${filas.length - cuantos})</button>` : ""}`;
     };
     pintarLista();
@@ -101,6 +170,7 @@ async function verHistorial() {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.cuenta) return abrirCuentaConsumo(todos.find((m) => m.cuenta.id === b.dataset.cuenta).cuenta, () => ver());
+      if ("pedidos" in b.dataset) { st.vista = "pedidos"; return ver(true); }
       if ("csv" in b.dataset) return descargar(elegidos(), r);
       if ("mas" in b.dataset) { cuantos += 200; return pintarLista(); }
       if (b.dataset.ver) {
@@ -115,8 +185,8 @@ async function verHistorial() {
 function descargar(filas, r) {
   // Si un nombre empieza como una fórmula, Excel lo tiene que leer como texto.
   const celda = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const datos = filas.map((m) => { const [dia, hora] = m.en ? momento(m.en).split(" ") : ["", ""]; return [dia, hora, m.tipo === "pago" ? "Pago" : "Consumo", m.quien, m.cuenta.nombre, deDonde(m.cuenta), m.que, m.cantidad || "", m.forma ? textoForma(m.forma) : "", m.monto]; });
-  const csv = "\ufeff" + [["Día", "Hora", "Movimiento", "Quién", "Cuenta de", "De dónde", "Qué", "Cantidad", "Forma de pago", "Monto"], ...datos].map((x) => x.map(celda).join(";")).join("\r\n");
+  const datos = filas.map((m) => { const [dia, hora] = m.en ? momento(m.en).split(" ") : ["", ""]; return [dia, hora, m.tipo === "pago" ? "Pago" : "Consumo", m.quien, m.cuenta.nombre, deDonde(m.cuenta), m.que, m.cantidad || "", m.forma ? textoForma(m.forma) : "", m.destino || "", m.monto]; });
+  const csv = "\ufeff" + [["Día", "Hora", "Movimiento", "Quién", "Cuenta de", "De dónde", "Qué", "Cantidad", "Forma de pago", "A quién", "Monto"], ...datos].map((x) => x.map(celda).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   a.download = `rincon-padel-consumos-${r.desde}-a-${r.hasta > hoyAR() ? hoyAR() : r.hasta}.csv`;
@@ -148,8 +218,8 @@ async function verDeudas() {
       pedirPago({
         titulo: "Cobrar lo que debe", quien: d.nombre, monto: d.debe, fijo: true,
         // Si se corta en el medio, al reintentar sigue con las que faltan.
-        alCobrar: async (_, forma) => {
-          while (pendientes.length) { const p = pendientes[0]; await S.cobrar(p.cuenta, { persona: p.persona, nombre: p.nombre, monto: p.debe, forma }); pendientes.shift(); }
+        alCobrar: async (_, forma, destino) => {
+          while (pendientes.length) { const p = pendientes[0]; await S.cobrar(p.cuenta, { persona: p.persona, nombre: p.nombre, monto: p.debe, forma, destino }); pendientes.shift(); }
           ver();
         },
       });
