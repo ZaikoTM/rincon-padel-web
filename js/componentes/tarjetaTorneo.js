@@ -33,7 +33,7 @@ export function tarjetaTorneo(t) {
   return `
   <article class="tarjeta torneo-card ${et.estado === "inscripcion" ? "tarjeta--destacada" : ""}">
     <a class="torneo-card__afiche" href="${url}" aria-label="${escapar(t.nombre)}">
-      ${t.afiche_url ? `<img src="${escapar(t.afiche_url)}" alt="" loading="lazy">` : `<span style="font-size:2.6rem">🏆</span>`}
+      ${t.afiche_url ? `<img src="${escapar(t.afiche_url)}" alt="" loading="lazy">` : `<span class="torneo-card__copa" aria-hidden="true">🏆</span>`}
       <span class="torneo-card__fecha"><small>${p.mes}</small><strong>${p.numero}</strong></span>
     </a>
     <div class="torneo-card__cuerpo">
@@ -42,7 +42,7 @@ export function tarjetaTorneo(t) {
       <div class="chips">${(t.categorias || []).map((c) => `<span class="chip">${escapar(c)}</span>`).join("")}</div>
       <div class="texto-suave" style="font-size:.9rem">${rangoFechas(t)}${t.precio_inscripcion ? ` · Inscripción ${formatoPesos(t.precio_inscripcion)} por jugador` : ""}${t.formato_partido === "americano4" ? " · Americano a 4 games" : ""}</div>
       <div class="chips">
-        ${et.estado === "inscripcion" && !(t.cierre_inscripcion && new Date(t.cierre_inscripcion) < new Date()) ? `<a class="btn btn--primario btn--chico" href="${url}#inscribirse">Inscribirse</a><a class="btn btn--fantasma btn--chico" href="${url}#inscriptos">Ver inscriptos</a>` : `<a class="btn btn--secundario btn--chico" href="${url}">${et.estado === "finalizado" ? "🏆 Ver resultados" : "Ver torneo / resultados"}</a>`}
+        ${et.estado === "inscripcion" && !(t.cierre_inscripcion && new Date(t.cierre_inscripcion) < new Date()) ? `<a class="btn btn--primario btn--chico" href="${url}#inscribirse">Inscribirse</a><a class="btn btn--fantasma btn--chico" href="${url}#inscriptos">Ver inscriptos</a>` : `<a class="btn btn--secundario btn--chico" href="${url}">${et.estado === "finalizado" ? "Ver resultados" : "Ver torneo"}</a>`}
       </div>
     </div>
   </article>`;

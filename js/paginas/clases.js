@@ -60,7 +60,7 @@ async function cargarAgenda() {
 function avatar(p) {
   return p.foto_url
     ? `<img class="profe__foto" src="${escapar(p.foto_url)}" alt="${escapar(p.nombre)}" loading="lazy">`
-    : `<div class="profe__foto profe__foto--inicial">${escapar(p.nombre.replace(/^\s*(profe(sor|sora)?|prof\.?)\s+/i, "").charAt(0).toUpperCase())}</div>`;
+    : `<div class="profe__foto profe__foto--inicial" aria-hidden="true">🏸</div>`;
 }
 
 function pintarProfes() {
@@ -78,7 +78,7 @@ function pintarProfes() {
             ${p.precio_clase && !estado.precios.length ? `<span class="chip">${formatoPesos(p.precio_clase)} por clase</span>` : ""}
             <span class="chip">Se paga al profe</span>
           </div>
-          ${p.whatsapp ? `<div><a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(p.whatsapp)}?text=${msg}" target="_blank" rel="noopener">Consultas por WhatsApp · ${celularLegible(p.whatsapp)}</a></div>` : ""}
+          ${p.whatsapp ? `<div><a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(p.whatsapp)}?text=${msg}" target="_blank" rel="noopener">WhatsApp · ${celularLegible(p.whatsapp)}</a></div>` : ""}
         </div>
       </article>`;
     })

@@ -17,6 +17,7 @@ import * as Cobros from "../servicios/cobrosClases.js";
 import { abrirCobroClase, resumenCobroClase } from "../componentes/cobroClase.js";
 import { subirImagen, subirMedio, esVideo } from "../servicios/archivos.js";
 import * as Club from "../servicios/club.js";
+import { seccionFotosPagina } from "./admin-fotos-pagina.js";
 import { listarTorneos } from "../servicios/torneos.js";
 import { torneoTerminado } from "../padel/vigencia.js";
 import { ICONOS } from "../componentes/iconos.js";
@@ -596,7 +597,7 @@ async function formFijo(f = {}, alGuardar = null) {
       <div class="campo"><label>Celular</label><input name="celular" type="tel" value="${escapar(celularLegible(f.celular) || "")}"></div>
       <div class="fila-2">
         <div class="campo"><label>Día</label><select name="dia_semana">${DIAS_SEMANA.map((d, i) => `<option value="${i}" ${Number(f.dia_semana) === i ? "selected" : ""}>${d}</option>`).join("")}</select></div>
-        <div class="campo"><label>Hora</label><input type="time" name="hora" step="1800" required value="${(f.hora || "21:00").slice(0, 5)}"></div>
+        <div class="campo"><label>Hora</label><input aria-label="Hora" type="time" name="hora" step="1800" required value="${(f.hora || "21:00").slice(0, 5)}"></div>
       </div>
       <div class="fila-2">
         <div class="campo"><label>Duración</label><select name="duracion_min"><option value="60" ${f.duracion_min == 60 ? "selected" : ""}>1 h (clase)</option><option value="90" ${f.duracion_min == 90 || !f.duracion_min ? "selected" : ""}>1:30 h</option><option value="120" ${f.duracion_min == 120 ? "selected" : ""}>2 h</option></select></div>
@@ -857,7 +858,8 @@ function formEncargado(e = {}) {
 async function club() {
   const torneos = await listarTorneos().catch(() => []);
   panel.innerHTML = `
-    <section><h2>Publicaciones de Instagram en el inicio</h2>
+    <section id="fotos-pagina"></section>
+    <section class="seccion"><h2>Publicaciones de Instagram en el inicio</h2>
       <p class="texto-suave">En Instagram, abrí la publicación → <b>⋯</b> → <b>Copiar enlace</b> y pegalo acá. Se muestran en el inicio con fotos, video y texto, igual que en Instagram.</p>
       <form class="tarjeta form" id="f-ig" style="grid-template-columns:1fr auto;align-items:end">
         <div class="campo"><label>Link de la publicación</label><input name="link" required placeholder="https://www.instagram.com/p/…"></div>
@@ -869,15 +871,16 @@ async function club() {
       <p class="texto-suave">Aparecen en el inicio en "Fotos de los torneos", junto con las fotos que subís en cada partido.</p>
       <form class="tarjeta form" id="f-fotos">
         <div class="fila-2">
-          <div class="campo"><label>Torneo (opcional)</label><select name="torneo_id"><option value="">Sin torneo</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>
+          <div class="campo"><label for="fotos-torneo">Torneo (opcional)</label><select id="fotos-torneo" name="torneo_id"><option value="">Sin torneo</option>${torneos.map((t) => `<option value="${t.id}">${escapar(t.nombre)}</option>`).join("")}</select></div>
           <div class="campo"><label>Texto (opcional)</label><input name="titulo" placeholder="Ej. Final 6ta categoría"></div>
         </div>
-        <div class="campo"><label>Fotos o videos</label><input name="fotos" type="file" accept="image/*,.heic,.heif,video/mp4,video/webm,video/quicktime" multiple required>
+        <div class="campo"><label for="fotos-archivos">Fotos o videos</label><input id="fotos-archivos" name="fotos" type="file" accept="image/*,.heic,.heif,video/mp4,video/webm,video/quicktime" multiple required>
           <small class="texto-suave">Videos MP4 de hasta 50 MB. Si elegís un torneo, aparecen en su álbum y en la galería.</small></div>
         <button class="btn btn--primario" type="submit">Subir</button>
       </form>
       <div id="fotos-lista" class="pubs-admin" style="margin-top:10px"></div>
     </section>`;
+  seccionFotosPagina($("#fotos-pagina"));
   $("#f-ig").onsubmit = (e) => {
     e.preventDefault();
     const f = e.target;
@@ -911,7 +914,7 @@ async function pintarPublicaciones(torneos) {
   const nombre = new Map(torneos.map((t) => [t.id, t.nombre]));
   const quitar = (p) => `<button class="btn btn--fantasma btn--chico" data-quitar-pub="${p.id}" aria-label="Quitar">✕</button>`;
   const ig = pubs.filter((p) => p.tipo === "instagram");
-  const fotos = pubs.filter((p) => p.tipo === "foto" || p.tipo === "video");
+  const fotos = pubs.filter((p) => (p.tipo === "foto" || p.tipo === "video") && !Club.lugarDeFoto(p));
   $("#ig-lista").innerHTML = ig.length
     ? ig.map((p) => `<div class="pub-admin pub-admin--ig">${quitar(p)}<a href="${escapar(p.url)}" target="_blank" rel="noopener">${ICONOS.instagram}<div>${escapar(p.url.replace("https://www.instagram.com/", ""))}</div></a></div>`).join("")
     : `<div class="texto-suave">Todavía no cargaste publicaciones. Mientras tanto, el inicio muestra fotos de la cancha con link al perfil.</div>`;
@@ -964,7 +967,7 @@ async function clases() {
       <div class="chips">${hs.map((h) => `<span class="chip">${DIAS_SEMANA[h.dia_semana].slice(0, 3)} ${h.hora.slice(0, 5)} (${h.duracion_min}') <button class="enlace-boton" data-quitar-h="${h.id}" aria-label="Quitar">✕</button></span>`).join("") || '<span class="texto-suave">Sin horarios</span>'}</div>
       <form class="f-horario" data-profe="${p.id}">
         <div class="campo"><label>Día</label><select name="dia_semana">${DIAS_SEMANA.map((d, i) => `<option value="${i}">${d}</option>`).join("")}</select></div>
-        <div class="campo"><label>Hora</label><input type="time" name="hora" step="1800" value="18:00" required></div>
+        <div class="campo"><label>Hora</label><input aria-label="Hora" type="time" name="hora" step="1800" value="18:00" required></div>
         <div class="campo"><label>Minutos</label><input type="number" name="duracion_min" value="60" min="30" step="30"></div>
         <button class="btn btn--secundario btn--chico" type="submit">+ Horario</button>
       </form></div>`;

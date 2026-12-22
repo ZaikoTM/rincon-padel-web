@@ -9,7 +9,7 @@ import { tarjetaTorneo } from "../componentes/tarjetaTorneo.js";
 import { ICONOS } from "../componentes/iconos.js";
 import { mosaicoTorneo } from "../componentes/mosaicoTorneo.js";
 import { abrirGaleria } from "../componentes/galeria.js";
-import { postsInstagram, postsConFoto, feedAutomatico, fotosDeTorneos } from "../servicios/club.js";
+import { postsInstagram, postsConFoto, feedAutomatico, fotosDeTorneos, listarPublicaciones, fotosDeLaPagina, MAX_FOTOS_CANCHA } from "../servicios/club.js";
 import { hoyAR, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { $, escapar } from "../ui.js";
 import { montarProximosEventos } from "../componentes/proximosEventos.js";
@@ -64,10 +64,34 @@ function mapa() {
   obs.observe(cont);
 }
 
-function galeria() {
-  const fotos = CLUB.galeria || [];
+/** Foto de portada subida desde el panel: reemplaza a la de siempre cuando ya está bajada. */
+function fotoPortada(p) {
+  const CLAVE = "rp-portada";
+  try {
+    const antes = JSON.parse(localStorage.getItem(CLAVE) || "null");
+    if (!p) { localStorage.removeItem(CLAVE); return; } // la de siempre vuelve en la próxima visita
+    if (antes?.src === p.src) return;
+    localStorage.setItem(CLAVE, JSON.stringify({ src: p.src, chica: p.chica }));
+  } catch { /* sin localStorage (o foto muy pesada en modo demo): se cambia igual */ }
+  if (!p) return;
+  const foto = $(".portada__foto");
+  const nueva = new Image();
+  nueva.sizes = "100vw";
+  nueva.srcset = `${p.chica} 960w, ${p.src} 1920w`;
+  nueva.src = p.src;
+  nueva.decode().then(() => {
+    foto.parentElement.querySelectorAll("source").forEach((x) => x.remove());
+    foto.srcset = nueva.srcset;
+    foto.src = nueva.src;
+  }).catch(() => {});
+}
+
+/** Fotos de la cancha: primero las subidas desde el panel; se completa con las de siempre (config.js). */
+function galeria(subidas = []) {
+  const alt = "Cancha de Rincón Pádel";
+  const fotos = [...subidas.map((f) => ({ ...f, alt })), ...(CLUB.galeria || [])].slice(0, Math.max(MAX_FOTOS_CANCHA, (CLUB.galeria || []).length));
   $("#galeria").innerHTML = fotos
-    .map((f, i) => `<button class="galeria__item" data-i="${i}" aria-label="Ver foto: ${escapar(f.alt)}"><img src="${escapar(f.chica || f.src)}" alt="${escapar(f.alt)}" loading="lazy"></button>`)
+    .map((f, i) => `<button class="galeria__item" data-i="${i}" aria-label="Ver foto: ${escapar(f.alt)}"><picture>${f.avif ? `<source type="image/avif" srcset="${escapar(f.avif)}">` : ""}<img src="${escapar(f.chica || f.src)}" alt="${escapar(f.alt)}" loading="lazy" decoding="async"></picture></button>`)
     .join("");
   $("#galeria").onclick = (e) => {
     const b = e.target.closest("[data-i]");
@@ -182,6 +206,7 @@ portada();
 club();
 mapa();
 galeria();
+listarPublicaciones().then((l) => { const f = fotosDeLaPagina(l); fotoPortada(f.portada); if (f.cancha.length) galeria(f.cancha); }).catch(() => {});
 instagram();
 fotosTorneos();
 precios();

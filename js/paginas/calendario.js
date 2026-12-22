@@ -103,7 +103,7 @@ function pintarDia() {
   const nombre = (id, p, k) => (id ? nombrePareja(estado.parejas.get(id)) || "Pareja" : p ? lugarVacio(p, k) : "A definir");
   $("#cal-dia").innerHTML = `
     <h2>${escapar(etiquetaDia(f, true))}</h2>
-    ${fer ? `<p class="cal-dia__feriado">🇦🇷 Feriado: ${escapar(fer)}</p>` : ""}
+    ${fer ? `<p class="cal-dia__feriado">🗓️ Feriado: ${escapar(fer)}</p>` : ""}
     ${c ? `<p class="cal-dia__clima">${c.icono} ${escapar(c.texto)} · ${c.min}° a ${c.max}° · <strong>${c.lluvia}% de lluvia</strong></p>` : ""}
     ${evs.map((b) => `
       <div class="item">
@@ -112,7 +112,7 @@ function pintarDia() {
         ${b.imagen_url || b.detalle ? `<div class="item__acciones"><button type="button" class="btn btn--secundario btn--chico" data-flyer="${escapar(b.id)}">Ver flyer y equipos</button></div>` : ""}
       </div>`).join("")}
     ${ts.map((t) => `
-      <div class="item">
+      <div class="item item--linea">
         <div class="item__principal"><span class="item__titulo">🏆 ${escapar(t.nombre)}</span><span class="item__sub">${escapar(t.categorias.join(", "))}</span></div>
         <div class="item__acciones">
           <a class="btn btn--fantasma btn--chico" href="torneo.html?t=${encodeURIComponent(t.slug)}">Ver</a>
@@ -120,7 +120,7 @@ function pintarDia() {
         </div>
       </div>`).join("")}
     ${ps.length ? `<h3 class="historial__sub">Partidos</h3>${ps.map((p) => `
-      <div class="item">
+      <div class="item item--linea">
         <div class="item__principal"><span class="item__titulo">${escapar(horaAR(p.inicio))} · ${escapar(nombre(p.pareja1, p, 1))} vs ${escapar(nombre(p.pareja2, p, 2))}</span>
         <span class="item__sub">${escapar(p.torneo.nombre)} · ${escapar(p.categoria)} · ${p.fase === "zona" ? "Zona" : escapar(p.ronda_nombre || "Llave")}</span></div>
         <div class="item__acciones"><a class="btn btn--fantasma btn--chico" target="_blank" rel="noopener" aria-label="Agregar partido a Google Calendar" href="${escapar(linkGoogleCalendar({ titulo: `Pádel: ${nombre(p.pareja1)} vs ${nombre(p.pareja2)}`, inicio: p.inicio, fin: p.fin || new Date(new Date(p.inicio).getTime() + 75 * 60000).toISOString(), detalle: `${p.torneo.nombre} · ${p.categoria}`, lugar }))}">📅</a></div>

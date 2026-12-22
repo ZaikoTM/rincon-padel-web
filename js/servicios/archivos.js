@@ -168,6 +168,14 @@ export async function subirImagen(archivo, carpeta, { maximo = 1280 } = {}) {
   }, "Subiendo foto…");
 }
 
+/** Sube una foto de la página en dos tamaños (grande para compu, chica para celular). */
+export async function subirFotoPagina(blob, carpeta) {
+  return conCarga(async () => {
+    const [grande, chica] = [await achicarImagen(blob, 1920), await achicarImagen(blob, 960)];
+    return { src: await servidor.subirImagen(grande, carpeta), chica: await servidor.subirImagen(chica, carpeta) };
+  }, "Subiendo foto…");
+}
+
 export const VIDEO_MAX_MB = 50;
 const EXT_VIDEO = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 

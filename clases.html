@@ -20,9 +20,8 @@
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fuentes/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fuentes/montserrat.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/componentes.css">
   <link rel="stylesheet" href="css/marca.css">
@@ -37,7 +36,7 @@
     <div class="carrusel" id="carrusel-clases" role="region" aria-roledescription="carrusel" aria-label="Fotos de las clases">
       <div class="carrusel__pista" tabindex="0">
         <figure class="carrusel__slide carrusel__slide--fija" aria-roledescription="foto">
-          <img src="assets/fotos/clases-profe.webp" srcset="assets/fotos/clases-profe-chica.webp 640w, assets/fotos/clases-profe.webp 1200w" sizes="(min-width: 960px) 900px, 100vw" width="1200" height="900" alt="El Profe Augusto con alumnos en la cancha de Rincón Pádel">
+          <picture><source type="image/avif" srcset="assets/fotos/clases-profe-640.avif 640w, assets/fotos/clases-profe-1200.avif 1200w" sizes="(min-width: 960px) 900px, 100vw"><img src="assets/fotos/clases-profe.webp" srcset="assets/fotos/clases-profe-chica.webp 640w, assets/fotos/clases-profe.webp 1200w" sizes="(min-width: 960px) 900px, 100vw" width="1200" height="900" alt="El Profe Augusto con alumnos en la cancha de Rincón Pádel"></picture>
           <figcaption>El Profe Augusto con sus alumnos en Rincón Pádel</figcaption>
         </figure>
       </div>

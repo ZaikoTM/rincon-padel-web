@@ -360,24 +360,7 @@ function modeloNinos(g, { precios, profe }) {
  * @param {"clases"|"adultos"|"ninos"} modelo
  * @param {{ foto: string|Blob|ImageBitmap|null, posicion?: {x:number,y:number}, precios: any[], profe?: {nombre?:string, whatsapp?:string}, logo?: string, link?: string }} datos
  */
-/** Las páginas cargan Montserrat 600–900; los títulos nuevos usan también 300 y 500. */
-let pesosExtra;
-function asegurarPesosFuente() {
-  if (pesosExtra) return pesosExtra;
-  pesosExtra = new Promise((listo) => {
-    if (typeof document === "undefined") return listo();
-    const l = document.createElement("link");
-    l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500&display=swap";
-    l.onload = l.onerror = () => listo();
-    setTimeout(listo, 2500);
-    document.head.appendChild(l);
-  });
-  return pesosExtra;
-}
-
 export async function dibujarFlyerClase(modelo, datos) {
-  await asegurarPesosFuente();
   try { await Promise.all([document.fonts?.load(fuente(80, 900)), document.fonts?.load(fuente(80, 300)), document.fonts?.load(fuente(40, 500)), document.fonts?.load(fuente(40, 700)), document.fonts?.load(fuente(40, 600))]); } catch { /* usa la del sistema */ }
   const fotoSrc = datos.foto;
   const [foto, logo] = await Promise.all([

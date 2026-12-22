@@ -31,6 +31,26 @@ export const agregarFoto = (url, titulo = "", torneo_id = null, tipo = "foto") =
 
 export const borrarPublicacion = (id) => repo.borrar("publicaciones", id);
 
+/* Fotos de la página de inicio que se cambian desde el panel. Se guardan como una foto más, con el
+   lugar al principio del título: "[portada] url-de-la-versión-chica". No aparecen en la galería de torneos. */
+const LUGAR = /^\[(portada|cancha)\]\s*(\S*)/;
+export const lugarDeFoto = (p) => LUGAR.exec(p?.titulo || "")?.[1] || null;
+export const MAX_FOTOS_CANCHA = 4;
+
+/** { portada: {id, src, chica} | null, cancha: [{id, src, chica}] } — las más nuevas primero. */
+export function fotosDeLaPagina(publicaciones) {
+  const de = (lugar) => publicaciones.filter((p) => lugarDeFoto(p) === lugar)
+    .map((p) => ({ id: p.id, src: p.url, chica: LUGAR.exec(p.titulo)[2] || p.url }));
+  return { portada: de("portada")[0] || null, cancha: de("cancha").slice(0, MAX_FOTOS_CANCHA) };
+}
+
+/** Guarda la foto de un lugar. En la portada queda solo la última. */
+export async function guardarFotoPagina(lugar, { src, chica }) {
+  const anteriores = lugar === "portada" ? (await listarPublicaciones()).filter((p) => lugarDeFoto(p) === "portada") : [];
+  await agregarFoto(src, `[${lugar}] ${chica}`);
+  for (const p of anteriores) await borrarPublicacion(p.id);
+}
+
 /** Publicaciones del feed con foto y texto (config.js). */
 export const postsConFoto = () => (CLUB.instagramPosts || []).filter((p) => p && p.url && p.imagen);
 
@@ -98,7 +118,7 @@ export async function fotosDeTorneos(limite = 12) {
   const slug = new Map(torneos.map((t) => [t.id, t.slug]));
   const fechas = new Map(torneos.map((t) => [t.id, { fecha_inicio: t.fecha_inicio, fecha_fin: t.fecha_fin }]));
   const subidas = pubs
-    .filter((p) => p.tipo === "foto" || p.tipo === "video")
+    .filter((p) => (p.tipo === "foto" || p.tipo === "video") && !lugarDeFoto(p))
     .map((p) => ({ src: p.url, tipo: p.tipo, alt: p.titulo || nombre.get(p.torneo_id) || "Rincón Pádel", torneo: nombre.get(p.torneo_id) || "", torneo_id: p.torneo_id || null, slug: slug.get(p.torneo_id) || null, fechas: fechas.get(p.torneo_id) || null, fecha: p.creado_en || "" }));
   const dePartidos = partidos
     .filter((p) => (p.fotos || []).length && nombre.has(p.torneo_id))

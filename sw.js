@@ -6,12 +6,14 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v57";
-const FUENTES = "rp-fuentes";
+const VERSION = "rp-v58";
 const ESPERA = 2500; // más que esto y se usa la copia
 
 /* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
 const PANEL = [
+  "/assets/fuentes/iconos.woff2",
+  "/assets/fuentes/inter.woff2",
+  "/assets/fuentes/montserrat.woff2",
   "/admin.html",
   "/css/base.css",
   "/css/componentes.css",
@@ -85,6 +87,7 @@ const PANEL = [
   "/js/paginas/admin-eventos.js",
   "/js/paginas/admin-flyers-clases.js",
   "/js/paginas/admin-fotos-clases.js",
+  "/js/paginas/admin-fotos-pagina.js",
   "/js/paginas/admin-informes.js",
   "/js/paginas/admin-jugadores.js",
   "/js/paginas/admin-precios-clases.js",
@@ -177,7 +180,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== FUENTES).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
@@ -230,7 +233,6 @@ async function copiaPrimero(e, cache, ms) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
-  if (["fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname)) return e.respondWith(copiaPrimero(e, FUENTES, 3000));
   if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   if (e.request.mode === "navigate" || /\.(html|js|mjs|css|json)$/.test(url.pathname)) return e.respondWith(redPrimero(e));
   e.respondWith(copiaPrimero(e, VERSION, 60000));

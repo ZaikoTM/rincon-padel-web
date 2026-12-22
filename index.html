@@ -20,9 +20,8 @@
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fuentes/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fuentes/montserrat.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/componentes.css">
   <link rel="stylesheet" href="css/marca.css">
@@ -32,7 +31,15 @@
 <body>
   <div id="header"></div><script src="js/cabecera.js"></script>
   <section class="portada" aria-label="Rincón Pádel">
-    <img class="portada__foto" src="assets/fotos/hero.webp" srcset="assets/fotos/hero-chica.webp 800w, assets/fotos/hero.webp 1600w" sizes="100vw" alt="Cancha panorámica de Rincón Pádel" fetchpriority="high">
+    <picture>
+      <source type="image/avif" media="(orientation: portrait)" srcset="assets/fotos/portada-vertical-720.avif 720w, assets/fotos/portada-vertical-1080.avif 1080w, assets/fotos/portada-vertical-1440.avif 1440w" sizes="max(100vw, 68vh)">
+      <source type="image/webp" media="(orientation: portrait)" srcset="assets/fotos/portada-vertical-1080.webp 1080w" sizes="max(100vw, 68vh)">
+      <source type="image/avif" srcset="assets/fotos/hero-640.avif 640w, assets/fotos/hero-960.avif 960w, assets/fotos/hero-1600.avif 1600w" sizes="100vw">
+      <img class="portada__foto" src="assets/fotos/hero.webp" srcset="assets/fotos/hero-chica.webp 800w, assets/fotos/hero.webp 1600w" sizes="100vw" width="1600" height="900" alt="Cancha panorámica de Rincón Pádel" fetchpriority="high">
+    </picture>
+    <script>/* Foto de portada subida desde el panel: se recuerda para mostrarla sin esperar (js/paginas/inicio.js). */
+      try { const p = JSON.parse(localStorage.getItem("rp-portada")); if (p && /^(https:|data:image)/.test(p.src)) { const f = document.querySelector(".portada__foto"); f.parentElement.querySelectorAll("source").forEach((x) => x.remove()); f.srcset = p.chica ? p.chica + " 960w, " + p.src + " 1920w" : ""; f.src = p.src; } } catch {}
+    </script>
     <div class="portada__velo"></div>
     <div class="contenedor portada__contenido">
       <div class="portada__marca">
@@ -112,7 +119,7 @@
 
     <section class="seccion">
       <a class="banner-clases banner-clases--foto" href="clases.html">
-        <img class="banner-clases__foto" src="assets/fotos/clases-profe-chica.webp" srcset="assets/fotos/clases-profe-chica.webp 640w, assets/fotos/clases-profe.webp 1200w" sizes="(min-width: 760px) 420px, 100vw" width="1200" height="900" alt="El Profe Augusto con alumnos en la cancha de Rincón Pádel" loading="lazy">
+        <picture><source type="image/avif" srcset="assets/fotos/clases-profe-640.avif 640w, assets/fotos/clases-profe-1200.avif 1200w" sizes="(min-width: 760px) 420px, 100vw"><img class="banner-clases__foto" src="assets/fotos/clases-profe-chica.webp" srcset="assets/fotos/clases-profe-chica.webp 640w, assets/fotos/clases-profe.webp 1200w" sizes="(min-width: 760px) 420px, 100vw" width="1200" height="900" alt="El Profe Augusto con alumnos en la cancha de Rincón Pádel" loading="lazy" decoding="async"></picture>
         <div class="banner-clases__texto"><span class="sobretitulo">Clases</span><h2>Mejorá tu juego con el Profe Augusto</h2><p class="texto-suave">Individuales y grupales, para chicos, jóvenes y adultos de todos los niveles. Reservá tu horario online.</p>
         <span class="btn btn--primario">Ver horarios</span></div>
       </a>

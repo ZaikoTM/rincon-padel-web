@@ -404,6 +404,7 @@ a.tarjeta:hover, .torneo-card:hover { border-color: rgba(91, 227, 58, 0.55); box
 /* Galería */
 .galeria { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 150px; }
 .galeria__item { padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: zoom-in; background: #111; position: relative; }
+.galeria__item picture { display: contents; }
 .galeria__item img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
 .galeria__item:hover img { transform: scale(1.05); }
 .galeria__item::after { content: ""; position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
@@ -1504,7 +1505,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 
 /* ===== Ranking por rama y categoría ===== */
 .rk-grupos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 5px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); margin-bottom: 14px; }
-.rk-grupo { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border: 0; border-radius: 12px; background: transparent; color: rgba(255,255,255,.7); font-weight: 700; font-family: Montserrat, sans-serif; cursor: pointer; transition: background .2s, color .2s, transform .15s; }
+.rk-grupo { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border: 0; border-radius: 12px; background: transparent; color: rgba(255,255,255,.7); font-weight: 700; font-family: var(--fuente-titulos); cursor: pointer; transition: background .2s, color .2s, transform .15s; }
 .rk-grupo:hover { color: #fff; background: rgba(255,255,255,.05); }
 .rk-grupo:active { transform: scale(.97); }
 .rk-grupo[aria-selected="true"] { background: linear-gradient(135deg, #5be33a, #3fbf22); color: #061a02; box-shadow: 0 6px 18px rgba(91,227,58,.25); }
@@ -1529,7 +1530,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .al-cabecera__btns { display: flex; gap: 8px; }
 .al-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .al-stats > div { display: grid; gap: 2px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
-.al-stats b { font: 800 1.5rem/1 Montserrat, sans-serif; color: #5be33a; }
+.al-stats b { font: 800 1.5rem/1 var(--fuente-titulos); color: #5be33a; }
 .al-stats span { font-size: .78rem; color: rgba(255,255,255,.6); }
 @media (max-width: 560px) { .al-stats { grid-template-columns: repeat(2, 1fr); } }
 .al-barra-herr { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
@@ -1549,7 +1550,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .al-flecha { font-size: 1.6rem; color: rgba(255,255,255,.35); transition: transform .2s, color .2s; }
 .al-card:hover .al-flecha { transform: translateX(3px); color: #5be33a; }
 @media (max-width: 560px) { .al-prox { display: none; } }
-.al-avatar { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #7dff5a, #2f9c18); color: #061a02; font: 800 1rem Montserrat, sans-serif; box-shadow: 0 0 0 3px rgba(91,227,58,.18); flex: none; }
+.al-avatar { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #7dff5a, #2f9c18); color: #061a02; font: 800 1rem var(--fuente-titulos); box-shadow: 0 0 0 3px rgba(91,227,58,.18); flex: none; }
 .al-avatar--grupo { background: radial-gradient(circle at 30% 30%, #2a3a26, #121a10); color: #fff; font-size: 1.3rem; box-shadow: 0 0 0 2px rgba(91,227,58,.45); }
 .al-avatar--grande { width: 72px; height: 72px; font-size: 1.5rem; }
 .al-avatar--chico { width: 28px; height: 28px; font-size: .7rem; box-shadow: none; }
@@ -1600,7 +1601,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .al-plan-act__cab span { font-size: .8rem; }
 .al-plan-act__obj { margin: 0; font-size: .9rem; color: rgba(255,255,255,.8); }
 .al-avance { display: flex; align-items: center; gap: 10px; }
-.al-avance b { color: #5be33a; font-family: Montserrat, sans-serif; }
+.al-avance b { color: #5be33a; font-family: var(--fuente-titulos); }
 .al-objs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .al-objs label { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; cursor: pointer; transition: background .15s; }
 .al-objs label:hover { background: rgba(255,255,255,.04); }
@@ -1650,7 +1651,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .modal--ancho { max-width: 860px; width: calc(100% - 24px); }
 .ez-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: .9rem; }
 .ez-herr__sep { flex: 1; }
-.ez-herr b { min-width: 20px; text-align: center; font: 800 1.1rem Montserrat, sans-serif; color: #5be33a; }
+.ez-herr b { min-width: 20px; text-align: center; font: 800 1.1rem var(--fuente-titulos); color: #5be33a; }
 .ez-zonas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .ez-zona, .ez-sueltas { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); }
 .ez-sueltas { margin-bottom: 10px; border-color: rgba(255,200,60,.4); background: rgba(255,200,60,.05); }
@@ -1659,7 +1660,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .ez-pareja { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(0,0,0,.25); font-size: .88rem; }
 .ez-pareja > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ez-botones { display: flex; gap: 3px; flex: none; }
-.ez-botones button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: transparent; color: rgba(255,255,255,.75); font: 700 .8rem Montserrat, sans-serif; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.ez-botones button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: transparent; color: rgba(255,255,255,.75); font: 700 .8rem var(--fuente-titulos); cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
 .ez-botones button:hover { border-color: #5be33a; }
 .ez-botones button:active { transform: scale(.9); }
 .ez-botones button[aria-pressed="true"] { background: #5be33a; border-color: #5be33a; color: #061a02; }
@@ -1667,7 +1668,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .el-cruces { display: grid; gap: 6px; }
 .el-cruce { display: grid; grid-template-columns: 26px 1fr auto 1fr; gap: 8px; align-items: center; }
 .el-cruce select { min-width: 0; width: 100%; }
-.el-cruce__n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(91,227,58,.15); color: #b9f7a6; font: 700 .78rem Montserrat, sans-serif; }
+.el-cruce__n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(91,227,58,.15); color: #b9f7a6; font: 700 .78rem var(--fuente-titulos); }
 .el-cruce__vs { font-size: .78rem; color: rgba(255,255,255,.5); font-weight: 700; }
 .el-rep { border-color: #ff8a7a !important; }
 .el-previa { overflow-x: auto; padding: 4px 0; }
@@ -2297,6 +2298,42 @@ main.contenedor > .volver:first-child { margin-top: 0; }
   ::view-transition-old(rp-encabezado), ::view-transition-old(rp-barra) { display: none; }
   ::view-transition-new(rp-encabezado), ::view-transition-new(rp-barra) { animation: none; }
 }
+
+/* ---------- Íconos, fotos y detalles (los emojis se dibujan con assets/fuentes/iconos.woff2) ---------- */
+.servicio__icono, .disp-promo__ico, .evento-dia__ico, .torneo-card__copa, .rk-vacio__ico, .cartel-error__icono, .proximamente .icono, .mi-ficha > span[aria-hidden] { color: var(--verde); }
+.disp-promo__ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 1.35rem; background: rgba(91, 227, 58, .12); border: 1px solid rgba(91, 227, 58, .3); }
+.torneo-card__copa { font-size: 2.8rem; opacity: .85; }
+.podio__medalla { color: #ffd34d; }
+.podio__puesto--2 .podio__medalla { color: #cfd6dd; }
+.podio__puesto--3 .podio__medalla { color: #e09a5b; }
+/* Portada: en el celular va la foto vertical de la cancha */
+.portada__foto { background: #10203a; }
+@media (orientation: portrait) {
+  .portada__foto { object-position: 60% 50%; }
+  .portada__velo { background: linear-gradient(180deg, rgba(10, 10, 10, .3) 0%, rgba(10, 10, 10, .42) 40%, rgba(10, 10, 10, .8) 78%, #0a0a0a 100%); }
+}
+.datos-portada li, .datos-portada a { align-content: start; }
+/* Lugar de las fotos mientras bajan */
+.galeria__item, .instagram__foto, .ig-post__foto, .foto-item { background: linear-gradient(110deg, #141414 30%, #202020 50%, #141414 70%); background-size: 300% 100%; }
+/* Celular: botones y pestañas sin huecos */
+@media (max-width: 560px) {
+  .disp-hero__botones { display: grid; grid-template-columns: 1fr 1fr; }
+  .disp-hero__botones > * { padding-inline: 8px; font-size: .84rem; }
+  .disp-hero__botones > :last-child:nth-child(3) { grid-column: 1 / -1; }
+  #tabs-torneo.pestanas-torneo button:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  .item--linea { grid-template-columns: minmax(0, 1fr) auto; display: grid; align-items: center; }
+  .seccion__titulo > a:not(.btn) { font-size: .92rem; }
+}
+/* Panel → Club: fotos de la página */
+.pubs-admin > .texto-suave { grid-column: 1 / -1; }
+.foto-pagina { display: grid; gap: 14px; }
+.foto-pagina > img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+.foto-pagina h3, .foto-pagina-cancha h3 { margin: 0 0 4px; }
+.foto-pagina-cancha { margin: 12px 0; display: grid; gap: 10px; }
+.foto-pagina-cancha p, .foto-pagina p { margin: 0 0 10px; }
+.foto-pagina__subir { cursor: pointer; position: relative; }
+.foto-pagina__subir:focus-within { outline: 2px solid var(--verde); outline-offset: 3px; }
+@media (min-width: 640px) { .foto-pagina { grid-template-columns: 240px 1fr; align-items: center; } }
 
 /* ---------- Consumos de la cantina (panel) ---------- */
 .cn-vistas { margin: 14px 0; }
