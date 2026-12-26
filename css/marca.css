@@ -299,7 +299,6 @@ a.tarjeta:hover, .torneo-card:hover { border-color: rgba(91, 227, 58, 0.55); box
   .header .pestanas { display: none; }
   .barra-app {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
     position: fixed;
     left: 0; right: 0; bottom: 0;
     z-index: 70;

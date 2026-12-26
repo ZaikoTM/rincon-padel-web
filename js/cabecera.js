@@ -17,6 +17,7 @@
     clases: icono('<circle cx="9.5" cy="9" r="5"/><path d="m13 12.5 6.5 6.5"/><path d="m18 17.5 2-2"/><circle cx="18" cy="5" r="1.6"/>'),
     instagram: icono('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/>'),
     club: icono('<path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/><path d="M12 5V2.5l3 1.2-3 1.3"/>'),
+    foto: icono('<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M8.5 6 10 4h4l1.5 2"/><circle cx="12" cy="13" r="3.5"/>'),
     cantina: icono('<path d="M5 8h11v10.5A2.5 2.5 0 0 1 13.5 21h-6A2.5 2.5 0 0 1 5 18.5V8Z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 2.5 2.5v1a2.5 2.5 0 0 1-2.5 2.5H16"/><path d="M9 12v5M12 12v5"/><path d="M5 8a2.5 2.5 0 0 1 2.6-3 3.2 3.2 0 0 1 5.8 0A2.5 2.5 0 0 1 16 8"/>'),
   };
   const PESTANAS = [
@@ -32,11 +33,12 @@
   const BARRA = [
     { href: "index.html", texto: "Inicio", icono: "inicio" },
     { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "disponibles.html"] },
-    { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
+    { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html"] },
     { href: "clases.html", texto: "Clases", icono: "clases" },
     { href: "ranking.html", texto: "Ranking", icono: "ranking" },
     { href: "cantina.html", texto: "Cantina", icono: "cantina" },
     { href: "club.html", texto: "Club", icono: "club" },
+    { href: "galeria.html", texto: "Galería", icono: "foto" },
   ];
   const actual = location.pathname.split("/").pop() || "index.html";
   const marca = (t) => (t.href === actual || (t.tambien || []).includes(actual) ? 'aria-current="page"' : "");
@@ -48,6 +50,8 @@
     conPanel = conSesion && localStorage.getItem("rp-con-panel") === "1";
   } catch {}
 
+  // Cada botón de abajo ocupa según el largo de su nombre: así entran los ocho sin achicar la letra.
+  // Va acá y no en marca.css para que la cantidad de lugares siempre coincida con BARRA.
   lugar.outerHTML = `
     <header class="header">
       <div class="contenedor header__fila">
@@ -68,7 +72,7 @@
         ${PESTANAS.map((t) => `<a class="pestana" href="${t.href}" ${marca(t)}>${t.texto}</a>`).join("")}
       </nav>
     </header>
-    <nav class="barra-app" aria-label="Secciones">
+    <nav class="barra-app" aria-label="Secciones" style="grid-template-columns:repeat(${BARRA.length},auto)">
       ${BARRA.map((t) => `<a href="${t.href}" ${marca(t)}>${I[t.icono]}<span>${t.texto}</span></a>`).join("")}
     </nav>`;
 })();

@@ -18,7 +18,7 @@ test("todas las páginas con encabezado cargan cabecera.js pegado a su lugar", (
   assert.deepEqual(faltan, []);
 });
 test("cabecera.js usa los mismos íconos e Instagram que el resto de la web", () => {
-  for (const k of ["inicio", "turnos", "torneos", "ranking", "clases", "cantina", "club", "instagram"]) {
+  for (const k of ["inicio", "turnos", "torneos", "ranking", "clases", "cantina", "club", "foto", "instagram"]) {
     const dibujo = ICONOS[k].match(/<svg[^>]*>(.*)<\/svg>/)[1];
     assert.ok(cabecera.includes(`${k}: icono('${dibujo}')`), k);
   }
