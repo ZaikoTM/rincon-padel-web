@@ -1823,22 +1823,12 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .turnos-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .turnos-cab h1 { margin-bottom: 0; }
 main > .turnos-cab { margin-bottom: 12px; }
+/* Ventanas de compartir. Lo propio de "Compartir reservas" está en su archivo (compartirReservas.js). */
 .cr { gap: 14px; }
 .cr-link { display: flex; gap: 8px; }
 .cr-link input { flex: 1; min-width: 0; }
 .cr-vista { display: grid; place-items: center; padding: 10px; border-radius: 14px; background: #0b0b0b; border: 1px solid #222; }
 .cr-vista canvas { width: min(100%, 300px); height: auto; aspect-ratio: 9 / 16; border-radius: 12px; box-shadow: var(--sombra); }
-.cr-opciones { display: grid; gap: 14px; }
-.cr-textos summary { cursor: pointer; font-weight: 700; color: var(--verde); }
-.cr-textos .campo { margin: 10px 0 0; }
-#cr-modo [data-v="liberado"] { grid-column: 1 / -1; }
-.cr-rango { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.cr-aviso { margin: 8px 0 0; font-size: .85rem; color: #ffcf5c; }
-.cr-aviso:empty { display: none; }
-#cr-campo-desde[hidden], #cr-liberado[hidden], #cr-modo [hidden] { display: none; }
-#cr-texto { resize: vertical; font-size: .9rem; }
-#cr-modo { display: grid; grid-template-columns: 1fr 1fr; border-radius: 22px; }
-.cr-opciones[hidden] { display: none; }
 .cr-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* Torneos y eventos en Turnos */

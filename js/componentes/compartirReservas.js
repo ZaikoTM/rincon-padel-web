@@ -33,11 +33,34 @@ export async function copiarLinkReservas() {
   toast("Link copiado. Pegalo en el sticker \"Enlace\" de tu historia.");
 }
 
+/**
+ * Estilos de esta ventana. Van acá y no en marca.css porque la ventana se baja recién al tocar el botón:
+ * si la página quedó abierta desde antes de una publicación, marca.css es la vieja y la ventana se desarmaba.
+ */
+const ESTILOS = `<style>
+.cr, .cr .campo, .cr-opciones { grid-template-columns: minmax(0, 1fr); }
+.cr > *, .cr .campo > * { min-width: 0; max-width: 100%; }
+.cr .segmentado { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; border-radius: 22px; }
+.cr .segmentado button { min-width: 0; min-height: 40px; padding: 8px 6px; border-radius: 18px; line-height: 1.2; }
+.cr #cr-modo { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#cr-modo [data-v="liberado"] { grid-column: 1 / -1; }
+.cr-opciones { display: grid; gap: 14px; }
+.cr-rango { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cr-aviso { margin: 8px 0 0; font-size: .85rem; color: #ffcf5c; }
+.cr-aviso:empty { display: none; }
+.cr-textos summary { cursor: pointer; font-weight: 700; color: var(--verde); }
+.cr-textos .campo { margin: 10px 0 0; }
+#cr-texto { resize: vertical; font-size: 1rem; }
+.cr-botones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cr-botones .btn { min-width: 0; padding-inline: 10px; }
+.cr [hidden] { display: none !important; }
+</style>`;
+
 export function abrirCompartirReservas() {
   const st = { dia: "hoy", desde: null, modo: "libres", liberado: null, stickerConTexto: true, titulo: "", frase: "", ...fondoGuardado() };
   const m = modal({
     titulo: "Compartir reservas",
-    contenido: `<div class="form cr">
+    contenido: `${ESTILOS}<div class="form cr">
       <div class="campo" style="margin:0"><label>Link para reservar</label>
         <div class="cr-link"><input readonly value="${escapar(linkReservas())}" aria-label="Link de reservas"><button class="btn btn--primario btn--chico" type="button" id="cr-copiar">Copiar</button></div>
         <small class="texto-suave">En Instagram: subí la imagen → sticker <b>Enlace</b> → pegá el link → poné el sticker sobre el recuadro blanco.</small></div>
