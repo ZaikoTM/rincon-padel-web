@@ -22,11 +22,12 @@
   const PESTANAS = [
     { href: "turnos.html", texto: "Turnos", tambien: ["reserva.html"] },
     { href: "disponibles.html", texto: "Quiero jugar" },
-    { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html", "galeria.html"] },
+    { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html"] },
     { href: "ranking.html", texto: "Ranking" },
     { href: "clases.html", texto: "Clases" },
     { href: "cantina.html", texto: "Cantina" },
     { href: "club.html", texto: "El club" },
+    { href: "galeria.html", texto: "Galería" },
   ];
   const BARRA = [
     { href: "index.html", texto: "Inicio", icono: "inicio" },

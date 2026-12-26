@@ -11,53 +11,22 @@ import { REGLAS_POR_DEFECTO } from "../padel/disponibilidad.js";
 import { textosFlyer, conTextosPropios, libresDesde, ratosOcupados, horaCorta, finalesLibres, tarifasPara, textosPrecios, textoWhatsApp } from "../padel/flyerTurnos.js";
 import { W, H, prepararFlyer, dibujarFlyerReservas } from "./flyerReservas.js";
 import { recortarFoto } from "./recortarFoto.js";
+import { ESTILOS, segmentado, copiar, descargarLienzo, compartirLienzo, fondoGuardado, guardarFondo, comoTexto } from "./ventanaFlyer.js";
 import { esAdmin } from "../auth.js";
 import { modal, toast, escapar } from "../ui.js";
 
 /** Link corto (vercel.json lo lleva a Turnos). Fuera del dominio propio ese atajo no existe. */
 export const linkReservas = () => (CLUB.sitio ? `${CLUB.sitio}/reservar` : `${location.origin}/turnos.html`);
 
-async function copiar(texto, dentroDe = document.body) {
-  try {
-    await navigator.clipboard.writeText(texto);
-  } catch {
-    const t = document.createElement("textarea");
-    t.value = texto; dentroDe.appendChild(t); t.select();
-    try { document.execCommand("copy"); } catch {}
-    t.remove();
-  }
-}
-
 export async function copiarLinkReservas() {
   await copiar(linkReservas());
   toast("Link copiado. Pegalo en el sticker \"Enlace\" de tu historia.");
 }
 
-/**
- * Estilos de esta ventana. Van acá y no en marca.css porque la ventana se baja recién al tocar el botón:
- * si la página quedó abierta desde antes de una publicación, marca.css es la vieja y la ventana se desarmaba.
- */
-const ESTILOS = `<style>
-.cr, .cr .campo, .cr-opciones { grid-template-columns: minmax(0, 1fr); }
-.cr > *, .cr .campo > * { min-width: 0; max-width: 100%; }
-.cr .segmentado { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; border-radius: 22px; }
-.cr .segmentado button { min-width: 0; min-height: 40px; padding: 8px 6px; border-radius: 18px; line-height: 1.2; }
-.cr #cr-modo { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#cr-modo [data-v="liberado"] { grid-column: 1 / -1; }
-.cr-opciones { display: grid; gap: 14px; }
-.cr-rango { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.cr-aviso { margin: 8px 0 0; font-size: .85rem; color: #ffcf5c; }
-.cr-aviso:empty { display: none; }
-.cr-textos summary { cursor: pointer; font-weight: 700; color: var(--verde); }
-.cr-textos .campo { margin: 10px 0 0; }
-#cr-texto { resize: vertical; font-size: 1rem; }
-.cr-botones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cr-botones .btn { min-width: 0; padding-inline: 10px; }
-.cr [hidden] { display: none !important; }
-</style>`;
+const CLAVE_FONDO = "rp-flyer-fondo";
 
 export function abrirCompartirReservas() {
-  const st = { dia: "hoy", desde: null, modo: "libres", liberado: null, stickerConTexto: true, titulo: "", frase: "", ...fondoGuardado() };
+  const st = { dia: "hoy", desde: null, modo: "libres", liberado: null, stickerConTexto: true, titulo: "", frase: "", ...fondoGuardado(CLAVE_FONDO) };
   const m = modal({
     titulo: "Compartir reservas",
     contenido: `${ESTILOS}<div class="form cr">
@@ -199,7 +168,7 @@ export function abrirCompartirReservas() {
   const cambiarFondo = async (fondo, foto = st.foto) => {
     Object.assign(st, { fondo, foto });
     marcar("fondo", fondo);
-    guardarFondo(st);
+    guardarFondo(CLAVE_FONDO, st);
     const recursos = await prepararFlyer(fondoElegido());
     if (st.fondo === fondo && st.foto === foto) { st.recursos = recursos; dibujar(); }
   };
@@ -220,46 +189,15 @@ export function abrirCompartirReservas() {
   $m("#cr-frase").oninput = (e) => { st.frase = e.target.value; dibujar(); };
   alElegir("sticker", (v) => { st.stickerConTexto = v === "si"; dibujar(); });
 
-  const blob = () => new Promise((ok) => lienzo.toBlob(ok, "image/png"));
   const nombre = () => `rincon-padel-reservas-${st.dia === "no" ? "" : `${fechaDe(st.dia)}-`}historia.png`;
-  const descargar = async () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(await blob()); a.download = nombre();
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast("Imagen descargada.");
-  };
-  $m("#cr-descargar").onclick = descargar;
+  $m("#cr-descargar").onclick = () => descargarLienzo(lienzo, nombre());
   $m("#cr-compartir").onclick = async () => {
-    const texto = `🎾 Reservá tu cancha en Rincón Pádel: ${linkReservas()}`;
-    try {
-      const archivo = new File([await blob()], nombre(), { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [archivo] })) { await navigator.share({ files: [archivo], text: texto }); return; }
-    } catch (e) { if (e && e.name === "AbortError") return; }
-    await descargar();
-    await copiarLinkReservas();
+    const como = await compartirLienzo(lienzo, nombre(), `🎾 Reservá tu cancha en Rincón Pádel: ${linkReservas()}`);
+    if (como === "descargado") await copiarLinkReservas();
   };
   $m('#cr-modo [data-v="liberado"]').hidden = true;
   cargarDia();
 }
-
-/** El fondo elegido (y la foto propia, ya encuadrada) queda guardado en este dispositivo. */
-const CLAVE_FONDO = "rp-flyer-fondo";
-function fondoGuardado() {
-  try {
-    const { fondo, foto } = JSON.parse(localStorage.getItem(CLAVE_FONDO)) || {};
-    if (fondo === "cancha" || (fondo === "propia" && foto)) return { fondo, foto: foto || null };
-  } catch { /* sin guardado: césped */ }
-  return { fondo: "cesped", foto: null };
-}
-function guardarFondo({ fondo, foto }) {
-  try { localStorage.setItem(CLAVE_FONDO, JSON.stringify({ fondo, foto })); } catch { /* sin lugar: vale solo por esta vez */ }
-}
-const comoTexto = (blob) => new Promise((ok, mal) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => mal(new Error("No se pudo leer la foto.")); l.readAsDataURL(blob); });
-
-/** Botones de opción única; arranca elegido el indicado o el primero. */
-const segmentado = (id, opciones, elegido = opciones[0][0]) =>
-  `<div class="segmentado" id="cr-${id}">${opciones.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${v === elegido}">${t}</button>`).join("")}</div>`;
 
 /** "8 a 2:30 hs": del primer inicio a la hora en que termina el último turno. */
 function jornadaDe(reglas) {

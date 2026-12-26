@@ -148,6 +148,21 @@
       "permanent": false
     },
     {
+      "source": "/galeria",
+      "destination": "/galeria.html",
+      "permanent": false
+    },
+    {
+      "source": "/fotos",
+      "destination": "/galeria.html",
+      "permanent": false
+    },
+    {
+      "source": "/fotos/:album",
+      "destination": "/galeria.html?album=:album",
+      "permanent": false
+    },
+    {
       "source": "/falta",
       "destination": "/disponibles.html?falta",
       "permanent": false

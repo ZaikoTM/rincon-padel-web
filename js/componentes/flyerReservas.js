@@ -6,13 +6,15 @@
 import { columnasParejas } from "../padel/flyerTurnos.js";
 
 export const W = 1080, H = 1920;
-const VERDE = "#5be33a", M = "Montserrat, system-ui, sans-serif";
-const STICKER = { y: 1420, w: 660, h: 138, r: 42 };
+export const VERDE = "#5be33a";
+const M = "Montserrat, system-ui, sans-serif";
+export const STICKER = { y: 1420, w: 660, h: 138, r: 42 };
 const PRECIOS_Y = 1592;
 /** Pelotitas sobre el césped: x, y, radio. */
 const PELOTAS = [[128, 1742, 34], [452, 1762, 32], [507, 1784, 34], [968, 1768, 35], [742, 1846, 40]];
 
-const cargar = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+/** crossOrigin: las fotos de los torneos están en Supabase y sin esto el navegador no deja exportar el dibujo. */
+export const cargar = (src) => new Promise((ok) => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 
 const FOTO_CANCHA = "assets/fotos/cancha-flyer.webp";
 
@@ -64,12 +66,20 @@ function dibujarFondo(foto) {
   return lienzo;
 }
 
-/** Una sola foto de punta a punta, oscurecida pareja para que se lea el texto y con un toque de verde. */
-function fondoConFoto(c, foto) {
+/**
+ * Una sola foto de punta a punta, oscurecida para que se lea el texto y con un toque de verde.
+ * claro = la franja del medio queda casi sin oscurecer, para que se vea la gente.
+ * Ahí la foto va más abajo, para que el título no tape las caras; lo que falta arriba (cielo) se completa espejado.
+ */
+const BAJA = 230;
+export function fondoConFoto(c, foto, claro = false) {
   const esc = Math.max(W / foto.width, H / foto.height);
-  c.drawImage(foto, (W - foto.width * esc) / 2, (H - foto.height * esc) / 2, foto.width * esc, foto.height * esc);
+  const x = (W - foto.width * esc) / 2, alto = foto.height * esc, y = (H - alto) / 2 + (claro ? BAJA : 0);
+  c.drawImage(foto, x, y, foto.width * esc, alto);
+  if (y > 0) { c.save(); c.translate(0, 2 * y); c.scale(1, -1); c.drawImage(foto, x, y, foto.width * esc, alto); c.restore(); c.drawImage(foto, x, y, foto.width * esc, alto); }
   const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "rgba(2,8,4,.66)"); g.addColorStop(.5, "rgba(2,8,4,.7)"); g.addColorStop(1, "rgba(2,8,4,.62)");
+  const cortes = claro ? [[0, .74], [.46, .68], [.52, .15], [.68, .15], [.76, .62], [1, .74]] : [[0, .66], [.5, .7], [1, .62]];
+  cortes.forEach(([p, a]) => g.addColorStop(p, `rgba(2,8,4,${a})`));
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   const luz = c.createRadialGradient(W / 2, 270, 20, W / 2, 270, W);
   luz.addColorStop(0, "rgba(91,227,58,.24)"); luz.addColorStop(1, "rgba(91,227,58,0)");
@@ -118,7 +128,7 @@ function centrado(c, t, x, y) {
 }
 
 /** Texto centrado que se achica si no entra. inclinado = cursiva hecha a mano (la tipografía no trae cursiva). */
-function texto(c, t, y, { px, peso = 700, color = "#fff", ancho = 920, inclinado = false }) {
+export function texto(c, t, y, { px, peso = 700, color = "#fff", ancho = 920, inclinado = false }) {
   c.font = `${peso} ${px}px ${M}`;
   const mide = c.measureText(t).width;
   if (mide > ancho) { px = Math.floor(px * ancho / mide); c.font = `${peso} ${px}px ${M}`; }
@@ -128,14 +138,15 @@ function texto(c, t, y, { px, peso = 700, color = "#fff", ancho = 920, inclinado
   c.fillStyle = color; centrado(c, t, 0, 0); c.restore();
 }
 
-function dibujarSticker(c, conTexto) {
+/** El recuadro blanco para pegar el sticker "Enlace"; t = lo que dice, vacío = sin nada. */
+export function dibujarSticker(c, t) {
   const { y, w, h, r } = STICKER, x = (W - w) / 2, medio = y + h / 2;
   c.save(); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 36; c.shadowOffsetY = 10;
   c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h);
   c.fillStyle = "#fff"; c.fill(); c.restore();
-  if (!conTexto) return;
+  if (!t) return;
   c.font = `600 56px ${M}`;
-  const t = "reservá acá!", mide = c.measureText(t).width, icono = 66, bola = 33, aire = 22;
+  const mide = c.measureText(t).width, icono = 66, bola = 33, aire = 22;
   let cx = (W - (icono + aire + mide + aire + bola * 2)) / 2;
   // Ícono de eslabones
   c.save(); c.translate(cx + icono / 2, medio); c.rotate(-Math.PI / 4);
@@ -220,6 +231,6 @@ export function dibujarFlyerReservas(lienzo, { logo, fondo }, t, { stickerConTex
     if (t.frase) texto(c, t.frase, STICKER.y - 40, { px: 42, peso: 700 });
     dibujarGrilla(c, t.lista, cols, y + 26, STICKER.y - (t.frase ? 96 : 34));
   } else texto(c, t.frase || t.cierre, y + 112, { px: 50, peso: 700 });
-  dibujarSticker(c, stickerConTexto);
+  dibujarSticker(c, stickerConTexto && "reservá acá!");
   if (precios.length) dibujarPrecios(c, precios);
 }

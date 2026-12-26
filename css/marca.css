@@ -80,6 +80,8 @@ main > h1::before,
 .marca__nombre { font-weight: 900; letter-spacing: 0.06em; }
 .pestana { text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.08em; font-weight: 700; }
 .pestana svg { display: none; }
+/* Tablet: las ocho secciones entran sin cortarse */
+@media (max-width: 960px) { .pestana { padding-inline: 8px; font-size: 0.78rem; letter-spacing: 0.04em; } }
 
 /* ---------- Botones ---------- */
 .btn--primario { background: var(--degradado-verde); text-transform: uppercase; letter-spacing: 0.04em; }

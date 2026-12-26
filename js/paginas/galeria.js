@@ -4,6 +4,7 @@ import { CLUB } from "../config.js";
 import { fotosDeTorneos } from "../servicios/club.js";
 import { abrirGaleria } from "../componentes/galeria.js";
 import { htmlMiniaturas } from "../componentes/miniaturas.js";
+import { esAdmin } from "../auth.js";
 import { $, escapar, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
 
@@ -19,7 +20,7 @@ async function iniciar() {
     const delClub = (CLUB.galeria || []).map((g) => ({ src: g.src, chica: g.chica, alt: g.alt, tipo: "foto", album: "club" }));
     const todas = [...deTorneos.map((f) => ({ ...f, album: f.slug || "club" })), ...delClub];
     const albumes = new Map([["todo", { nombre: "Todo", n: todas.length }]]);
-    for (const f of deTorneos) if (f.slug && !albumes.has(f.slug)) albumes.set(f.slug, { nombre: f.torneo, n: 0 });
+    for (const f of deTorneos) if (f.slug && !albumes.has(f.slug)) albumes.set(f.slug, { nombre: f.torneo, fechas: f.fechas, n: 0 });
     for (const f of todas) if (albumes.has(f.album) && f.album !== "todo") albumes.get(f.album).n++;
     albumes.set("club", { nombre: "El club", n: todas.filter((f) => f.album === "club").length });
     let actual = albumes.has(params.get("album")) ? params.get("album") : "todo";
@@ -41,6 +42,13 @@ async function iniciar() {
       pintar();
     };
     pintar();
+    // Armar el flyer del álbum es cosa del club: los jugadores no ven el botón.
+    const compartir = $("#btn-compartir-album");
+    compartir.onclick = async () => {
+      const { abrirCompartirGaleria } = await import("../componentes/compartirGaleria.js");
+      abrirCompartirGaleria({ slug: actual, ...albumes.get(actual), fotos: actual === "todo" ? todas : todas.filter((f) => f.album === actual) });
+    };
+    esAdmin().catch(() => false).then((si) => { compartir.hidden = !si || !todas.length; });
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar la galería", reintentar: iniciar });
   }
