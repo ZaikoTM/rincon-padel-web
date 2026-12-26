@@ -21,6 +21,7 @@ const I = {
   caja: svg('<rect x="3" y="6.5" width="18" height="12" rx="2.5"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6.5 10v5M17.5 10v5"/>'),
   consumos: svg('<path d="M5 8h11v10a2.5 2.5 0 0 1-2.5 2.5h-6A2.5 2.5 0 0 1 5 18V8Z"/><path d="M16 10.5h2a2.2 2.2 0 0 1 2.2 2.2v2.1A2.2 2.2 0 0 1 18 17h-2"/><path d="M8.8 11.5v5M12.2 11.5v5"/><path d="M5 8a2.4 2.4 0 0 1 2.2-3.4 3.2 3.2 0 0 1 6 0A2.4 2.4 0 0 1 16 8"/>'),
   estadisticas: ICONOS.ranking,
+  ocupacion: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.2 4.5v15M14.8 4.5v15"/><path d="M10.5 12h3M16 17h3M5 7h2.8"/>'),
   config: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>'),
   disponibles: svg('<circle cx="9" cy="7.5" r="3"/><path d="M3.5 19c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><path d="M17.5 6v6M14.5 9h6"/>'),
   resenas: svg('<path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>'),
@@ -62,7 +63,8 @@ export const GRUPOS = [
     { tab: "difusion", texto: "Avisos y QR", ayuda: "Avisos al celu de los jugadores, links y QR", claves: "notificaciones push compartir" },
   ] },
   { titulo: "Números y ajustes", items: [
-    { tab: "estadisticas", texto: "Estadísticas", ayuda: "Ocupación y tendencias", claves: "gráficos" },
+    { tab: "ocupacion", texto: "Ocupación", ayuda: "Horas llenas, horas muertas y turnos perdidos", claves: "mapa de calor franjas libres lluvia faltazos ingreso por hora promocionar" },
+    { tab: "estadisticas", texto: "Estadísticas", ayuda: "Turnos, cobros y clientes", claves: "gráficos tendencias" },
     { tab: "informes", texto: "Informes", ayuda: "Resumen del mes, exportar e imprimir", claves: "excel csv" },
     { tab: "config", texto: "Configuración", ayuda: "Precios, horarios y avisos", claves: "tarifas seña" },
     { tab: "registro", texto: "Registro", ayuda: "Quién cambió qué", claves: "historial cambios" },

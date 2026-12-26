@@ -101,8 +101,9 @@ function abrir(tab) {
   const caja = cargar("./admin-caja.js", "pestañaCaja");
   const consumos = cargar("./admin-consumos.js", "pestañaConsumos");
   const cancelaciones = cargar("./admin-cancelaciones.js", "pestañaCancelaciones");
+  const ocupacion = cargar("./admin-ocupacion.js", "pestañaOcupacion");
   const eventos = cargar("./admin-eventos.js", "pestañaEventos");
-  ({ agenda, clientes, consumos, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, cancelaciones, estadisticas, config, registro })[tab]()
+  ({ agenda, clientes, consumos, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, cancelaciones, ocupacion, estadisticas, config, registro })[tab]()
     ?.catch?.((e) => { if (tabActual === tab) sinInternet(e); });
   function sinInternet(e) { cartelError(panel, e, { titulo: "No se pudo abrir esta sección", reintentar: () => abrir(tab) }); }
 }

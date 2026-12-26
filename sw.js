@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v63";
+const VERSION = "rp-v64";
 const ESPERA = 2500; // más que esto y se usa la copia
 
 /* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
@@ -73,6 +73,7 @@ const PANEL = [
   "/js/padel/flyerTurnos.js",
   "/js/padel/llaves.js",
   "/js/padel/mensajes.js",
+  "/js/padel/ocupacion.js",
   "/js/padel/pagos.js",
   "/js/padel/periodos.js",
   "/js/padel/ranking.js",
@@ -95,6 +96,7 @@ const PANEL = [
   "/js/paginas/admin-fotos-pagina.js",
   "/js/paginas/admin-informes.js",
   "/js/paginas/admin-jugadores.js",
+  "/js/paginas/admin-ocupacion.js",
   "/js/paginas/admin-precios-clases.js",
   "/js/paginas/admin-resenas.js",
   "/js/paginas/admin.js",
@@ -119,6 +121,7 @@ const PANEL = [
   "/js/servicios/eventos.js",
   "/js/servicios/fotosClases.js",
   "/js/servicios/jugadores.js",
+  "/js/servicios/ocupacion.js",
   "/js/servicios/planilla.js",
   "/js/servicios/preciosClases.js",
   "/js/servicios/resenas.js",
