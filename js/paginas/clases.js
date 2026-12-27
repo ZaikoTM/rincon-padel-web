@@ -23,7 +23,7 @@ $("#compartir-flyer-clases")?.addEventListener("click", async (e) => {
   } finally { b.disabled = false; }
 });
 const DIAS_VISIBLES = 14;
-const estado = { profes: [], horarios: [], profe: null, fecha: hoyAR(), agenda: {}, precios: [] };
+const estado = { esAdmin: false, profes: [], horarios: [], profe: null, fecha: hoyAR(), agenda: {}, precios: [] };
 const agendadas = (f) => (estado.agenda[f] || []).filter((c) => f !== hoyAR() || c.fin > minutosAhora());
 const minutosAhora = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Argentina/Buenos_Aires" })); return d.getHours() * 60 + d.getMinutes(); };
 
@@ -58,10 +58,39 @@ async function cargarAgenda() {
 }
 
 function avatar(p) {
-  return p.foto_url
+  const foto = p.foto_url
     ? `<img class="profe__foto" src="${escapar(p.foto_url)}" alt="${escapar(p.nombre)}" loading="lazy">`
     : `<div class="profe__foto profe__foto--inicial" aria-hidden="true">🏸</div>`;
+  if (!estado.esAdmin) return foto;
+  const texto = p.foto_url ? "Cambiar foto" : "Poner foto";
+  return `<div class="profe__marco">${foto}
+    <label class="profe__cambiar" title="${texto}">📷<input type="file" class="sr-only" accept="image/*,.heic,.heif" data-foto-profe="${p.id}" aria-label="${texto} de ${escapar(p.nombre)}"></label></div>`;
 }
+
+/* El admin puede cambiar la foto del profe desde acá: la elige, la mueve y la acerca dentro del círculo. */
+obtenerPerfil().then((perfil) => {
+  if (perfil?.rol !== "admin") return;
+  estado.esAdmin = true;
+  if (estado.profe) pintarProfes();
+}).catch(() => {});
+$("#profes").addEventListener("change", async (e) => {
+  const input = e.target.closest("[data-foto-profe]");
+  const archivo = input?.files[0];
+  if (!archivo) return;
+  input.value = "";
+  const p = estado.profes.find((x) => x.id === input.dataset.fotoProfe);
+  try {
+    const { cambiarFotoProfe } = await import("../componentes/fotoProfe.js");
+    const url = await cambiarFotoProfe(p, archivo);
+    if (!url) return;
+    p.foto_url = url;
+    pintarProfes();
+    toast("Foto del profe guardada.");
+  } catch (err) {
+    console.warn(err);
+    toast(err.message || "No se pudo guardar la foto.", "error");
+  }
+});
 
 function pintarProfes() {
   const cont = $("#profes");
@@ -85,7 +114,7 @@ function pintarProfes() {
     .join("");
   cont.onclick = async (e) => {
     const a = e.target.closest("[data-profe]");
-    if (!a || e.target.closest("a")) return;
+    if (!a || e.target.closest("a, .profe__cambiar")) return;
     estado.profe = estado.profes.find((p) => p.id === a.dataset.profe);
     await cargarAgenda();
     pintarProfes();

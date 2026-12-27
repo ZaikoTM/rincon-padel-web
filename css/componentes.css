@@ -448,7 +448,11 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .profe__foto { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 2px solid var(--verde); box-shadow: var(--verde-glow); }
 .profe__foto--inicial { display: grid; place-items: center; background: var(--superficie-2); font: 800 2rem var(--fuente-titulos); color: var(--verde); }
 .profe__cuerpo { display: grid; gap: 8px; min-width: 0; }
-@media (max-width: 420px) { .profe { grid-template-columns: 64px 1fr; } .profe__foto { width: 64px; height: 64px; } }
+.profe__marco { position: relative; width: max-content; height: max-content; }
+.profe__cambiar { position: absolute; right: -8px; bottom: -8px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: .9rem; background: var(--superficie-2); border: 2px solid var(--verde); cursor: pointer; }
+.profe__cambiar:hover, .profe__cambiar:focus-within { box-shadow: var(--verde-glow); }
+.profe__mini { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--verde); flex: none; }
+@media (max-width: 420px) { .profe { grid-template-columns: 64px 1fr; } .profe__foto { width: 64px; height: 64px; } .profe__cambiar { right: -12px; bottom: -14px; } }
 .btn--wsp { background: var(--whatsapp); color: #06270f; }
 .chip--boton { cursor: pointer; font-family: var(--fuente-texto); }
 .chip--boton:hover { background: var(--verde); color: var(--negro); }

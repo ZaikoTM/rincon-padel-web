@@ -15,7 +15,8 @@ import { servidor } from "../datos/index.js";
 import * as C from "../servicios/clases.js";
 import * as Cobros from "../servicios/cobrosClases.js";
 import { abrirCobroClase, cobrarTodo, resumenCobroClase } from "../componentes/cobroClase.js";
-import { subirImagen, subirMedio, esVideo } from "../servicios/archivos.js";
+import { cambiarFotoProfe, encuadrarFotoProfe, subirFotoProfe } from "../componentes/fotoProfe.js";
+import { subirMedio, esVideo } from "../servicios/archivos.js";
 import * as Club from "../servicios/club.js";
 import { seccionFotosPagina } from "./admin-fotos-pagina.js";
 import { listarTorneos } from "../servicios/torneos.js";
@@ -984,9 +985,9 @@ async function clases() {
   cont.innerHTML = profes.length ? profes.map((p) => {
     const hs = horarios.filter((h) => h.profesor_id === p.id).sort((a, b) => a.dia_semana - b.dia_semana || (a.hora > b.hora ? 1 : -1));
     return `<div class="tarjeta" style="display:grid;gap:10px">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3 style="margin:0">${escapar(p.nombre)}</h3>
-        <span class="item__sub">${p.whatsapp ? celularLegible(p.whatsapp) : "sin WhatsApp"} · ${p.precio_clase ? formatoPesos(p.precio_clase) : "sin precio"}${p.activo ? "" : " · OCULTO"}</span></div>
-        <div class="chips"><button class="btn btn--fantasma btn--chico" data-editar="${p.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-borrar="${p.id}">Borrar</button></div></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="display:flex;gap:12px;align-items:center">${p.foto_url ? `<img class="profe__mini" src="${escapar(p.foto_url)}" alt="">` : ""}<div><h3 style="margin:0">${escapar(p.nombre)}</h3>
+        <span class="item__sub">${p.whatsapp ? celularLegible(p.whatsapp) : "sin WhatsApp"} · ${p.precio_clase ? formatoPesos(p.precio_clase) : "sin precio"}${p.activo ? "" : " · OCULTO"}</span></div></div>
+        <div class="chips"><label class="btn btn--fantasma btn--chico" style="cursor:pointer">📷 ${p.foto_url ? "Cambiar foto" : "Poner foto"}<input type="file" class="sr-only" accept="image/*,.heic,.heif" data-foto-profe="${p.id}"></label><button class="btn btn--fantasma btn--chico" data-editar="${p.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-borrar="${p.id}">Borrar</button></div></div>
       <div class="chips">${hs.map((h) => `<span class="chip">${DIAS_SEMANA[h.dia_semana].slice(0, 3)} ${h.hora.slice(0, 5)} (${h.duracion_min}') <button class="enlace-boton" data-quitar-h="${h.id}" aria-label="Quitar">✕</button></span>`).join("") || '<span class="texto-suave">Sin horarios</span>'}</div>
       <form class="f-horario" data-profe="${p.id}">
         <div class="campo"><label>Día</label><select name="dia_semana">${DIAS_SEMANA.map((d, i) => `<option value="${i}">${d}</option>`).join("")}</select></div>
@@ -1004,6 +1005,14 @@ async function clases() {
       await C.borrarProfe(b.dataset.borrar); clases();
     } else if (b.dataset.quitarH) { await C.borrarHorarioClase(b.dataset.quitarH); clases(); }
   };
+  cont.querySelectorAll("[data-foto-profe]").forEach((i) => (i.onchange = async () => {
+    const archivo = i.files[0];
+    i.value = "";
+    if (!archivo) return;
+    try {
+      if (await cambiarFotoProfe(profes.find((p) => p.id === i.dataset.fotoProfe), archivo)) { toast("Foto del profe guardada."); clases(); }
+    } catch (err) { console.warn(err); toast(err.message || "No se pudo guardar la foto.", "error"); }
+  }));
   cont.querySelectorAll(".f-horario").forEach((f) => f.addEventListener("submit", (e) => {
     e.preventDefault();
     const d = datosFormulario(f);
@@ -1291,23 +1300,39 @@ function formProfe(p = {}) {
       <div class="campo"><label>Nombre</label><input name="nombre" required value="${escapar(p.nombre || "")}"></div>
       <div class="campo"><label>WhatsApp</label><input name="whatsapp" type="tel" value="${escapar(celularLegible(p.whatsapp) || "")}"></div>
       <div class="campo"><label>Foto del profe</label>
-        ${p.foto_url ? `<img src="${escapar(p.foto_url)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover">` : ""}
-        <input name="foto" type="file" accept="image/*,.heic,.heif"></div>
+        <img class="profe__mini" id="pf-vista" src="${escapar(p.foto_url || "")}" alt="" ${p.foto_url ? "" : "hidden"}>
+        <input name="foto" type="file" accept="image/*,.heic,.heif">
+        <small class="texto-suave">Al elegirla podés moverla y acercarla dentro del círculo.</small>
+        ${p.foto_url ? '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="sin_foto"> Quitar la foto</label>' : ""}</div>
       <div class="campo"><label>Precio por clase ($)</label><input name="precio_clase" type="number" min="0" step="500" value="${p.precio_clase || ""}"></div>
       <div class="campo"><label>Descripción</label><textarea name="descripcion" rows="3">${escapar(p.descripcion || "")}</textarea></div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="activo" ${p.activo === false ? "" : "checked"}> Visible en la web</label>
       <button class="btn btn--primario btn--bloque" type="submit">Guardar</button></form>`,
   });
   const f = m.nodo.querySelector("#f-profe");
+  let recorte = null;
+  f.foto.onchange = async () => {
+    const archivo = f.foto.files[0];
+    f.foto.value = "";
+    if (!archivo) return;
+    try {
+      const blob = await encuadrarFotoProfe(archivo);
+      if (!blob) return;
+      recorte = blob;
+      if (f.sin_foto) f.sin_foto.checked = false;
+      const vista = f.querySelector("#pf-vista");
+      vista.src = URL.createObjectURL(blob);
+      vista.hidden = false;
+    } catch (err) { console.warn(err); toast(err.message || "No se pudo abrir la foto.", "error"); }
+  };
   f.onsubmit = (e) => {
     e.preventDefault();
     const d = datosFormulario(f);
     const w = d.whatsapp ? normalizarCelular(d.whatsapp) : null;
     if (d.whatsapp && !w) return toast("Revisá el WhatsApp.", "error");
     conBoton(e.submitter, async () => {
-      const archivo = f.foto.files[0];
-      const foto_url = archivo ? await subirImagen(archivo, "profes", { maximo: 600 }) : p.foto_url || "";
-      delete d.foto;
+      const foto_url = d.sin_foto ? "" : recorte ? await subirFotoProfe(recorte) : p.foto_url || "";
+      delete d.foto; delete d.sin_foto;
       await C.guardarProfe({ ...p, ...d, foto_url, whatsapp: w, activo: !!d.activo });
       m.cerrar();
       clases();
