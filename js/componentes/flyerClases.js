@@ -239,11 +239,7 @@ function llamada(g, y, texto, whatsapp) {
 /* ---------- modelos ---------- */
 function modeloClases(g, { precios, profe }) {
   let y = titulo(g, { etiqueta: "VILLAGUAY · ENTRE RÍOS", fuerte: "CLASES", liviano: "DE PÁDEL" }, 390) + 62;
-  g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
-  const sub = `con el ${profe.nombre}`;
-  ajustar(g, sub, 860, 44, 500); g.fillText(sub, ANCHO / 2, y);
-  g.restore();
-  lineaLuz(g, ANCHO / 2, y + 40, 760);
+  lineaLuz(g, ANCHO / 2, y, 760);
 
   const adultos = precios.filter((p) => p.grupo === "adultos" && p.precio > 0);
   const items = [
@@ -277,11 +273,7 @@ function modeloClases(g, { precios, profe }) {
 
 function modeloAdultos(g, { precios, profe }) {
   let y = titulo(g, { etiqueta: "PRECIOS POR CLASE", fuerte: "CLASES", liviano: "ADULTOS" }, 390) + 58;
-  g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
-  const sub = `con el ${profe.nombre}`;
-  ajustar(g, sub, 860, 44, 500); g.fillText(sub, ANCHO / 2, y);
-  g.restore();
-  lineaLuz(g, ANCHO / 2, y + 36, 760);
+  lineaLuz(g, ANCHO / 2, y, 760);
 
   const lista = precios.filter((p) => p.grupo === "adultos").slice(0, 4);
   const alto = lista.length > 3 ? 160 : 180, sep = 22;
@@ -310,11 +302,7 @@ function modeloAdultos(g, { precios, profe }) {
 
 function modeloNinos(g, { precios, profe }) {
   let y = titulo(g, { etiqueta: "CLASES PARA CHICOS", fuerte: "PACK", liviano: "NIÑOS" }, 390) + 62;
-  g.save(); g.textAlign = "center"; g.fillStyle = "#fff";
-  const sub = `con el ${profe.nombre}`;
-  ajustar(g, sub, 860, 44, 500); g.fillText(sub, ANCHO / 2, y);
-  g.restore();
-  lineaLuz(g, ANCHO / 2, y + 36, 760);
+  lineaLuz(g, ANCHO / 2, y, 760);
 
   const ninos = precios.filter((p) => p.grupo === "ninos");
   const pack = ninos.find((p) => /pack|mes/i.test(`${p.nombre} ${p.unidad || ""}`)) || ninos[0];
@@ -352,7 +340,7 @@ function modeloNinos(g, { precios, profe }) {
     g.restore();
     ty += h + 24;
   }
-  llamada(g, ty + 26, "¡ANOTALOS YA!", profe.whatsapp);
+  llamada(g, ty + 26, "¡RESERVÁ SU LUGAR!", profe.whatsapp);
 }
 
 /**
@@ -367,8 +355,7 @@ export async function dibujarFlyerClase(modelo, datos) {
     !fotoSrc ? null : (fotoSrc instanceof ImageBitmap ? fotoSrc : bitmapDe(fotoSrc).catch(() => null)),
     bitmapDe(datos.logo || "assets/logo.png").catch(() => null),
   ]);
-  const profe = { nombre: datos.profe?.nombre || "Profe Augusto", whatsapp: datos.profe?.whatsapp || WHATSAPP_CLUB };
-  if (!/profe/i.test(profe.nombre)) profe.nombre = `Profe ${profe.nombre.split(" ")[0]}`;
+  const profe = { whatsapp: datos.profe?.whatsapp || WHATSAPP_CLUB };
   const precios = (datos.precios || []).map((p) => ({ ...p, precio: Number(p.precio) || 0 }));
   const c = document.createElement("canvas");
   c.width = ANCHO; c.height = ALTO;
