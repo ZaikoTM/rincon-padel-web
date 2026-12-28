@@ -71,6 +71,11 @@ function avatar(p) {
 obtenerPerfil().then((perfil) => {
   if (perfil?.rol !== "admin") return;
   estado.esAdmin = true;
+  // El flyer con las clases ocupadas y libres del día es para el club.
+  const b = $("#compartir-dia-clases");
+  b.hidden = false;
+  b.onclick = () => import("../componentes/compartirClases.js").then((m) => m.abrirCompartirClases({ fecha: estado.fecha }))
+    .catch((err) => { console.warn(err); toast("No pudimos abrir el flyer. Probá de nuevo.", "error"); });
   if (estado.profe) pintarProfes();
 }).catch(() => {});
 $("#profes").addEventListener("change", async (e) => {

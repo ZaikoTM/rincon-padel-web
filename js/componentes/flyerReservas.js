@@ -166,12 +166,12 @@ export function dibujarSticker(c, t) {
  * si la última fila tiene menos horarios, se ensanchan hasta ocupar todo el renglón.
  * Libres: verde con número negro. Ocupados: apagados y tachados. Ratos ("19:00 a 20:30"): blancos, el verde queda para lo libre.
  */
-function dibujarGrilla(c, lista, cols, y0, y1) {
+export function dibujarGrilla(c, lista, cols, y0, y1) {
   const filas = Math.ceil(lista.length / cols), rangos = lista[0].texto.length > 5;
   const alto = Math.min(rangos ? 124 : 120, (y1 - y0) / filas), aire = Math.min(16, alto * .16);
-  const paso = rangos ? (cols === 1 ? 600 : 468) : Math.min(260, 944 / cols);
+  const paso = rangos ? (cols === 1 ? 600 : cols === 2 ? 468 : 944 / cols) : Math.min(260, 944 / cols);
   const sep = cols > 4 ? 12 : 16, h = alto - aire, radio = Math.min(20, h * .26);
-  const px = Math.floor(Math.min(rangos ? 58 : 64, h * .7, rangos ? 58 : (paso - sep) * .29));
+  const px = Math.floor(Math.min(rangos ? 58 : 64, h * .7, (paso - sep) * (rangos ? .13 : .29)));
   const arriba = y0 + (y1 - y0 - filas * alto) / 2;
   lista.forEach(({ texto: hora, libre }, i) => {
     const fila = Math.floor(i / cols), enFila = Math.min(cols, lista.length - fila * cols);

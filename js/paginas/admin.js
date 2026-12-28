@@ -958,7 +958,7 @@ async function pintarPublicaciones(torneos) {
 async function clases() {
   panel.innerHTML = `
     <section>
-      <div class="seccion__titulo"><h2>Clases programadas</h2></div>
+      <div class="seccion__titulo"><h2>Clases programadas</h2><button class="btn btn--secundario btn--chico" id="cl-compartir">📲 Flyer del día</button></div>
       <p class="texto-suave">Clases ya confirmadas en un día y horario. Ocupan la cancha: en Turnos ese horario aparece ocupado.</p>
       <button class="btn btn--primario btn--bloque btn--grande" id="cl-cargar">+ Cargar clases</button>
       <div id="cl-lista" class="lista" style="margin-top:12px"></div>
@@ -977,6 +977,7 @@ async function clases() {
   import("./admin-flyers-clases.js").then((m) => m.seccionFlyersClases($("#ff-seccion"))).catch((e) => console.warn(e));
   $("#pr-nuevo").onclick = () => formProfe();
   $("#cl-cargar").onclick = () => formCargarClases();
+  $("#cl-compartir").onclick = () => import("../componentes/compartirClases.js").then((m) => m.abrirCompartirClases());
   pintarClasesProgramadas();
   $("#cl-antes").ontoggle = (e) => { if (e.currentTarget.open) pintarClasesAnteriores(); };
   const cont = $("#pr-lista");
