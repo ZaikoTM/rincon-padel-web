@@ -9,7 +9,7 @@
   --verde-neon: #6dff45;
   --verde-linea: rgba(91, 227, 58, 0.16);
   --degradado-verde: linear-gradient(135deg, #7cff55 0%, #5be33a 45%, #2fa516 100%);
-  --altura-barra: 66px;
+  --altura-barra: 0px; /* ya no hay barra de abajo en el celular: el menú es lateral (.cajon) */
 }
 
 /* ---------- Fondo: glow + líneas de cancha muy sutiles ---------- */
@@ -293,39 +293,9 @@ a.tarjeta:hover, .torneo-card:hover { border-color: rgba(91, 227, 58, 0.55); box
 .footer__links a:hover { border-color: var(--verde); color: var(--verde); }
 .footer__links svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
 
-/* ---------- Barra inferior tipo app (celular) ---------- */
-.barra-app { display: none; }
+/* ---------- Celular: el menú de arriba pasa al menú lateral ---------- */
 @media (max-width: 720px) {
   .header .pestanas { display: none; }
-  .barra-app {
-    display: grid;
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    z-index: 70;
-    height: calc(var(--altura-barra) + env(safe-area-inset-bottom));
-    padding-bottom: env(safe-area-inset-bottom);
-    background: rgba(8, 8, 8, 0.94);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-top: 1px solid #1f1f1f;
-  }
-  .barra-app::before {
-    content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(91, 227, 58, 0.6), transparent);
-  }
-  .barra-app a {
-    position: relative;
-    display: grid; place-items: center; align-content: center; gap: 3px;
-    color: #7a7a7a; text-decoration: none !important;
-    font: 700 clamp(0.48rem, 2.35vw, 0.62rem) var(--fuente-titulos); text-transform: uppercase; letter-spacing: 0.01em;
-  }
-  .barra-app svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .barra-app a[aria-current="page"] { color: var(--verde); }
-  .barra-app a[aria-current="page"] svg { filter: drop-shadow(0 0 6px rgba(91, 227, 58, 0.7)); }
-  .barra-app a[aria-current="page"]::before {
-    content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px;
-    background: var(--verde); box-shadow: var(--verde-glow);
-  }
   body { padding-bottom: calc(var(--altura-barra) + env(safe-area-inset-bottom)); }
   .wsp-flotante { bottom: calc(var(--altura-barra) + 14px + env(safe-area-inset-bottom)); }
   .toasts { bottom: calc(var(--altura-barra) + 14px + env(safe-area-inset-bottom)); }
@@ -1216,11 +1186,7 @@ main section[id] { scroll-margin-top: 90px; }
 .header__cuenta:hover, .header__ig:hover, .header__panel:hover { transform: translateY(-2px); box-shadow: 0 0 14px rgba(91,227,58,.35); border-color: var(--verde); }
 .header__ig:hover svg { stroke: var(--verde); }
 /* Barra de abajo en el celular: el ícono salta al tocar */
-.barra-app a svg { transition: transform .25s cubic-bezier(.3,1.8,.5,1), filter .2s; }
-.barra-app a:active svg { transform: scale(.85); }
-.barra-app a[aria-current="page"] svg { animation: icono-activo .5s cubic-bezier(.3,1.8,.5,1) both; }
 @keyframes icono-activo { from { transform: scale(.6) translateY(4px); } }
-@media (hover: hover) { .barra-app a:hover svg { transform: translateY(-3px); } .barra-app a:hover { color: #cfcfcf; } }
 .footer__links a { transition: border-color .2s, color .2s, transform .2s; }
 .footer__links a:hover { transform: translateY(-2px); }
 
@@ -2328,8 +2294,6 @@ main.contenedor > .volver:first-child { margin-top: 0; }
   .chip-btn, .rk-chip, .subpestanas button, .segmentado button { min-height: 38px; }
   .btn-link, .servicio__link, .enlace-boton, .seccion__titulo > a:not(.btn), .pie-legal a { padding-block: 8px; }
 }
-.barra-app a { color: #9a9a9a; }
-.barra-app a:focus-visible { outline-offset: -3px; }
 /* Asistente: se corre mientras se baja en el celular */
 .asistente-boton--listo { animation: none; }
 @media (max-width: 720px) { .asistente-boton--listo.asistente-boton--corrido:not(:focus-visible) { transform: translateY(calc(var(--altura-barra) + 80px)); opacity: 0; pointer-events: none; transition: transform .28s ease-in, opacity .2s; } }
@@ -2337,11 +2301,10 @@ main.contenedor > .volver:first-child { margin-top: 0; }
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
   .header { view-transition-name: rp-encabezado; }
-  .barra-app { view-transition-name: rp-barra; }
-  ::view-transition-group(rp-encabezado), ::view-transition-group(rp-barra) { z-index: 2; }
+  ::view-transition-group(rp-encabezado) { z-index: 2; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
-  ::view-transition-old(rp-encabezado), ::view-transition-old(rp-barra) { display: none; }
-  ::view-transition-new(rp-encabezado), ::view-transition-new(rp-barra) { animation: none; }
+  ::view-transition-old(rp-encabezado) { display: none; }
+  ::view-transition-new(rp-encabezado) { animation: none; }
 }
 
 /* ---------- Íconos, fotos y detalles (los emojis se dibujan con assets/fuentes/iconos.woff2) ---------- */
@@ -2589,28 +2552,42 @@ main.contenedor > .volver:first-child { margin-top: 0; }
 @media (max-width: 460px) { .oc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- Menú lateral del celular (js/cabecera.js) ---------- */
-.barra-app a, .barra-app button { font-size: clamp(.6rem, 2.9vw, .7rem); }
-.barra-app button {
-  position: relative; display: grid; place-items: center; align-content: center; gap: 3px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: #9a9a9a; font-family: var(--fuente-titulos); font-weight: 700; text-transform: uppercase; letter-spacing: .01em;
+.header__menu, .header__reservar { display: none; }
+@media (max-width: 720px) {
+  .header__fila { padding-bottom: 10px; }
+  .header__fila { gap: 8px; }
+  .header__fila .marca { margin-right: auto; }
+  .header__nombre { display: none; }
+  .marca__nombre { display: grid; font-size: 1rem; line-height: 1.1; }
+  .header__menu { display: grid; place-items: center; flex: none; width: 48px; height: 48px; margin: -4px -4px -4px -10px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--texto); cursor: pointer; }
+  .header__menu svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .header__menu:active { background: var(--superficie-2); }
+  .header__reservar { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--degradado-verde); color: var(--negro) !important; font: 800 .82rem var(--fuente-titulos); text-transform: uppercase; text-decoration: none !important; }
+  .header__reservar[aria-current] { display: none; }
+  /* "Ingresar", Instagram e "Instalar" pasan al menú; con sesión queda la foto */
+  .header__ig, .header__instalar, .header__cuenta:not(:has(.avatar)) { display: none; }
+  .header:has(#btn-panel:not(.oculto)) .header__reservar { display: none; }
 }
-.barra-app__menu--activo { color: var(--verde) !important; }
-.barra-app button:focus-visible { outline-offset: -3px; }
+@media (max-width: 480px) { .header:has(#btn-panel:not(.oculto)) .marca__nombre { display: none; } }
+@media (max-width: 380px) { .header:has(.header__cuenta .avatar):has(.header__reservar:not([aria-current])) .marca__nombre { display: none; } }
 .cajon {
-  position: fixed; inset: 0 0 0 auto; margin: 0; width: min(80vw, 320px); height: 100dvh; max-height: none; max-width: none;
+  position: fixed; inset: 0 auto 0 0; margin: 0; width: min(82vw, 330px); height: 100dvh; max-height: none; max-width: none;
   padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
-  background: #0d0d0d; color: var(--texto); border: 0; border-left: 1px solid rgba(91, 227, 58, .35);
+  background: #0d0d0d; color: var(--texto); border: 0; border-right: 1px solid rgba(91, 227, 58, .35);
   overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; transition: transform .18s ease-out;
 }
 .cajon[open] { display: flex; flex-direction: column; animation: cajon-entra .22s cubic-bezier(.2, .8, .3, 1); }
 .cajon::backdrop { background: rgba(0, 0, 0, .65); animation: cajon-fondo .2s; }
-@keyframes cajon-entra { from { transform: translateX(100%); } }
+@keyframes cajon-entra { from { transform: translateX(-100%); } }
+.cajon--sale::backdrop { background: transparent; transition: background .18s; }
+html:has(.cajon[open]) { overflow: hidden; } /* la página de atrás no se mueve */
 @keyframes cajon-fondo { from { opacity: 0; } }
 .cajon__arriba { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; font: 900 1rem var(--fuente-titulos); text-transform: uppercase; letter-spacing: .06em; }
-.cajon__cerrar { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--texto-suave); font-size: 1.1rem; cursor: pointer; }
-.cajon a { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 12px; border-radius: 12px; color: var(--texto); font-weight: 600; text-decoration: none !important; }
+.cajon__cerrar { width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; color: var(--texto-suave); font-size: 1.1rem; cursor: pointer; }
+.cajon a { display: flex; align-items: center; gap: 16px; min-height: 52px; padding: 0 14px; font-size: 1.05rem; -webkit-tap-highlight-color: transparent; touch-action: manipulation; border-radius: 12px; color: var(--texto); font-weight: 600; text-decoration: none !important; }
 .cajon a:active { background: var(--superficie-2); }
 .cajon a[aria-current="page"] { color: var(--verde); background: rgba(91, 227, 58, .1); }
-.cajon a svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.cajon a svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.cajon a[hidden] { display: none; }
 .cajon__abajo { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borde); }
 @media (prefers-reduced-motion: reduce) { .cajon, .cajon[open], .cajon::backdrop { animation: none; transition: none; } }

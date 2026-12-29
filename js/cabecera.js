@@ -1,6 +1,6 @@
 /**
  * RINCÓN PÁDEL — cabecera.js
- * Dibuja el encabezado y la barra de abajo apenas se abre la página, antes de que baje el resto del código:
+ * Dibuja el encabezado y el menú lateral del celular apenas se abre la página, antes de que baje el resto del código:
  * así no desaparecen ni saltan al pasar de una sección a otra. Después nav.js les suma la cuenta y el panel.
  * Es un script común (no módulo) y va pegado a <div id="header"></div>. Los íconos son los de componentes/iconos.js
  * (tests/cabecera.test.js avisa si quedan distintos).
@@ -18,6 +18,7 @@
     instagram: icono('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/>'),
     club: icono('<path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/><path d="M12 5V2.5l3 1.2-3 1.3"/>'),
     foto: icono('<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M8.5 6 10 4h4l1.5 2"/><circle cx="12" cy="13" r="3.5"/>'),
+    instalar: icono('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
     menu: icono('<path d="M4 7h16M4 12h16M4 17h16"/>'),
     jugar: icono('<circle cx="9.5" cy="8" r="4"/><path d="M2.5 20.5c.8-4 3.4-6 7-6s6.2 2 7 6"/><path d="M19 7v6M16 10h6"/>'),
     calendario: icono('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01"/>'),
@@ -35,13 +36,7 @@
     { href: "club.html", texto: "El club" },
     { href: "galeria.html", texto: "Galería" },
   ];
-  const BARRA = [
-    { href: "index.html", texto: "Inicio", icono: "inicio" },
-    { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "disponibles.html", "alquiler-cancha-padel-villaguay.html"] },
-    { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html"] },
-    { href: "clases.html", texto: "Clases", icono: "clases" },
-  ];
-  // Menú lateral del celular: todas las secciones. Se abre con el botón "Menú" de la barra de abajo.
+  // Menú lateral del celular: todas las secciones. Se abre con el botón de las tres rayas, arriba a la izquierda.
   const CAJON = [
     { href: "index.html", texto: "Inicio", icono: "inicio" },
     { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "alquiler-cancha-padel-villaguay.html"] },
@@ -64,13 +59,10 @@
     conPanel = conSesion && localStorage.getItem("rp-con-panel") === "1";
   } catch {}
 
-  const enBarra = BARRA.some((t) => marca(t));
-  const enCajon = !enBarra && CAJON.some((t) => marca(t));
-
-  // Los lugares de la barra van acá y no en marca.css para que la cantidad de lugares siempre coincida con BARRA (más el botón Menú).
   lugar.outerHTML = `
     <header class="header">
       <div class="contenedor header__fila">
+        <button class="header__menu" type="button" aria-haspopup="dialog" aria-label="Abrir el menú">${I.menu}</button>
         <a class="marca" href="index.html" aria-label="Rincón Pádel - inicio">
           <img src="assets/logo-chico.webp" alt="" width="44" height="44">
           <span class="marca__nombre">RINCÓN <span>PÁDEL</span></span>
@@ -79,6 +71,7 @@
           <button class="header__instalar" type="button" data-instalar hidden aria-label="Instalar la app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>App</span></button>
           <a class="header__ig" href="https://www.instagram.com/rinconpadel.vg/" target="_blank" rel="noopener" aria-label="Instagram de Rincón Pádel">${I.instagram}</a>
           <a class="header__panel ${conPanel ? "" : "oculto"}" id="btn-panel" href="admin.html">Panel</a>
+          <a class="header__reservar" href="turnos.html" ${marca(PESTANAS.find((t) => t.href === "turnos.html"))}>Reservar</a>
           ${conSesion
             ? '<a class="header__cuenta" id="btn-cuenta" href="mi-cuenta.html" aria-label="Mi cuenta"><span class="avatar avatar--espera" aria-hidden="true"></span></a>'
             : '<a class="header__cuenta" id="btn-cuenta" href="login.html">Ingresar</a>'}
@@ -88,56 +81,67 @@
         ${PESTANAS.map((t) => `<a class="pestana" href="${t.href}" ${marca(t)}>${t.texto}</a>`).join("")}
       </nav>
     </header>
-    <nav class="barra-app" aria-label="Secciones" style="grid-template-columns:repeat(${BARRA.length + 1},1fr)">
-      ${BARRA.map((t) => `<a href="${t.href}" ${marca(t)}>${I[t.icono]}<span>${t.texto}</span></a>`).join("")}
-      <button type="button" class="barra-app__menu ${enCajon ? "barra-app__menu--activo" : ""}" aria-haspopup="dialog" aria-label="Abrir el menú con todas las secciones">${I.menu}<span>Menú</span></button>
-    </nav>
     <dialog class="cajon" aria-label="Menú">
       <div class="cajon__arriba"><strong>Menú</strong><button type="button" class="cajon__cerrar" aria-label="Cerrar el menú">✕</button></div>
       <nav aria-label="Todas las secciones">
         ${CAJON.map((t) => `<a href="${t.href}" ${marca(t)}>${I[t.icono]}<span>${t.texto}</span></a>`).join("")}
       </nav>
       <div class="cajon__abajo">
-        <a href="${conSesion ? "mi-cuenta.html" : "login.html"}">${I.cuenta}<span>${conSesion ? "Mi cuenta" : "Ingresar"}</span></a>
+        <a data-cuenta href="${conSesion ? "mi-cuenta.html" : "login.html"}">${I.cuenta}<span>${conSesion ? "Mi cuenta" : "Ingresar"}</span></a>
         <a href="https://www.instagram.com/rinconpadel.vg/" target="_blank" rel="noopener">${I.instagram}<span>Instagram</span></a>
+        <a href="#" data-instalar hidden>${I.instalar}<span>Instalar la app</span></a>
       </div>
     </dialog>`;
 
-  // Se cierra con la ✕, tocando afuera, deslizando hacia la derecha, con "Atrás" o al elegir una sección.
+  // Se cierra con la ✕, tocando afuera, deslizando hacia la izquierda, con "Atrás" o al elegir una sección.
   const cajon = document.querySelector(".cajon");
   let olvidar = null;
-  const cerrarCajon = () => {
-    if (!cajon.open) return;
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+  const terminar = () => {
+    cajon.classList.remove("cajon--sale");
+    cajon.style.transform = "";
+    if (cajon.open) cajon.close();
+  };
+  /** Sale deslizándose desde donde esté (también si lo venían arrastrando). alInstante: al ir a otra sección. */
+  const cerrarCajon = (alInstante) => {
+    if (!cajon.open || cajon.classList.contains("cajon--sale")) return;
     olvidar?.();
     olvidar = null;
-    cajon.style.transform = "";
-    cajon.close();
+    if (alInstante === true || quieto.matches || !cajon.animate) return terminar();
+    cajon.classList.add("cajon--sale");
+    const desde = cajon.style.transform || "translateX(0)";
+    cajon.animate([{ transform: desde }, { transform: "translateX(-100%)" }], { duration: 180, easing: "ease-in", fill: "forwards" })
+      .finished.catch(() => {}).then(() => { terminar(); cajon.getAnimations().forEach((a) => a.cancel()); });
   };
-  document.querySelector(".barra-app__menu").addEventListener("click", () => {
+  document.querySelector(".header__menu").addEventListener("click", () => {
     if (cajon.open) return;
     cajon.showModal();
-    import("./atras.js").then((m) => { if (cajon.open && !olvidar) olvidar = m.alAbrirVentana(cerrarCajon); }).catch(() => {});
+    import("./atras.js").then((m) => { if (cajon.open && !olvidar) olvidar = m.alAbrirVentana(() => cerrarCajon()); }).catch(() => {});
   });
   cajon.addEventListener("cancel", (e) => { e.preventDefault(); cerrarCajon(); });
-  cajon.addEventListener("click", (e) => { if (e.target === cajon || e.target.closest("a, .cajon__cerrar")) cerrarCajon(); });
+  cajon.addEventListener("click", (e) => { if (e.target === cajon && e.clientX < cajon.getBoundingClientRect().right) return; // el borde del propio menú
+    if (e.target.closest("a")) cerrarCajon(true);
+    else if (e.target === cajon || e.target.closest(".cajon__cerrar")) cerrarCajon();
+  });
   // Si se agranda la pantalla (girar una tablet), el menú de arriba lo reemplaza.
-  matchMedia("(min-width: 721px)").addEventListener?.("change", (e) => { if (e.matches) cerrarCajon(); });
+  matchMedia("(min-width: 721px)").addEventListener?.("change", (e) => { if (e.matches) cerrarCajon(true); });
   let x0 = null, y0 = 0, corrido = 0;
   cajon.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; corrido = 0; }, { passive: true });
   cajon.addEventListener("touchmove", (e) => {
     if (x0 === null) return;
     const dx = e.touches[0].clientX - x0, dy = Math.abs(e.touches[0].clientY - y0);
     if (!corrido && dy > Math.abs(dx)) { x0 = null; return; } // está bajando por la lista
-    corrido = Math.max(0, dx);
+    corrido = Math.min(0, dx);
+    cajon.style.transition = "none"; // pegado al dedo
     cajon.style.transform = corrido ? `translateX(${corrido}px)` : "";
   }, { passive: true });
-  const soltar = () => { x0 = null; if (corrido > 70) cerrarCajon(); else cajon.style.transform = ""; corrido = 0; };
+  const soltar = () => { x0 = null; cajon.style.transition = ""; if (corrido < -60) cerrarCajon(); else cajon.style.transform = ""; corrido = 0; };
   cajon.addEventListener("touchend", soltar);
   cajon.addEventListener("touchcancel", soltar);
 
   // Tocar la sección en la que ya estás: sube al principio en vez de cargar todo de nuevo.
   document.addEventListener("click", (e) => {
-    const a = e.target.closest?.(".pestana, .barra-app a, .cajon nav a, .marca");
+    const a = e.target.closest?.(".pestana, .cajon nav a, .marca");
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.getAttribute("href") !== actual || location.search || scrollY < 40) return;
     e.preventDefault();
     scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -149,7 +153,7 @@
     const s = document.createElement("script");
     s.type = "speculationrules";
     s.textContent = JSON.stringify({ prefetch: [{
-      where: { selector_matches: '.pestana:not([aria-current]), .barra-app a:not([aria-current]), .cajon nav a:not([aria-current])' },
+      where: { selector_matches: '.pestana:not([aria-current]), .cajon nav a:not([aria-current])' },
       eagerness: matchMedia("(hover: hover)").matches ? "moderate" : "conservative",
     }] });
     document.head.append(s);

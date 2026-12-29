@@ -29,7 +29,7 @@ export async function montarLayout() {
   montarBotonAsistente();
   const actual = paginaActual();
   montarVolver(actual);
-  // El encabezado y la barra de abajo ya los dibujó js/cabecera.js al abrir la página.
+  // El encabezado y el menú lateral ya los dibujó js/cabecera.js al abrir la página.
   if (document.getElementById("header")) await import("./cabecera.js");
   if (esDemo) document.querySelector(".header")?.insertAdjacentHTML("beforebegin", `<div class="banda-demo">Modo demo: los datos se guardan solo en este navegador. <a href="login.html#demo">Probar como admin</a></div>`);
 
@@ -101,6 +101,8 @@ function sinCuenta(btn) {
   btn.href = "login.html";
   btn.removeAttribute("aria-label");
   btn.textContent = "Ingresar";
+  const enMenu = document.querySelector(".cajon [data-cuenta]");
+  if (enMenu) { enMenu.href = "login.html"; enMenu.querySelector("span").textContent = "Ingresar"; }
 }
 
 /** Menú del usuario (arriba a la derecha): perfil, reservas, panel y cerrar sesión. */
