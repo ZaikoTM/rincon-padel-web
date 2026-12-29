@@ -11,8 +11,6 @@ export function htmlMiniaturas(lista, desde = 0) {
       ${esVideo(f)
         ? `<video src="${escapar(f.src)}#t=0.5" muted playsinline preload="metadata"></video><span class="galeria-grid__play"><span>▶</span></span>`
         : `<img src="${escapar(f.chica || f.src)}" alt="${escapar(f.alt || "")}" loading="lazy" decoding="async">`}
-      ${f.titulo
-        ? `<span class="galeria-grid__ficha"><strong>${escapar(f.titulo)}</strong><small>${escapar(f.bajada || "")}</small></span>`
-        : f.partido || f.torneo ? `<span class="galeria-grid__pie">${escapar(f.partido || f.torneo)}</span>` : ""}
+      ${f.partido ? `<span class="galeria-grid__pie">${escapar(f.partido)}</span>` : ""}
     </button>`).join("")}</div>`;
 }

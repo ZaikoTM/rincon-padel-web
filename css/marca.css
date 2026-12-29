@@ -1168,22 +1168,33 @@ main section[id] { scroll-margin-top: 90px; }
 .galeria-grid__pie { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 10px 9px; font: 700 .78rem/1.25 var(--fuente-texto); color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.88)); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .galeria-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; } .galeria-grid__item { border-radius: 8px; } .galeria-grid__pie { display: none; } }
 
-/* Galería: cada torneo con su título, y fotos con nombre y fecha */
-.galeria-album { margin-top: 22px; }
-.galeria-album + .galeria-album { margin-top: 36px; }
-.galeria-album__titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--borde); font: 800 clamp(1.05rem, .9rem + .8vw, 1.4rem)/1.2 var(--fuente-titulos); letter-spacing: -.01em; text-transform: uppercase; }
-.galeria-album__titulo small { flex: none; font: 600 .8rem var(--fuente-texto); letter-spacing: 0; text-transform: none; color: var(--verde); }
-.galeria-grid--fichas { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
-.galeria-grid--fichas .galeria-grid__item { aspect-ratio: 4 / 3; border-radius: 16px; }
-.galeria-grid__ficha { position: absolute; inset: auto 0 0; display: grid; gap: 3px; padding: 44px 14px 12px; text-align: left; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .55) 45%, rgba(0, 0, 0, .9)); pointer-events: none; }
-.galeria-grid__ficha strong { font: 800 1.08rem/1.15 var(--fuente-titulos); letter-spacing: -.01em; text-transform: uppercase; }
-.galeria-grid__ficha small { font: 600 .82rem/1.25 var(--fuente-texto); color: #8df574; }
+/* Galería: portadas de los álbumes */
+.album-tapas { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.album-tapa { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: #111; color: #fff; text-decoration: none; box-shadow: 0 0 0 1px var(--borde); animation: subir .35s ease both; transition: box-shadow .2s; }
+.album-tapa img, .album-tapa video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+.album-tapa:hover { box-shadow: 0 0 0 2px var(--verde), 0 12px 30px rgba(0, 0, 0, .5); }
+.album-tapa:hover img, .album-tapa:hover video { transform: scale(1.05); }
+.album-tapa:focus-visible { outline: 3px solid var(--verde); outline-offset: 3px; }
+.album-tapa__pie { position: absolute; inset: auto 0 0; display: grid; gap: 4px; padding: 54px 16px 14px; background: linear-gradient(transparent, rgba(0, 0, 0, .6) 45%, rgba(0, 0, 0, .92)); }
+.album-tapa__pie strong { font: 800 1.15rem/1.15 var(--fuente-titulos); letter-spacing: -.01em; text-transform: uppercase; text-wrap: balance; }
+.album-tapa__pie small { font: 600 .86rem/1.25 var(--fuente-texto); color: #8df574; }
+.album-tapa__cantidad { position: absolute; top: 10px; right: 10px; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .72); font: 700 .76rem/1 var(--fuente-texto); }
+.album-cabecera { margin: 6px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--borde); }
+.album-cabecera h2 { margin: 0; font: 800 clamp(1.3rem, 1rem + 1.6vw, 2rem)/1.15 var(--fuente-titulos); letter-spacing: -.02em; text-transform: uppercase; }
+.album-cabecera p { margin: 6px 0 0; font: 600 .95rem var(--fuente-texto); color: var(--verde); }
+.album-dia { margin: 26px 0 10px; font: 700 1.02rem var(--fuente-titulos); }
+.albumes:empty { display: none; }
+.galeria-grid--fichas { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.galeria-grid--fichas .galeria-grid__item { aspect-ratio: 4 / 3; }
 @media (max-width: 560px) {
-  .galeria-grid--fichas { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .galeria-grid--fichas .galeria-grid__item { aspect-ratio: 1; border-radius: 12px; }
-  .galeria-grid__ficha { padding: 34px 10px 9px; }
-  .galeria-grid__ficha strong { font-size: .86rem; }
-  .galeria-grid__ficha small { font-size: .72rem; }
+  .album-tapas { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .album-tapa { aspect-ratio: 4 / 5; border-radius: 14px; }
+  .album-tapa:first-child { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
+  .album-tapa__pie { padding: 46px 12px 11px; }
+  .album-tapa__pie strong { font-size: .96rem; }
+  .album-tapa:first-child strong { font-size: 1.2rem; }
+  .album-tapa__pie small { font-size: .77rem; }
+  .galeria-grid--fichas { grid-template-columns: repeat(2, 1fr); gap: 6px; }
 }
 
 /* ---------- Menú vivo: subrayado que crece, brillo neón y salto suave ---------- */
