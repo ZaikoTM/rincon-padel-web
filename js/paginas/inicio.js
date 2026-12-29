@@ -88,7 +88,7 @@ function fotoPortada(p) {
 
 /** Fotos de la cancha: primero las subidas desde el panel; se completa con las de siempre (config.js). */
 function galeria(subidas = []) {
-  const alt = "Cancha de Rincón Pádel";
+  const alt = "Cancha de pádel de Rincón Pádel en Villaguay";
   const fotos = [...subidas.map((f) => ({ ...f, alt })), ...(CLUB.galeria || [])].slice(0, Math.max(MAX_FOTOS_CANCHA, (CLUB.galeria || []).length));
   $("#galeria").innerHTML = fotos
     .map((f, i) => `<button class="galeria__item" data-i="${i}" aria-label="Ver foto: ${escapar(f.alt)}"><picture>${f.avif ? `<source type="image/avif" srcset="${escapar(f.avif)}">` : ""}<img src="${escapar(f.chica || f.src)}" alt="${escapar(f.alt)}" loading="lazy" decoding="async"></picture></button>`)

@@ -6,7 +6,7 @@ import { HTML_EXITO } from "../animaciones.js";
 import { linkGoogleCalendarDias } from "../calendario.js";
 import { fotosDeTorneos } from "../servicios/club.js";
 import { htmlMiniaturas } from "../componentes/miniaturas.js";
-import { CLUB } from "../config.js";
+import { CLUB, enlaceTorneo as linkTorneo } from "../config.js";
 import { montarLayout } from "../nav.js";
 import * as S from "../servicios/torneos.js";
 import { torneoTerminado } from "../padel/vigencia.js";
@@ -95,7 +95,7 @@ function pintar() {
   const ins = S.estadoInscripcion(t, ctx.inscriptos);
   cont.innerHTML = `
     <section class="torneo-cab ${t.afiche_url ? "torneo-cab--flyer" : ""}">
-      ${t.afiche_url ? `<button class="torneo-cab__flyer" id="ver-flyer" aria-label="Ver flyer"><img src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}"></button>` : ""}
+      ${t.afiche_url ? `<button class="torneo-cab__flyer" id="ver-flyer" aria-label="Ver flyer"><img src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}, torneo de pádel en Villaguay"></button>` : ""}
       <div class="tarjeta tarjeta--destacada" style="display:grid;gap:8px">
         <span class="estado estado--${etiquetaTorneo(t).estado}" style="justify-self:start">${etiquetaTorneo(t).texto}</span>
         <h1 style="margin:0;font-size:clamp(1.5rem,5vw,2.2rem)">${escapar(t.nombre)}</h1>
@@ -133,7 +133,7 @@ function pintar() {
 }
 
 /** Link público del torneo (sirve para cualquier torneo). */
-const enlaceTorneo = () => `${CLUB.sitio || location.origin}/torneo.html?t=${encodeURIComponent(ctx.torneo.slug)}`;
+const enlaceTorneo = () => linkTorneo(ctx.torneo.slug);
 const textoLink = () => `🎾 ${ctx.torneo.nombre} en Rincón Pádel: cruces, horarios, zonas y resultados acá 👉 ${enlaceTorneo()}`;
 
 async function copiarLinkTorneo() {
@@ -603,12 +603,12 @@ function llaves() {
 /** "Invitar a inscribirse": comparte el flyer con un texto armado y el link de inscripción. */
 async function abrirInvitacion() {
   const t = ctx.torneo;
-  const enlace = `${CLUB.sitio || location.origin}/torneo.html?t=${encodeURIComponent(t.slug)}#inscribirse`;
+  const enlace = `${linkTorneo(t.slug)}#inscribirse`;
   const m = modal({
     titulo: "Invitar a inscribirse",
     contenido: `
       <div class="invitar">
-        ${t.afiche_url ? `<img class="invitar__flyer" src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}">` : ""}
+        ${t.afiche_url ? `<img class="invitar__flyer" src="${escapar(t.afiche_url)}" alt="Flyer de ${escapar(t.nombre)}, torneo de pádel en Villaguay">` : ""}
         <label class="invitar__et" for="inv-texto">Mensaje (lo podés editar)</label>
         <textarea id="inv-texto" rows="7">${escapar(textoInvitacion(t, enlace))}</textarea>
         <div class="invitar__acciones">

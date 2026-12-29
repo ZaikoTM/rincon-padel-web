@@ -170,6 +170,10 @@
   ],
   "rewrites": [
     {
+      "source": "/torneo/:slug",
+      "destination": "/api/torneo?slug=:slug"
+    },
+    {
       "source": "/sitemap-torneos.xml",
       "destination": "/api/sitemap-torneos"
     }

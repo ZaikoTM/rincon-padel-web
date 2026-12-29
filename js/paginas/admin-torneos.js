@@ -1,6 +1,7 @@
 /**
  * Panel de torneos: crear/editar, inscripciones, zonas, fixture, resultados y llave.
  */
+import { enlaceTorneo } from "../config.js";
 import { montarLayout } from "../nav.js";
 import { requerirSesion, celularLegible, normalizarCelular } from "../auth.js";
 import * as S from "../servicios/torneos.js";
@@ -286,7 +287,7 @@ function htmlEsperaAdmin() {
   const esperando = lista.filter((e) => e.estado === "esperando");
   const entraron = lista.filter((e) => e.estado === "inscripta");
   const wsp = (e, txt) => `<a class="btn btn--wsp btn--chico" target="_blank" rel="noopener" href="https://wa.me/${escapar(e.celular1)}?text=${encodeURIComponent(txt)}">WhatsApp</a>`;
-  const link = `${location.origin}/torneo.html?t=${encodeURIComponent(ctx.torneo.slug)}`;
+  const link = enlaceTorneo(ctx.torneo.slug);
   return `<h3 style="margin:18px 0 6px">⏳ Lista de espera (${esperando.length})</h3>
     <p class="texto-suave" style="margin:0 0 8px;font-size:.85rem">Cuando se baja una pareja (o subís el cupo) y la inscripción sigue abierta, entra sola la primera de la lista, pendiente de pago.</p>
     <div class="lista">${esperando.map((e, n) => `<div class="item"><div class="item__principal">
@@ -624,7 +625,7 @@ function avisosWhatsApp() {
     if (p) proximos.push({ i, p });
   }
   proximos.sort((a, b) => (a.p.inicio > b.p.inicio ? 1 : -1));
-  const enlace = `${location.origin}/torneo.html?t=${encodeURIComponent(t.slug)}`;
+  const enlace = enlaceTorneo(t.slug);
   const texto = ({ i, p }, jugador) => {
     const rival = p.pareja1 === i.id ? p.pareja2 : p.pareja1;
     return `¡Hola ${jugador.split(" ")[0]}! 🎾 Te escribimos de Rincón Pádel.\n\nTu partido del torneo *${t.nombre}* (${i.categoria} · ${S.etapaPartido(p, ctx.zonas)}) es el *${fechaHoraTexto(p.inicio)}*${rival ? ` contra ${nombre(rival)}` : ""}.\n\nPor favor llegá 15 minutos antes. Cronograma y resultados: ${enlace}\n\n¡Te esperamos!`;

@@ -9,6 +9,11 @@ Para aparecer arriba cuando alguien busca **"pádel Villaguay"** o **"cancha de 
 - La ficha **ya existe** ("Rincon Padel Villaguay", 5,0 con 2 reseñas): no crear otra, reclamarla. Dice que abre a las 12 y otra dirección (Calle Int. A B Cinto 771): hay que corregirla.
 - Si cambian los precios de los turnos, cambiarlos también en `alquiler-cancha-padel-villaguay.html` e `index.html` (`tests/google.test.js` avisa si no coinciden con `js/config.js`).
 
+## Fotos y vista previa al compartir (rp-v73)
+- `assets/og/*.jpg`: imagen que muestra WhatsApp o Facebook según la página. El mapa del sitio (`sitemap.xml`) lista esas fotos y las de la cancha.
+- `/torneo/<slug>` (`api/torneo.mjs`): link para compartir un torneo con su nombre y flyer. Los botones de compartir ya lo usan (`enlaceTorneo` en `js/config.js`).
+- La foto de clases con chicos y las fotos de jugadores NO se listan en el mapa de imágenes: antes hay que tener permiso.
+
 ## Lo que ya hace la web (hecho, no tenés que tocar nada)
 - Cada página tiene título y descripción con "pádel" + "Villaguay".
 - Ficha del club para Google (datos estructurados): dirección, ubicación en el mapa, horario 08:00 a 02:30, teléfono, precios de los turnos ($20.000 y $25.000), servicios (cantina, parrilla, duchas…), Instagram y el botón "Reservar".

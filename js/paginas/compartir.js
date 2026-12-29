@@ -8,7 +8,7 @@ import { nombreLargo } from "../padel/categorias.js";
 import { montarLayout } from "../nav.js";
 import * as S from "../servicios/torneos.js";
 import { resultadoTexto } from "../padel/resultados.js";
-import { CLUB } from "../config.js";
+import { CLUB, enlaceTorneo as linkTorneo } from "../config.js";
 import { rangoFechas, textoInvitacion } from "../componentes/tarjetaTorneo.js";
 import { formatoPesos } from "../padel/tiempo.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
@@ -551,7 +551,7 @@ function dibujarCanchaNeon(c, x, y, w, h) {
 /* ---------------- Exportar ---------------- */
 const nombreArchivo = () => `rincon-padel-${st.torneo.slug}-${st.tipo}${st.categoria ? "-" + st.categoria : ""}${st.paginas > 1 ? "-" + (st.pagina + 1) : ""}.png`.toLowerCase();
 const comoBlob = () => new Promise((ok) => $("#lienzo").toBlob(ok, "image/png"));
-const enlaceTorneo = () => `${CLUB.sitio || location.origin}/torneo.html?t=${encodeURIComponent(st.torneo.slug)}`;
+const enlaceTorneo = () => linkTorneo(st.torneo.slug);
 
 async function descargar() {
   const blob = await comoBlob();

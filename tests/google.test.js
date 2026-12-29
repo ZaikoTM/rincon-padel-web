@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TURNOS } from "../js/config.js";
+import { TURNOS, enlaceTorneo } from "../js/config.js";
+import { paginaTorneo } from "../api/torneo.mjs";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (f) => readFileSync(join(raiz, f), "utf8");
@@ -29,4 +30,14 @@ test("cada página pública tiene título, descripción y dirección propia", ()
   const titulos = publicas.map((f) => leer(f).match(/<title>([^<]+)/)[1]);
   assert.equal(new Set(titulos).size, titulos.length);
   for (const f of publicas) assert.ok(leer(f).includes(`rel="canonical" href="https://rinconpadel.com.ar/${f === "index.html" ? "" : f}"`), f);
+});
+test("existen todas las fotos que se le muestran a Google y a WhatsApp", () => {
+  for (const f of ["sitemap.xml", ...publicas, "torneo.html"]) for (const m of leer(f).matchAll(/https:\/\/rinconpadel\.com\.ar\/(assets\/[^"<]+)/g)) assert.ok(existsSync(join(raiz, m[1])), `${f}: ${m[1]}`);
+});
+test("el link para compartir un torneo muestra su nombre y su flyer, sin dejar pasar código", () => {
+  assert.equal(enlaceTorneo("suma 12"), "https://rinconpadel.com.ar/torneo/suma%2012");
+  const h = paginaTorneo('a"</script>', { nombre: '<b>Suma "12"</b>', fecha_inicio: "2026-12-20", afiche_url: "https://x.com/f.jpg" });
+  assert.ok(h.includes('og:image" content="https://x.com/f.jpg"') && h.includes("Domingo, 20 de diciembre"));
+  assert.ok(!h.includes("<b>") && !h.includes('a"</script>'));
+  assert.ok(paginaTorneo("x", null).includes("torneos-de-padel-villaguay.jpg"));
 });
