@@ -36,10 +36,10 @@ export const CLUB = {
     { icono: "mesa", titulo: "Espacio al aire libre", texto: "Mesas y sombra para el tercer tiempo." },
   ],
   galeria: [
-    { src: "assets/fotos/hero.webp", chica: "assets/fotos/hero-chica.webp", avif: "assets/fotos/hero-960.avif", alt: "Cancha de pádel panorámica de Rincón Pádel en Villaguay, con el espacio de mesas" },
-    { src: "assets/fotos/cancha-1.webp", chica: "assets/fotos/cancha-1-chica.webp", avif: "assets/fotos/cancha-1-chica.avif", alt: "Red y césped azul de la cancha de pádel de Rincón Pádel, Villaguay" },
-    { src: "assets/fotos/cancha-3.webp", chica: "assets/fotos/cancha-3-chica.webp", avif: "assets/fotos/cancha-3-chica.avif", alt: "Vista de la cancha de pádel desde la red, Rincón Pádel, Villaguay" },
-    { src: "assets/fotos/cancha-2.webp", chica: "assets/fotos/cancha-2-chica.webp", avif: "assets/fotos/cancha-2-chica.avif", alt: "Lateral de vidrio de la cancha de pádel y mesas al aire libre, Villaguay" },
+    { src: "assets/fotos/hero.webp", chica: "assets/fotos/hero-chica.webp", avif: "assets/fotos/hero-960.avif", alt: "Cancha de pádel panorámica de Rincón Pádel Villaguay, con el espacio de mesas" },
+    { src: "assets/fotos/cancha-1.webp", chica: "assets/fotos/cancha-1-chica.webp", avif: "assets/fotos/cancha-1-chica.avif", alt: "Red y césped azul de la cancha de pádel de Rincón Pádel Villaguay" },
+    { src: "assets/fotos/cancha-3.webp", chica: "assets/fotos/cancha-3-chica.webp", avif: "assets/fotos/cancha-3-chica.avif", alt: "Vista de la cancha de pádel desde la red en Rincón Pádel Villaguay" },
+    { src: "assets/fotos/cancha-2.webp", chica: "assets/fotos/cancha-2-chica.webp", avif: "assets/fotos/cancha-2-chica.avif", alt: "Lateral de vidrio de la cancha de pádel y mesas al aire libre en Rincón Pádel Villaguay" },
   ],
   // Feed de Instagram del inicio: publicaciones elegidas por Estanislao (14/12/2026), con su foto y texto.
   // Para sumar más sin tocar código: Panel → Club e Instagram → pegar el link.
