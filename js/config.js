@@ -41,6 +41,19 @@ export const CLUB = {
     { src: "assets/fotos/cancha-3.webp", chica: "assets/fotos/cancha-3-chica.webp", avif: "assets/fotos/cancha-3-chica.avif", alt: "Vista de la cancha de pádel desde la red en Rincón Pádel Villaguay" },
     { src: "assets/fotos/cancha-2.webp", chica: "assets/fotos/cancha-2-chica.webp", avif: "assets/fotos/cancha-2-chica.avif", alt: "Lateral de vidrio de la cancha de pádel y mesas al aire libre en Rincón Pádel Villaguay" },
   ],
+  // Fotos del Instagram del club que se ven en la Galería (no en Inicio). Sin chicos; publicar solo con el OK de Estanislao.
+  fotosInstagram: [
+    { src: "assets/galeria/torneo-de-padel-principiantes-villaguay.webp", chica: "assets/galeria/torneo-de-padel-principiantes-villaguay-chica.webp", titulo: "Torneo Principiantes", bajada: "Octubre 2026", alt: "Rincón Pádel Villaguay – Torneo de Principiantes, octubre 2026" },
+    { src: "assets/galeria/jugadores-torneo-principiantes-villaguay.webp", chica: "assets/galeria/jugadores-torneo-principiantes-villaguay-chica.webp", titulo: "Torneo Principiantes", bajada: "Octubre 2026", alt: "Rincón Pádel Villaguay – jugadores del Torneo de Principiantes, octubre 2026" },
+    { src: "assets/galeria/torneo-principiantes-de-noche-villaguay.webp", chica: "assets/galeria/torneo-principiantes-de-noche-villaguay-chica.webp", titulo: "Torneo Principiantes", bajada: "De noche · octubre 2026", alt: "Rincón Pádel Villaguay – Torneo de Principiantes de noche, octubre 2026" },
+    { src: "assets/galeria/torneo-suma-12-octubre-villaguay.webp", chica: "assets/galeria/torneo-suma-12-octubre-villaguay-chica.webp", titulo: "Suma 12", bajada: "Octubre 2026", alt: "Rincón Pádel Villaguay – torneo de pádel Suma 12, octubre 2026" },
+    { src: "assets/galeria/premios-torneo-suma-12-villaguay.webp", chica: "assets/galeria/premios-torneo-suma-12-villaguay-chica.webp", titulo: "Suma 12", bajada: "Premios · octubre 2026", alt: "Rincón Pádel Villaguay – entrega de premios del torneo Suma 12, octubre 2026" },
+    { src: "assets/galeria/torneo-de-padel-femenino-villaguay.webp", chica: "assets/galeria/torneo-de-padel-femenino-villaguay-chica.webp", titulo: "Suma 13 Femenino", bajada: "Agosto 2026", alt: "Rincón Pádel Villaguay – torneo de pádel Suma 13 Femenino, agosto 2026" },
+    { src: "assets/galeria/padel-femenino-de-noche-villaguay.webp", chica: "assets/galeria/padel-femenino-de-noche-villaguay-chica.webp", titulo: "Suma 13 Femenino", bajada: "De noche · agosto 2026", alt: "Rincón Pádel Villaguay – torneo Suma 13 Femenino de noche, agosto 2026" },
+    { src: "assets/galeria/premios-torneo-suma-13-villaguay.webp", chica: "assets/galeria/premios-torneo-suma-13-villaguay-chica.webp", titulo: "Suma 13", bajada: "Premios · agosto 2026", alt: "Rincón Pádel Villaguay – premios del torneo Suma 13, agosto 2026" },
+    { src: "assets/galeria/torneo-suma-12-mayo-villaguay.webp", chica: "assets/galeria/torneo-suma-12-mayo-villaguay-chica.webp", titulo: "Suma 12", bajada: "Mayo 2026", alt: "Rincón Pádel Villaguay – torneo de pádel Suma 12, mayo 2026" },
+    { src: "assets/galeria/entrega-de-premios-padel-villaguay.webp", chica: "assets/galeria/entrega-de-premios-padel-villaguay-chica.webp", titulo: "Suma 12", bajada: "Premios · mayo 2026", alt: "Rincón Pádel Villaguay – entrega de premios del torneo Suma 12, mayo 2026" },
+  ],
   // Feed de Instagram del inicio: publicaciones elegidas por Estanislao (14/12/2026), con su foto y texto.
   // Para sumar más sin tocar código: Panel → Club e Instagram → pegar el link.
   instagramPosts: [

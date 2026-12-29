@@ -37,8 +37,8 @@ export function abrirGaleria(fotos, inicio = 0) {
       ? `<video src="${escapar(f.src)}" controls playsinline preload="metadata"></video>`
       : `<img src="${escapar(f.src)}" alt="${escapar(f.alt || "")}">`;
     // Foto de un partido: arriba quiénes juegan, abajo torneo, etapa y resultado.
-    cap.innerHTML = f.partido
-      ? `<span class="visor__partido"><strong>📸 ${escapar(f.partido)}</strong><small>${escapar(f.detalle || "")}</small></span> <span>${i + 1} / ${fotos.length}</span>`
+    cap.innerHTML = f.partido || f.titulo
+      ? `<span class="visor__partido"><strong>📸 ${escapar(f.partido || f.titulo)}</strong><small>${escapar(f.detalle || f.bajada || "")}</small></span> <span>${i + 1} / ${fotos.length}</span>`
       : `${escapar(f.alt || "")} <span>${i + 1} / ${fotos.length}</span>`;
     d.querySelector("[data-marco]").hidden = esVideo(f);
   };

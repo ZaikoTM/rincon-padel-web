@@ -1165,8 +1165,26 @@ main section[id] { scroll-margin-top: 90px; }
 .galeria-grid__item:focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
 .galeria-grid__play { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .galeria-grid__play span { width: 46px; height: 46px; border-radius: 50%; background: rgba(0,0,0,.6); border: 2px solid #fff; display: grid; place-items: center; color: #fff; font-size: 1.1rem; padding-left: 3px; }
-.galeria-grid__pie { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; font-size: .72rem; color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.8)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.galeria-grid__pie { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 10px 9px; font: 700 .78rem/1.25 var(--fuente-texto); color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.88)); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .galeria-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; } .galeria-grid__item { border-radius: 8px; } .galeria-grid__pie { display: none; } }
+
+/* Galería: cada torneo con su título, y fotos con nombre y fecha */
+.galeria-album { margin-top: 22px; }
+.galeria-album + .galeria-album { margin-top: 36px; }
+.galeria-album__titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--borde); font: 800 clamp(1.05rem, .9rem + .8vw, 1.4rem)/1.2 var(--fuente-titulos); letter-spacing: -.01em; text-transform: uppercase; }
+.galeria-album__titulo small { flex: none; font: 600 .8rem var(--fuente-texto); letter-spacing: 0; text-transform: none; color: var(--verde); }
+.galeria-grid--fichas { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.galeria-grid--fichas .galeria-grid__item { aspect-ratio: 4 / 3; border-radius: 16px; }
+.galeria-grid__ficha { position: absolute; inset: auto 0 0; display: grid; gap: 3px; padding: 44px 14px 12px; text-align: left; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .55) 45%, rgba(0, 0, 0, .9)); pointer-events: none; }
+.galeria-grid__ficha strong { font: 800 1.08rem/1.15 var(--fuente-titulos); letter-spacing: -.01em; text-transform: uppercase; }
+.galeria-grid__ficha small { font: 600 .82rem/1.25 var(--fuente-texto); color: #8df574; }
+@media (max-width: 560px) {
+  .galeria-grid--fichas { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .galeria-grid--fichas .galeria-grid__item { aspect-ratio: 1; border-radius: 12px; }
+  .galeria-grid__ficha { padding: 34px 10px 9px; }
+  .galeria-grid__ficha strong { font-size: .86rem; }
+  .galeria-grid__ficha small { font-size: .72rem; }
+}
 
 /* ---------- Menú vivo: subrayado que crece, brillo neón y salto suave ---------- */
 .pestana { transition: color .2s, transform .2s cubic-bezier(.3,1.6,.5,1), text-shadow .2s; }
