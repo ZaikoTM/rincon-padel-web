@@ -204,7 +204,7 @@ function montarVolver(actual) {
   const MADRE = {
     "torneo.html": "torneos.html",
     "compartir.html": q.get("t") ? `torneo.html?t=${encodeURIComponent(q.get("t"))}` : "torneos.html",
-    "galeria.html": "torneos.html",
+    "galeria.html": q.get("album") ? "torneos.html" : "", // en la portada de la Galería no hace falta: está en el menú
     "calendario.html": "torneos.html",
     "reserva.html": "turnos.html",
     "mi-cuenta.html": "index.html",

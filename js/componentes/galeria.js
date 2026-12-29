@@ -1,5 +1,6 @@
 /** Visor de fotos y videos a pantalla completa, con Descargar y Compartir. */
 import { escapar, toast } from "../ui.js";
+import { alAbrirVentana } from "../atras.js";
 
 const esVideo = (f) => f.tipo === "video" || /\.(mp4|webm|mov)(\?|$)/i.test(f.src || "") || /^data:video\//.test(f.src || "");
 const nombreArchivo = (f, i) => {
@@ -43,7 +44,9 @@ export function abrirGaleria(fotos, inicio = 0) {
     d.querySelector("[data-marco]").hidden = esVideo(f);
   };
   const mover = (n) => { i = (i + n + fotos.length) % fotos.length; mostrar(); };
-  const cerrar = () => { d.close(); d.remove(); };
+  let olvidar = () => {};
+  const cerrar = () => { olvidar(); d.close(); d.remove(); };
+  d.addEventListener("cancel", (e) => { e.preventDefault(); cerrar(); });
   d.querySelector(".visor__cerrar").onclick = cerrar;
   d.querySelector(".visor__nav--ant").onclick = () => mover(-1);
   d.querySelector(".visor__nav--sig").onclick = () => mover(1);
@@ -107,4 +110,5 @@ export function abrirGaleria(fotos, inicio = 0) {
   document.body.appendChild(d);
   mostrar();
   d.showModal();
+  olvidar = alAbrirVentana(cerrar);
 }

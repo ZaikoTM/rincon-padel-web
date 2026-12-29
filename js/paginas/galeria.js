@@ -72,7 +72,10 @@ async function iniciar() {
       const b = e.target.closest("[data-i]");
       if (b) abrirGaleria(albumes.get(actual).fotos, Number(b.dataset.i));
     };
-    window.onpopstate = () => abrir(new URLSearchParams(location.search).get("album"), false);
+    window.onpopstate = () => {
+      const k = new URLSearchParams(location.search).get("album");
+      if ((albumes.has(k) ? k : "todo") !== actual) abrir(k, false); // al cerrar una foto con "Atrás" no se vuelve a dibujar
+    };
     $("#albumes").onclick = (e) => {
       const b = e.target.closest("[data-album]");
       if (!b) return;

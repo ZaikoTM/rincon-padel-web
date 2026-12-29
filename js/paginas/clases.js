@@ -4,6 +4,7 @@ import { montarLayout } from "../nav.js";
 import { listarProfes, listarHorariosClase, clasesDelDia, reservarClase, agendaDelProfe } from "../servicios/clases.js";
 import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, diaSemana } from "../padel/tiempo.js";
+import { centrarEnTira } from "../atras.js";
 import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { montarCarrusel } from "../componentes/carrusel.js";
@@ -145,7 +146,7 @@ function pintarDias() {
     cont.querySelectorAll(".dia").forEach((x) => x.setAttribute("aria-pressed", x === b));
     pintarHorarios();
   };
-  cont.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+  centrarEnTira(cont.querySelector('[aria-pressed="true"]'));
 }
 
 async function pintarHorarios() {

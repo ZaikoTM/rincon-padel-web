@@ -5,6 +5,7 @@ import { montarLayout } from "../nav.js";
 import { obtenerReglas, opcionesDelDia, reservar, sena, horariosLiberados } from "../servicios/turnos.js";
 import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible, esDemo } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
+import { centrarEnTira } from "../atras.js";
 import { $, escapar, modal, conBoton, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { pronostico, nivelLluvia, franjaLluvia } from "../clima.js";
@@ -88,7 +89,7 @@ function pintarDias() {
     cont.querySelectorAll(".dia").forEach((x) => x.setAttribute("aria-pressed", x === b));
     pintarHorarios();
   };
-  cont.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+  centrarEnTira(cont.querySelector('[aria-pressed="true"]'));
 }
 
 async function pintarHorarios() {

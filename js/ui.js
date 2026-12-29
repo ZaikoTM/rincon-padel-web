@@ -4,6 +4,7 @@
  */
 import { rebotar } from "./animaciones.js";
 import { mensajeAmigable } from "./errores.js";
+import { alAbrirVentana } from "./atras.js";
 
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
@@ -57,11 +58,13 @@ export function modal({ titulo, contenido, alCerrar } = {}) {
   if (typeof contenido === "string") cuerpo.innerHTML = contenido;
   else if (contenido) cuerpo.appendChild(contenido);
   document.body.appendChild(d);
-  const cerrar = () => { d.close(); d.remove(); alCerrar && alCerrar(); };
+  let olvidar = () => {};
+  const cerrar = () => { olvidar(); d.close(); d.remove(); alCerrar && alCerrar(); };
   d.querySelector(".modal__cerrar").addEventListener("click", cerrar);
   d.addEventListener("click", (e) => { if (e.target === d) cerrar(); });
   d.addEventListener("cancel", (e) => { e.preventDefault(); cerrar(); });
   d.showModal();
+  olvidar = alAbrirVentana(cerrar);
   return { cerrar, nodo: cuerpo };
 }
 

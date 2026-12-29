@@ -1002,6 +1002,10 @@ main { animation: vt-entrar .28s ease-out both; }
 .club-atajos a:hover { border-color: var(--verde); color: var(--verde); }
 .club-atajos a:active { transform: scale(.94); }
 main section[id] { scroll-margin-top: 90px; }
+@media (min-width: 721px) { main section[id] { scroll-margin-top: 116px; } }
+@media (min-width: 961px) { .header .pestana { padding-inline: 12px; } }
+/* Tablet: entran las nueve secciones sin cortarse */
+@media (min-width: 721px) and (max-width: 820px) { .header .pestanas { gap: 0; padding-inline: 8px; } .header .pestana { padding-inline: 6px; font-size: .74rem; letter-spacing: .02em; } }
 
 .servicios { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .servicio { padding: 18px; border-radius: 18px; background: linear-gradient(160deg, #141414, #0c0c0c); border: 1px solid #222; transition: transform .25s cubic-bezier(.2,.8,.2,1), border-color .25s, box-shadow .25s; }

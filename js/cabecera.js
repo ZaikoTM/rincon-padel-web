@@ -21,6 +21,7 @@
     cantina: icono('<path d="M5 8h11v10.5A2.5 2.5 0 0 1 13.5 21h-6A2.5 2.5 0 0 1 5 18.5V8Z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 2.5 2.5v1a2.5 2.5 0 0 1-2.5 2.5H16"/><path d="M9 12v5M12 12v5"/><path d="M5 8a2.5 2.5 0 0 1 2.6-3 3.2 3.2 0 0 1 5.8 0A2.5 2.5 0 0 1 16 8"/>'),
   };
   const PESTANAS = [
+    { href: "index.html", texto: "Inicio" },
     { href: "turnos.html", texto: "Turnos", tambien: ["reserva.html", "alquiler-cancha-padel-villaguay.html"] },
     { href: "disponibles.html", texto: "Quiero jugar" },
     { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html"] },
@@ -75,4 +76,24 @@
     <nav class="barra-app" aria-label="Secciones" style="grid-template-columns:repeat(${BARRA.length},auto)">
       ${BARRA.map((t) => `<a href="${t.href}" ${marca(t)}>${I[t.icono]}<span>${t.texto}</span></a>`).join("")}
     </nav>`;
+
+  // Tocar la sección en la que ya estás: sube al principio en vez de cargar todo de nuevo.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.(".pestana, .barra-app a, .marca");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.getAttribute("href") !== actual || location.search || scrollY < 40) return;
+    e.preventDefault();
+    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+
+  // Secciones del menú: el navegador va bajando la página al pasar el mouse (PC) o apenas se apoya el dedo, y abre antes.
+  // Donde no existe (iPhone) no hace nada.
+  if (HTMLScriptElement.supports?.("speculationrules")) {
+    const s = document.createElement("script");
+    s.type = "speculationrules";
+    s.textContent = JSON.stringify({ prefetch: [{
+      where: { selector_matches: '.pestana:not([aria-current]), .barra-app a:not([aria-current])' },
+      eagerness: matchMedia("(hover: hover)").matches ? "moderate" : "conservative",
+    }] });
+    document.head.append(s);
+  }
 })();
