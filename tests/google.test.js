@@ -1,0 +1,32 @@
+/** Lo que lee Google: precios iguales a los de la web, datos estructurados válidos y mapa del sitio completo. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { TURNOS } from "../js/config.js";
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
+const leer = (f) => readFileSync(join(raiz, f), "utf8");
+const publicas = readdirSync(raiz).filter((f) => f.endsWith(".html") && f !== "torneo.html" && !leer(f).includes('content="noindex"'));
+
+test("los precios escritos en las páginas son los de config.js", () => {
+  const h = leer("alquiler-cancha-padel-villaguay.html");
+  for (const { precio } of TURNOS.duraciones) {
+    assert.ok(h.includes("<strong>$" + precio.toLocaleString("es-AR") + "</strong>"), String(precio));
+    for (const f of ["index.html", "alquiler-cancha-padel-villaguay.html"]) assert.ok(leer(f).includes(`"price": ${precio},`), f);
+  }
+});
+test("los datos estructurados son JSON válido", () => {
+  for (const f of publicas) for (const m of leer(f).matchAll(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/g)) assert.ok(JSON.parse(m[1])["@type"], f);
+});
+test("el mapa del sitio tiene todas las páginas públicas y ninguna que no exista", () => {
+  const urls = [...leer("sitemap.xml").matchAll(/<loc>https:\/\/rinconpadel\.com\.ar\/([^<]*)<\/loc>/g)].map((m) => m[1] || "index.html");
+  assert.deepEqual([...urls].sort(), [...publicas].sort());
+  for (const u of urls) assert.ok(existsSync(join(raiz, u)), u);
+});
+test("cada página pública tiene título, descripción y dirección propia", () => {
+  const titulos = publicas.map((f) => leer(f).match(/<title>([^<]+)/)[1]);
+  assert.equal(new Set(titulos).size, titulos.length);
+  for (const f of publicas) assert.ok(leer(f).includes(`rel="canonical" href="https://rinconpadel.com.ar/${f === "index.html" ? "" : f}"`), f);
+});

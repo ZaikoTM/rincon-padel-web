@@ -2,6 +2,13 @@
 
 Para aparecer arriba cuando alguien busca **"pádel Villaguay"** o **"cancha de pádel"** cerca, lo que más pesa es la **ficha de Google Maps (Perfil de Empresa)** y las **reseñas**. La web ayuda a que Google entienda todo bien y muestre los torneos.
 
+## Cómo aparece hoy (revisado el 29/12/2026)
+- "rincón pádel villaguay": la web sale primera y el Instagram segundo.
+- "pádel villaguay": la ficha de Maps sale primera del mapa; la web, más abajo.
+- "alquiler cancha de pádel villaguay": sale la ficha, la web no. Por eso existe `alquiler-cancha-padel-villaguay.html`.
+- La ficha **ya existe** ("Rincon Padel Villaguay", 5,0 con 2 reseñas): no crear otra, reclamarla. Dice que abre a las 12 y otra dirección (Calle Int. A B Cinto 771): hay que corregirla.
+- Si cambian los precios de los turnos, cambiarlos también en `alquiler-cancha-padel-villaguay.html` e `index.html` (`tests/google.test.js` avisa si no coinciden con `js/config.js`).
+
 ## Lo que ya hace la web (hecho, no tenés que tocar nada)
 - Cada página tiene título y descripción con "pádel" + "Villaguay".
 - Ficha del club para Google (datos estructurados): dirección, ubicación en el mapa, horario 08:00 a 02:30, teléfono, precios de los turnos ($20.000 y $25.000), servicios (cantina, parrilla, duchas…), Instagram y el botón "Reservar".

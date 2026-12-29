@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v71b";
+const VERSION = "rp-v72";
 const ESPERA = 2500; // más que esto y se usa la copia
 
 /* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
@@ -141,7 +141,7 @@ const PANEL = [
 ];
 /* El resto de la web: lo que se pueda. */
 const ESTATICOS = [
-  "/", "/turnos.html", "/torneos.html", "/clases.html", "/club.html", "/cantina.html", "/ranking.html", "/disponibles.html",
+  "/", "/turnos.html", "/alquiler-cancha-padel-villaguay.html", "/torneos.html", "/clases.html", "/club.html", "/cantina.html", "/ranking.html", "/disponibles.html",
   "/calendario.html", "/galeria.html", "/mi-cuenta.html", "/bienvenida.html",
   "/js/paginas/inicio.js", "/js/paginas/simple.js", "/js/paginas/login.js",
   // Fotos de los productos: se ven en Consumos también sin internet.

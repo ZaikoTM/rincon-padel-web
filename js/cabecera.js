@@ -21,7 +21,7 @@
     cantina: icono('<path d="M5 8h11v10.5A2.5 2.5 0 0 1 13.5 21h-6A2.5 2.5 0 0 1 5 18.5V8Z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 2.5 2.5v1a2.5 2.5 0 0 1-2.5 2.5H16"/><path d="M9 12v5M12 12v5"/><path d="M5 8a2.5 2.5 0 0 1 2.6-3 3.2 3.2 0 0 1 5.8 0A2.5 2.5 0 0 1 16 8"/>'),
   };
   const PESTANAS = [
-    { href: "turnos.html", texto: "Turnos", tambien: ["reserva.html"] },
+    { href: "turnos.html", texto: "Turnos", tambien: ["reserva.html", "alquiler-cancha-padel-villaguay.html"] },
     { href: "disponibles.html", texto: "Quiero jugar" },
     { href: "torneos.html", texto: "Torneos", tambien: ["torneo.html", "calendario.html"] },
     { href: "ranking.html", texto: "Ranking" },
@@ -32,7 +32,7 @@
   ];
   const BARRA = [
     { href: "index.html", texto: "Inicio", icono: "inicio" },
-    { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "disponibles.html"] },
+    { href: "turnos.html", texto: "Turnos", icono: "turnos", tambien: ["reserva.html", "disponibles.html", "alquiler-cancha-padel-villaguay.html"] },
     { href: "torneos.html", texto: "Torneos", icono: "torneos", tambien: ["torneo.html", "calendario.html"] },
     { href: "clases.html", texto: "Clases", icono: "clases" },
     { href: "ranking.html", texto: "Ranking", icono: "ranking" },

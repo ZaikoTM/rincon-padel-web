@@ -45,6 +45,7 @@ export async function montarLayout() {
           </div>
           <div class="footer__links">
             <a href="turnos.html">${ICONOS.turnos}Reservar</a>
+            <a href="alquiler-cancha-padel-villaguay.html">${ICONOS.club}Alquilar la cancha</a>
             <a href="disponibles.html">${ICONOS.clases}Quiero jugar</a>
             <a href="cantina.html">${ICONOS.cantina}Cantina y precios</a>
             <a href="${CLUB.instagram}" target="_blank" rel="noopener">${ICONOS.instagram}@rinconpadel.vg</a>
