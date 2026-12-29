@@ -139,3 +139,14 @@ test("lo más pedido va primero y se completa con el orden del menú", () => {
   const menu = ["a", "b", "c", "d"].map((id) => ({ id }));
   assert.deepEqual(C.masPedidos(menu, [item("c", 1, 3), item("b", 1, 1)], 3).map((p) => p.id), ["c", "b", "a"]);
 });
+
+test("pago combinado: la cuenta queda pagada y la Caja suma cada forma y a quién", () => {
+  const c = { id: "c", tipo: "persona", fecha: "2026-12-28", nombre: "Burne", personas: [] };
+  const pagos = [pago(10000), { ...pago(23000, null, "transferencia"), destino: "Augusto" }];
+  const cuentas = C.armarCuentas({ consumos: [c], items: [item("pizza", 33000)], pagos });
+  assert.equal(C.estadoCuenta(cuentas[0]), "pagada");
+  const caja = resumirCaja([], [], "2026-12-29", cuentas);
+  assert.deepEqual(caja.cantina.formas.map((f) => [f.id, f.monto]), [["efectivo", 10000], ["transferencia", 23000]]);
+  assert.deepEqual(caja.destinos.map((d) => [d.nombre, d.monto]), [["Augusto", 23000]]);
+  assert.equal(caja.cobrado, 33000);
+});

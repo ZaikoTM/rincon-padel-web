@@ -7,7 +7,7 @@ import { ESTADOS_CUENTA, deudasPorPersona, estadoCuenta, filtrarPedidos, movimie
 import { abrirCuentaConsumo, deDonde, momento, nuevaDePersona, nuevaEnTorneo, pedirPago, resumenConsumo, ventaRapida } from "../componentes/cuentaConsumo.js";
 import { DIBUJOS, imagenProducto } from "../componentes/iconosCatalogo.js";
 import { subirImagenProducto } from "../servicios/archivos.js";
-import { FORMAS_PAGO, textoForma } from "../padel/pagos.js";
+import { FORMAS_PAGO, repartirEnPartes, textoForma } from "../padel/pagos.js";
 import { htmlPeriodo, periodoInicial, tocarPeriodo } from "../componentes/filtroPeriodo.js";
 import { rangoDe } from "../padel/periodos.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosDesde, sumarDias } from "../padel/tiempo.js";
@@ -116,7 +116,7 @@ async function verPedidos() {
       if (!b) return;
       const cuenta = todas.find((c) => c.id === (d.cuenta || d.cobrar));
       if (d.cuenta) return abrirCuentaConsumo(cuenta, () => ver());
-      if (d.cobrar) return pedirPago({ titulo: "Cobrar consumos", quien: cuenta.nombre || "Toda la cuenta", monto: cuenta.falta, alCobrar: async (monto, forma, destino) => { await S.cobrar(cuenta, { nombre: cuenta.nombre, monto, forma, destino }); ver(); } });
+      if (d.cobrar) return pedirPago({ titulo: "Cobrar consumos", quien: cuenta.nombre || "Toda la cuenta", monto: cuenta.falta, alCobrar: async (pagos) => { await S.cobrarVarios(pagos.map((p) => ({ cuenta, nombre: cuenta.nombre, ...p }))); ver(); } });
       if (d.despues) return conBoton(b, async () => { const c = todas.find((x) => x.id === d.despues); await S.marcarDespues(c, !c.paga_despues); ver(); });
       if ("estado" in d) { f.estado = d.estado; cuantos = 40; return pintarLista(); }
       if ("mas" in d) { cuantos += 100; return pintarLista(); }
@@ -214,12 +214,10 @@ async function verDeudas() {
       if (b.dataset.cuenta) return abrirCuentaConsumo(cuentas.find((c) => c.id === b.dataset.cuenta), () => ver());
       if (!b.dataset.cobrar) return;
       const d = deudas.find((x) => x.clave === b.dataset.cobrar);
-      const pendientes = [...d.partes];
       pedirPago({
         titulo: "Cobrar lo que debe", quien: d.nombre, monto: d.debe, fijo: true,
-        // Si se corta en el medio, al reintentar sigue con las que faltan.
-        alCobrar: async (_, forma, destino) => {
-          while (pendientes.length) { const p = pendientes[0]; await S.cobrar(p.cuenta, { persona: p.persona, nombre: p.nombre, monto: p.debe, forma, destino }); pendientes.shift(); }
+        alCobrar: async (pagos) => {
+          await S.cobrarVarios(repartirEnPartes(d.partes.map((p) => p.debe), pagos).map(({ i, ...x }) => ({ cuenta: d.partes[i].cuenta, persona: d.partes[i].persona, nombre: d.partes[i].nombre, ...x })));
           ver();
         },
       });

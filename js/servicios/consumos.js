@@ -125,6 +125,22 @@ export const dividirEntre = (cuenta, n) => guardarPersonas(cuenta, ajustarPerson
 
 export const cobrar = (cuenta, { persona = null, nombre = "", monto, forma, destino = null }) =>
   repo.insertar("consumo_pagos", { consumo_id: cuenta.id, fecha: cuenta.fecha, persona, nombre, monto, forma, ...(destino ? { destino } : {}), creado_en: new Date().toISOString() });
+/**
+ * Guarda un cobro de varias partes (pago combinado): [{ cuenta, persona, nombre, monto, forma, destino }], un renglón por
+ * forma, así cada total suma lo suyo. Entra todo o nada: si una parte falla, se sacan las que ya habían entrado.
+ */
+export async function cobrarVarios(partes) {
+  const hechos = [];
+  try {
+    for (const { cuenta, ...pago } of partes) hechos.push(await cobrar(cuenta, pago));
+  } catch (e) {
+    try { for (const h of hechos) await deshacerPago(h.id); } catch (otro) {
+      console.warn("[consumos] cobro a medias", otro);
+      throw new Error("Se guardó solo una parte del cobro. Cerrá esta ventana y revisá la cuenta antes de cobrar de nuevo.");
+    }
+    throw e;
+  }
+}
 export const marcarDespues = (cuenta, si) => repo.actualizar("consumos", cuenta.id, { paga_despues: si });
 export const deshacerPago = (id) => repo.borrar("consumo_pagos", id);
 

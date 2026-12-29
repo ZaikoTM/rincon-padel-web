@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { repartoSaldo, textoSaldo, totalesPorForma, totalesPorDestino, montoSaldo } from "../js/padel/pagos.js";
+import { repartirEnPartes, repartoSaldo, textoSaldo, totalesPorForma, totalesPorDestino, montoSaldo } from "../js/padel/pagos.js";
 
 const turno = (extra = {}) => ({ canal: "admin", precio_total: 20000, sena: 10000, sena_pagada: false, saldo_cobrado: true, ...extra });
 
@@ -44,4 +44,13 @@ test("a quién le transfirieron: turnos y cantina, sin contar el efectivo", () =
   const r = turno({ saldo_pagos: { efectivo: 5000, transferencia: 15000 }, saldo_destino: "Augusto" });
   const t = totalesPorDestino([r, turno({ saldo_pagos: { efectivo: 20000 } })], [{ destino: "Augusto", monto: 3000 }, { destino: "Lucía", monto: 1000 }, { destino: null, monto: 9000 }]);
   assert.deepEqual(t.map((x) => [x.nombre, x.monto, x.cantidad]), [["Augusto", 18000, 2], ["Lucía", 1000, 1]]);
+});
+
+test("pago combinado de varias deudas juntas: cada una queda saldada y cada forma suma lo suyo", () => {
+  const filas = repartirEnPartes([5000, 13000, 2000], [{ forma: "efectivo", monto: 8000 }, { forma: "transferencia", monto: 12000, destino: "Augusto" }]);
+  assert.deepEqual(filas, [
+    { forma: "efectivo", monto: 5000, i: 0 }, { forma: "efectivo", monto: 3000, i: 1 },
+    { forma: "transferencia", monto: 10000, destino: "Augusto", i: 1 }, { forma: "transferencia", monto: 2000, destino: "Augusto", i: 2 },
+  ]);
+  assert.deepEqual(repartirEnPartes([33000], [{ forma: "otro", monto: 33000 }]), [{ forma: "otro", monto: 33000, i: 0 }]);
 });

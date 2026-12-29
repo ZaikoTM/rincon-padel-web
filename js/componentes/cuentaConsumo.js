@@ -26,30 +26,73 @@ export function resumenConsumo(c) {
   return `<span class="ag-plata ${c.falta ? "ag-plata--cobrar" : "ag-plata--ok"}">🍺 ${formatoPesos(c.total)}${c.falta ? ` · falta ${formatoPesos(c.falta)}` : " ✓"}</span>${c.sinSubir ? `<span class="estado estado--sin-subir">⏳ Sin subir</span>` : ""}`;
 }
 
-/** Pregunta cuánto y cómo pagó. `alCobrar(monto, forma, destino)` guarda; si solo paga una parte, se cambia el monto. */
+/**
+ * Pregunta cuánto y cómo pagó: una sola forma con un toque, o "Combinado" para repartir el monto entre varias.
+ * `alCobrar([{ forma, monto, destino }])` guarda; si solo paga una parte, se cambia el monto (salvo que sea `fijo`).
+ */
 export function pedirPago({ titulo, quien, monto, fijo = false, alCobrar }) {
   const m = modal({
     titulo,
     contenido: `<div class="cobro">
       <p class="cobro__monto"><strong>${formatoPesos(monto)}</strong><span>${escapar(quien)}</span></p>
-      ${fijo ? "" : `<div class="campo"><label for="cn-monto">Cuánto paga ahora ($) <small class="texto-suave">si paga con dos formas, cobrá una parte y después la otra</small></label><input id="cn-monto" inputmode="numeric" value="${monto.toLocaleString("es-AR")}"></div>`}
+      ${fijo ? "" : `<div class="campo"><label for="cn-monto">Cuánto paga ahora ($) <small class="texto-suave">si paga solo una parte, cambialo</small></label><input id="cn-monto" inputmode="numeric" autocomplete="off" value="${monto.toLocaleString("es-AR")}"></div>`}
       <p class="cobro__pregunta" id="cn-como">¿Cómo te pagó?</p>
-      <div class="cobro__formas" role="group" aria-labelledby="cn-como">${FORMAS_PAGO.map((f) => `<button type="button" class="cobro__forma" data-forma="${f.id}"><span aria-hidden="true">${f.icono}</span>${f.texto}</button>`).join("")}</div>
+      <div class="cobro__formas" role="group" aria-labelledby="cn-como">${FORMAS_PAGO.map((f) => `<button type="button" class="cobro__forma" data-forma="${f.id}"><span aria-hidden="true">${f.icono}</span>${f.texto}</button>`).join("")}
+        <button type="button" class="cobro__forma cobro__forma--mixto" data-mixto aria-expanded="false"><span aria-hidden="true">➗</span>Combinado (dos formas o más)</button></div>
+      <form class="form cobro__mixto" hidden>
+        <p class="texto-suave">Poné una parte y tocá la otra forma: se completa sola con lo que falta.</p>
+        ${FORMAS_PAGO.map((f) => `<div class="campo cobro__fila"><label for="cn-pago-${f.id}">${f.icono} ${f.texto}</label><input id="cn-pago-${f.id}" name="${f.id}" inputmode="numeric" autocomplete="off" placeholder="0"></div>`).join("")}
+        <p class="cobro__falta" role="status"></p>
+        <button class="btn btn--primario btn--bloque" type="submit">Cobrar</button>
+      </form>
     </div>`,
   });
-  let yendo = false;
-  m.nodo.querySelector(".cobro__formas").onclick = async (e) => {
-    const b = e.target.closest("[data-forma]");
-    if (!b || yendo) return;
-    const pone = fijo ? monto : Number(m.nodo.querySelector("#cn-monto").value.replace(/\D/g, ""));
-    if (!pone) return toast("Poné cuánto paga.", "error");
-    if (pone > monto) return toast(`Lo que falta es ${formatoPesos(monto)}. Poné ese monto o menos.`, "error");
-    yendo = true;
-    const destino = await pedirDestino(b.dataset.forma);
-    if (destino === undefined) { yendo = false; return; }
-    if (await conBoton(b, async () => { await alCobrar(pone, b.dataset.forma, destino); return true; })) { m.cerrar(); toast("¡Cobrado!"); }
-    yendo = false;
+  const $m = (s) => m.nodo.querySelector(s), form = $m("form"), campo = $m("#cn-monto");
+  const numero = (i) => Number(i.value.replace(/\D/g, ""));
+  const conPuntos = (i) => { i.value = numero(i) ? numero(i).toLocaleString("es-AR") : ""; };
+  const pone = () => (fijo ? monto : numero(campo));
+  const partes = () => FORMAS_PAGO.map((f) => ({ forma: f.id, monto: numero(form.elements[f.id]) })).filter((p) => p.monto > 0);
+  const resto = () => pone() - partes().reduce((s, p) => s + p.monto, 0);
+  const revisar = () => {
+    const dif = resto();
+    $m(".cobro__falta").textContent = dif === 0 ? `✓ Suma justo ${formatoPesos(pone())}.` : dif > 0 ? `Faltan ${formatoPesos(dif)}.` : `Sobran ${formatoPesos(-dif)}.`;
+    form.querySelector("[type=submit]").disabled = dif !== 0 || !partes().length;
   };
+  let yendo = false;
+  async function cobrar(boton, pagos) {
+    if (yendo) return;
+    if (!pone()) return toast("Poné cuánto paga.", "error");
+    if (pone() > monto) return toast(`Lo que falta es ${formatoPesos(monto)}. Poné ese monto o menos.`, "error");
+    yendo = true;
+    try {
+      // Cada forma puede haber ido a la cuenta de una persona distinta.
+      const listos = [];
+      for (const p of pagos) {
+        const destino = await pedirDestino(p.forma);
+        if (destino === undefined) return;
+        listos.push({ ...p, destino });
+      }
+      if (await conBoton(boton, async () => { await alCobrar(listos); return true; })) { m.cerrar(); toast("¡Cobrado!"); }
+    } finally { yendo = false; }
+  }
+  m.nodo.querySelectorAll("[data-forma]").forEach((b) => { b.onclick = () => cobrar(b, [{ forma: b.dataset.forma, monto: pone() }]); });
+  $m("[data-mixto]").onclick = (e) => {
+    form.hidden = !form.hidden;
+    e.currentTarget.setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) { form.elements.efectivo.focus(); form.scrollIntoView({ block: "nearest" }); }
+  };
+  if (campo) campo.oninput = () => { conPuntos(campo); revisar(); };
+  form.oninput = (e) => { conPuntos(e.target); revisar(); };
+  // Al pasar a la otra forma, se completa con lo que falta (queda seleccionado: si paga con tres, se escribe encima).
+  form.addEventListener("focusin", (e) => {
+    const i = e.target;
+    if (!i.matches("input") || i.value || !partes().length || resto() <= 0) return;
+    i.value = resto().toLocaleString("es-AR");
+    i.select();
+    revisar();
+  });
+  form.onsubmit = (e) => { e.preventDefault(); cobrar(form.querySelector("[type=submit]"), partes()); };
+  revisar();
 }
 
 /** Abre la cuenta. Llama a `alCambiar` al cerrar, si algo cambió. */
@@ -256,7 +299,7 @@ export async function abrirCuentaConsumo(cuentaInicial, alCambiar = () => {}, { 
       const p = cuenta.personas.find((x) => x.id === d.cobrar);
       return pedirPago({
         titulo: "Cobrar consumos", quien: p?.nombre || cuenta.nombre || "Toda la cuenta", monto: p ? p.debe : cuenta.falta,
-        alCobrar: async (monto, forma, destino) => { cambio = true; await S.cobrar(cuenta, { persona: p?.id || null, nombre: p?.nombre || cuenta.nombre, monto, forma, destino }); await recargar(); },
+        alCobrar: async (pagos) => { cambio = true; await S.cobrarVarios(pagos.map((x) => ({ cuenta, persona: p?.id || null, nombre: p?.nombre || cuenta.nombre, ...x }))); await recargar(); },
       });
     }
     if ("despues" in d) return hacer(b, () => S.marcarDespues(cuenta, !cuenta.paga_despues));

@@ -47,6 +47,26 @@ export function repartirMonto(monto, pagos) {
 }
 
 /**
+ * Un pago (con una o varias formas) que cubre varias deudas a la vez: qué parte de cada deuda va con cada forma.
+ * Las deudas y las formas se van completando en orden. `montos` y `pagos` ([{ forma, monto, ... }]) tienen que sumar lo mismo.
+ * Devuelve [{ i, monto, ...pago }], con `i` la posición de la deuda.
+ */
+export function repartirEnPartes(montos, pagos) {
+  const quedan = pagos.map((p) => ({ ...p })), filas = [];
+  montos.forEach((total, i) => {
+    let falta = total;
+    while (falta > 0 && quedan.length) {
+      const monto = Math.min(falta, quedan[0].monto);
+      if (monto > 0) filas.push({ ...quedan[0], i, monto });
+      falta -= monto;
+      quedan[0].monto -= monto;
+      if (quedan[0].monto <= 0) quedan.shift();
+    }
+  });
+  return filas;
+}
+
+/**
  * Reparte el saldo cobrado por forma de pago. Siempre suma el saldo actual del turno: si después
  * de cobrar cambió el precio (por ejemplo, otra duración), se mantiene la proporción.
  */
