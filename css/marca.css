@@ -2587,3 +2587,30 @@ main.contenedor > .volver:first-child { margin-top: 0; }
 .oc-muertas small, .oc-lluvia small { display: block; color: var(--texto-suave); font-weight: 400; }
 @media (max-width: 760px) { .oc .calor { min-width: 680px; } .oc-desliza { display: block; } }
 @media (max-width: 460px) { .oc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Menú lateral del celular (js/cabecera.js) ---------- */
+.barra-app a, .barra-app button { font-size: clamp(.6rem, 2.9vw, .7rem); }
+.barra-app button {
+  position: relative; display: grid; place-items: center; align-content: center; gap: 3px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: #9a9a9a; font-family: var(--fuente-titulos); font-weight: 700; text-transform: uppercase; letter-spacing: .01em;
+}
+.barra-app__menu--activo { color: var(--verde) !important; }
+.barra-app button:focus-visible { outline-offset: -3px; }
+.cajon {
+  position: fixed; inset: 0 0 0 auto; margin: 0; width: min(80vw, 320px); height: 100dvh; max-height: none; max-width: none;
+  padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  background: #0d0d0d; color: var(--texto); border: 0; border-left: 1px solid rgba(91, 227, 58, .35);
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; transition: transform .18s ease-out;
+}
+.cajon[open] { display: flex; flex-direction: column; animation: cajon-entra .22s cubic-bezier(.2, .8, .3, 1); }
+.cajon::backdrop { background: rgba(0, 0, 0, .65); animation: cajon-fondo .2s; }
+@keyframes cajon-entra { from { transform: translateX(100%); } }
+@keyframes cajon-fondo { from { opacity: 0; } }
+.cajon__arriba { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; font: 900 1rem var(--fuente-titulos); text-transform: uppercase; letter-spacing: .06em; }
+.cajon__cerrar { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--texto-suave); font-size: 1.1rem; cursor: pointer; }
+.cajon a { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 12px; border-radius: 12px; color: var(--texto); font-weight: 600; text-decoration: none !important; }
+.cajon a:active { background: var(--superficie-2); }
+.cajon a[aria-current="page"] { color: var(--verde); background: rgba(91, 227, 58, .1); }
+.cajon a svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.cajon__abajo { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borde); }
+@media (prefers-reduced-motion: reduce) { .cajon, .cajon[open], .cajon::backdrop { animation: none; transition: none; } }
