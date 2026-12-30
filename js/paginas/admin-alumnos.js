@@ -307,6 +307,40 @@ function formSemana(dueno, planes, s = {}, alGuardar) {
   };
 }
 
+/** Una de las próximas clases del plan: todavía no tiene fecha. */
+function formClasePrevista(plan, i, alGuardar) {
+  const clases = A.clasesPrevistas(plan), c = i == null ? {} : clases[i];
+  const m = modal({
+    titulo: i == null ? "Próxima clase" : "Editar clase",
+    contenido: `<form class="form" id="f-prevista">
+      <div class="campo"><label>Título</label><input name="titulo" required autocomplete="off" placeholder="Ej. Clase 3: revés y rulo" value="${escapar(c.titulo || "")}"></div>
+      <div class="campo"><label>Qué vamos a hacer</label><textarea name="trabajar" rows="10" placeholder="Entrada en calor, bloques y cierre">${escapar(c.trabajar || "")}</textarea></div>
+      <button class="btn btn--primario btn--bloque" type="submit">Guardar clase</button>
+    </form>`,
+  });
+  const f = m.nodo.querySelector("#f-prevista");
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    conBoton(e.submitter, async () => {
+      await A.actualizarPlan(plan.id, { clases: A.conClasePrevista(clases, datosFormulario(f), i) });
+      m.cerrar();
+      toast("Clase guardada.");
+      alGuardar();
+    });
+  };
+}
+
+function bloquePrevistas(plan) {
+  const clases = A.clasesPrevistas(plan);
+  return `<div class="al-previstas">
+    <div class="al-previstas__tit"><h4>🎾 Próximas clases <small class="texto-suave">(sin fecha)</small></h4><button type="button" class="enlace-suave" data-prevista-nueva>+ Clase</button></div>
+    ${clases.map((c, i) => `<details class="al-prevista"${i ? "" : " open"}><summary>${escapar(c.titulo)}</summary>
+      ${c.trabajar ? `<p>${escapar(c.trabajar)}</p>` : ""}
+      <div class="al-plan-act__acc"><button type="button" class="enlace-suave" data-prevista-dada="${i}">Ya la dimos</button><button type="button" class="enlace-suave" data-prevista-editar="${i}">Editar</button><button type="button" class="enlace-suave" data-prevista-borrar="${i}">Borrar</button></div></details>`).join("")
+      || `<p class="texto-suave al-previstas__vacio">Dejá anotado lo que viene. Cuando den la clase, pasa a "Semana a semana" con su fecha.</p>`}
+  </div>`;
+}
+
 /** Sumar alumnos a un grupo: buscador, selección múltiple y alta rápida de un alumno nuevo. */
 function formAgregarAlGrupo(grupo, alGuardar) {
   const yaEstan = new Set(st.miembros.filter((x) => x.grupo_id === grupo.id).map((x) => x.alumno_id));
@@ -443,6 +477,7 @@ async function ficha(dueno) {
               <div class="al-avance"><span class="al-barra al-barra--grande"><span style="width:${av}%"></span></span><b>${av}%</b></div>
               <ul class="al-objs" data-plan="${activo.id}">${(activo.objetivos || []).map((o, i) => `<li><label><input type="checkbox" data-obj="${i}" ${o.hecho ? "checked" : ""}> <span>${escapar(o.texto)}</span></label></li>`).join("") || `<li class="texto-suave">Sin objetivos. Editá el plan para sumarlos.</li>`}</ul>
               <div class="al-plan-act__acc"><button class="enlace-suave" data-editar-plan="${activo.id}">Editar plan</button><button class="enlace-suave" data-terminar-plan="${activo.id}">Marcar terminado</button></div>
+              ${bloquePrevistas(activo)}
             </div>` : `<div class="al-vacio-mini"><span aria-hidden="true">📋</span><span>Sin plan activo. Creá uno con objetivos concretos para ir midiendo el avance.</span></div>`}
           ${anteriores.length ? `<details class="al-anteriores"><summary>Planes anteriores (${anteriores.length})</summary>${anteriores.map((p) => `<div class="al-ant"><span><b>${escapar(p.titulo)}</b><small>${fechaLarga(p.desde)}${p.hasta ? " → " + fechaLarga(p.hasta) : ""} · ${Math.round(A.avancePlan(p) * 100)}% logrado</small></span>
             <span><button class="enlace-suave" data-editar-plan="${p.id}">Ver</button>${p.estado === "terminado" ? `<button class="enlace-suave" data-reactivar-plan="${p.id}">Reactivar</button>` : ""}<button class="enlace-suave" data-borrar-plan="${p.id}">Borrar</button></span></div>`).join("")}</details>` : ""}
@@ -537,6 +572,21 @@ async function ficha(dueno) {
       return volverAFicha();
     }
     if (d.borrarPlan && (await confirmar("¿Borrar este plan? Las semanas cargadas no se borran.", { si: "Borrar", peligro: true }))) { await A.borrarPlan(d.borrarPlan); return volverAFicha(); }
+    if ("previstaNueva" in d) return formClasePrevista(activo, null, volverAFicha);
+    if (d.previstaEditar) return formClasePrevista(activo, Number(d.previstaEditar), volverAFicha);
+    if (d.previstaBorrar) {
+      const i = Number(d.previstaBorrar), previstas = A.clasesPrevistas(activo);
+      if (!(await confirmar(`¿Borrar "${previstas[i].titulo}" del plan?`, { si: "Borrar", peligro: true }))) return;
+      await A.actualizarPlan(activo.id, { clases: A.sinClasePrevista(previstas, i) });
+      return volverAFicha();
+    }
+    if (d.previstaDada) {
+      const i = Number(d.previstaDada), previstas = A.clasesPrevistas(activo);
+      return formSemana(dueno, planes, { trabajar: A.textoDeClasePrevista(previstas[i]), plan_id: activo.id }, async () => {
+        await A.actualizarPlan(activo.id, { clases: A.sinClasePrevista(previstas, i) });
+        volverAFicha();
+      });
+    }
     if (d.editarSem) return formSemana(dueno, planes, semanas.find((s) => s.id === d.editarSem), volverAFicha);
     if (d.borrarSem && (await confirmar("¿Borrar las notas de esta semana?", { si: "Borrar", peligro: true }))) { await A.borrarSemana(d.borrarSem); return volverAFicha(); }
   };

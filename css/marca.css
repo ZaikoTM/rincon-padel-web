@@ -1656,6 +1656,13 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .al-sem__txt p { margin: 2px 0 0; white-space: pre-line; font-size: .92rem; }
 .al-sem__et { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.5); font-weight: 700; }
 .al-sem__falta { justify-self: start; }
+.al-previstas { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); }
+.al-previstas__tit { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.al-previstas__tit h4 { margin: 0; font-size: .95rem; }
+.al-previstas__vacio { margin: 0; font-size: .85rem; }
+.al-prevista { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); }
+.al-prevista summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
+.al-prevista p { margin: 8px 0 10px; white-space: pre-line; font-size: .9rem; }
 .al-sem__ev { display: flex; flex-wrap: wrap; gap: 6px; }
 .al-ev { font-size: .75rem; padding: 3px 9px; border-radius: 99px; background: rgba(91,227,58,.1); border: 1px solid rgba(91,227,58,.3); }
 .al-ev b { color: #b9f7a6; }
