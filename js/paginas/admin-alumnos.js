@@ -10,14 +10,15 @@ import { $, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulari
 import { cartelError } from "../errores.js";
 import { nombreLargo } from "../padel/categorias.js";
 import * as Cobros from "../servicios/cobrosClases.js";
+import { listarClasesFijas } from "../servicios/clases.js";
 import { motivosDeReservas } from "../servicios/cancelaciones.js";
-import { claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
+import { abrirMotivo, claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
 import { claveClase } from "../padel/cobrosClases.js";
 import { abrirCobroClase, bloqueCobrosAlumno, bloqueCobrosGrupo, escucharCobros, resumenCobroClase } from "../componentes/cobroClase.js";
 
 const WSP = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3Z"/></svg>`;
 
-const st = { vista: "alumnos", buscar: "", alumnos: [], grupos: [], miembros: [], categorias: [], planes: [], semanas: [], clases: [] };
+const st = { vista: "alumnos", buscar: "", alumnos: [], grupos: [], miembros: [], categorias: [], planes: [], semanas: [], clases: [], fijas: [] };
 let panelRef = null;
 
 const fechaLarga = (f) => new Date(f + "T12:00:00-03:00").toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" });
@@ -41,13 +42,16 @@ export async function pestañaAlumnos(panel) {
 }
 
 async function recargar() {
-  const [alumnos, grupos, miembros, categorias, planes, semanas, clases] = await Promise.all([
+  const [alumnos, grupos, miembros, categorias, planes, semanas, clases, fijas] = await Promise.all([
     A.listarAlumnos(), A.listarGrupos(), A.listarMiembros(), listarCategorias().catch(() => []),
     import("../datos/index.js").then(({ repo }) => repo.listar("alumno_planes")),
     import("../datos/index.js").then(({ repo }) => repo.listar("alumno_semanas")),
     import("../datos/index.js").then(({ repo }) => repo.listar("reservas", { eq: { tipo: "clase" }, gte: { inicio: new Date(Date.now() - 864e5).toISOString() }, orden: "inicio" })),
+    listarClasesFijas().catch(() => []),
   ]);
-  Object.assign(st, { alumnos, grupos, miembros, categorias: categorias.map((c) => c.codigo), planes, semanas, clases: clases.filter((r) => r.estado === "confirmada") });
+  Object.assign(st, { alumnos, grupos, miembros, categorias: categorias.map((c) => c.codigo), planes, semanas, fijas });
+  const deFijas = [...alumnos.map((a) => ({ alumno_id: a.id })), ...grupos.map((g) => ({ grupo_id: g.id }))].flatMap((d) => (fijas.length ? A.semanasDeFijas(d, st) : []));
+  st.clases = [...clases, ...deFijas.filter((r) => new Date(r.inicio) > new Date())].filter((r) => r.estado === "confirmada").sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
 }
 
 /* =================== LISTA =================== */
@@ -373,11 +377,12 @@ async function ficha(dueno) {
   if (!alumno && !grupo) { toast("No se encontró.", "error"); return lista(); }
   history.replaceState(null, "", `#alumnos?${dueno.alumno_id ? "alumno=" + alumno.id : "grupo=" + grupo.id}`);
   cargando(panelRef);
-  const [planes, semanas, clases, cobros] = await Promise.all([
+  const [planes, semanas, propias, cobros] = await Promise.all([
     A.planesDe(dueno), A.semanasDe(dueno), A.clasesDe(dueno),
     (alumno ? Cobros.cobrosDeAlumno(alumno.id) : Cobros.cobrosDeGrupo(grupo.id)).catch((e) => { console.warn("[cobros]", e); return null; }), // null: la ficha se ve igual
   ]);
   const titulo = alumno ? A.nombreAlumno(alumno) : grupo.nombre;
+  const clases = [...propias, ...A.semanasDeFijas(dueno, st)].sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
   const miembros = grupo ? st.miembros.filter((x) => x.grupo_id === grupo.id).map((x) => st.alumnos.find((a) => a.id === x.alumno_id)).filter(Boolean).sort(A.porNombre) : [];
   const susGrupos = alumno ? st.miembros.filter((x) => x.alumno_id === alumno.id).map((x) => st.grupos.find((g) => g.id === x.grupo_id)).filter(Boolean) : [];
   const activo = planes.find((p) => p.estado === "activo");
@@ -386,16 +391,16 @@ async function ficha(dueno) {
   const ahora = new Date();
   const enPie = clases.filter((r) => r.estado !== "cancelada");
   const canceladas = clases.filter((r) => r.estado === "cancelada").reverse();
-  const motivos = await motivosDeReservas(canceladas).catch((e) => { console.warn("[cancelaciones]", e); return new Map(); });
+  const motivos = await motivosDeReservas(canceladas.filter((r) => !r.fija)).catch((e) => { console.warn("[cancelaciones]", e); return new Map(); });
   const futuras = enPie.filter((r) => new Date(r.inicio) > ahora);
   const pasadas = enPie.filter((r) => new Date(r.inicio) <= ahora).reverse();
   const estaSemana = A.lunesDe();
   const semanaActual = semanas.find((s) => s.semana === estaSemana);
   const av = Math.round(A.avancePlan(activo) * 100);
-  const cobrosDe = (r) => (cobros || []).filter((c) => claveClase(c) === "r:" + r.id);
-  const filaClase = (r, pasada) => `<div class="al-clase${pasada ? " al-clase--pasada" : ""}"><b>${escapar(fechaHoraClase(r.inicio))}</b><span>${r.duracion_min} min</span>
-    <span class="cob-chips">${resumenCobroClase(cobrosDe(r))}</span><button type="button" class="enlace-suave" data-cobro-clase="${r.id}">${cobrosDe(r).length ? "Ver cobro" : "Anotar cobro"}</button><button type="button" class="enlace-suave" data-suspender="${r.id}">Cancelar clase</button></div>`;
-  const filaCancelada = (r) => `<div class="al-clase al-clase--pasada"><b>${escapar(fechaHoraClase(r.inicio))}</b>${claseCancelada(r, motivos.get(r.id))}</div>`;
+  const cobrosDe = (r) => (cobros || []).filter((c) => claveClase(c) === (r.fija ? "f:" : "r:") + r.id);
+  const filaClase = (r, pasada) => `<div class="al-clase${pasada ? " al-clase--pasada" : ""}"><b>${escapar(fechaHoraClase(r.inicio))}</b><span>${r.duracion_min} min${r.fija ? " · Fija" : ""}</span>
+    <span class="cob-chips">${resumenCobroClase(cobrosDe(r))}</span><button type="button" class="enlace-suave" data-cobro-clase="${r.id}">${cobrosDe(r).length ? "Ver cobro" : "Anotar cobro"}</button><button type="button" class="enlace-suave" data-${r.fija ? "nosedio" : "suspender"}="${r.id}">${r.fija && !pasada ? "Cancelar solo esta" : "Cancelar clase"}</button></div>`;
+  const filaCancelada = (r) => `<div class="al-clase al-clase--pasada"><b>${escapar(fechaHoraClase(r.inicio))}</b>${r.fija ? `<span class="ag-motivo">Clase fija, no se da</span>` : claseCancelada(r, motivos.get(r.id))}</div>`;
 
   panelRef.innerHTML = `
     <section class="al al-ficha">
@@ -507,7 +512,9 @@ async function ficha(dueno) {
     const d = b.dataset;
     if (await escucharCobros(b, { cobros: cobros || [], alumno, alCambiar: volverAFicha })) return;
     if (escucharCancelacion(b, clases, volverAFicha)) return;
-    if (d.cobroClase) return abrirCobroClase(Cobros.claseDeReserva(clases.find((r) => r.id === d.cobroClase)), volverAFicha);
+    const clase = clases.find((r) => r.id === (d.cobroClase || d.nosedio));
+    if (d.cobroClase) return abrirCobroClase(clase.fija ? Cobros.claseDeFijo(clase.fija.ref, clase.fija.fecha, clase.fija.desde) : Cobros.claseDeReserva(clase), volverAFicha);
+    if (d.nosedio) return abrirMotivo({ ...clase.fija, fijo: true }, clase.fija.fecha, volverAFicha);
     if (d.irGrupo) return ficha({ grupo_id: d.irGrupo });
     if (d.irAlumno) return ficha({ alumno_id: d.irAlumno });
     if (d.quitarMiembro) {

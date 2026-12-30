@@ -1,6 +1,6 @@
 /** Clases: horarios de cada día, tipo de clase y nombre guardado. Reglas puras, sin base ni pantalla. */
 import { sumarDias, diaSemana, horaAMinutos, minutosDesde } from "./tiempo.js";
-import { calcularHorarios, ocupadosDelDia, seSuperponen } from "./disponibilidad.js";
+import { calcularHorarios, ocupadosDelDia, ocurrenciaFijo, seSuperponen } from "./disponibilidad.js";
 import { iniciosSugeridos } from "./flyerHorariosClases.js";
 import { esPack, etiquetaTipo } from "./cobrosClases.js";
 
@@ -86,4 +86,20 @@ export function cambiosDeHorarios(guardados, elegidos) {
   const clave = (h) => `${h.dia_semana}-${horaAMinutos(h.hora.slice(0, 5))}`;
   const antes = new Set(guardados.map(clave));
   return { quitar: guardados.filter((h) => !elegidos.has(clave(h))), agregar: [...elegidos].filter((k) => !antes.has(k)).map((k) => { const [d, m] = k.split("-").map(Number); return { dia_semana: d, inicio: m }; }) };
+}
+
+/* ---------- Clases fijas: un turno fijo de tipo "clase", ocupa la cancha todas las semanas ---------- */
+/** Las fechas entre dos días en que cae una clase fija. Las que se cancelaron van con `cancelada`. */
+export function fechasDeFija(fija, desde, hasta) {
+  const fechas = [];
+  for (let f = desde; f <= hasta; f = sumarDias(f, 1)) {
+    const o = ocurrenciaFijo({ ...fija, excepciones: [] }, f);
+    if (o) fechas.push({ fecha: f, ...o, cancelada: (fija.excepciones || []).includes(f) });
+  }
+  return fechas;
+}
+/** Último día que cuenta si se termina ahora: hoy, si la clase de hoy ya empezó; si no, ayer. */
+export function ultimoDiaDeFija(fija, hoy, minutoActual) {
+  const o = ocurrenciaFijo(fija, hoy);
+  return o && o.desde <= minutoActual ? hoy : sumarDias(hoy, -1);
 }

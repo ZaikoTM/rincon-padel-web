@@ -7,7 +7,8 @@ import { requerirSesion, normalizarCelular, celularLegible, esDemo } from "../au
 import * as T from "../servicios/turnos.js";
 import { claveClase, estadoCobro } from "../padel/cobrosClases.js";
 import { calcularHorarios, seSuperponen } from "../padel/disponibilidad.js";
-import { hoyAR, sumarDias, etiquetaDia, partesDia, minutosAHora, minutosDesde, formatoPesos, duracionTexto, horaAMinutos } from "../padel/tiempo.js";
+import { hoyAR, sumarDias, etiquetaDia, partesDia, minutosAHora, minutosDesde, formatoPesos, duracionTexto, horaAMinutos, diaSemana } from "../padel/tiempo.js";
+import { fechasDeFija, nombreConTipo, partesClase } from "../padel/clases.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 import { $, $$, escapar, modal, conBoton, toast, confirmar, cargando, datosFormulario } from "../ui.js";
 import { cartelError, mensajeAmigable } from "../errores.js";
@@ -613,7 +614,7 @@ async function fijos() {
   $("#fj-nuevo").onclick = () => formFijo();
   const cont = $("#fj-lista");
   cargando(cont);
-  const lista = await T.listarFijos();
+  const lista = (await T.listarFijos()).filter((f) => !f.hasta || f.hasta >= hoyAR());
   cont.innerHTML = lista.length
     ? lista.map((f) => `<div class="item" ${f.activo ? "" : 'style="opacity:.5"'}><div class="item__principal">
         <span class="item__titulo">${DIAS_SEMANA[f.dia_semana]} ${f.hora.slice(0, 5)} · ${escapar(f.nombre)} ${f.tipo === "clase" ? '<span class="estado estado--clase">Clase</span>' : ""}</span>
@@ -626,7 +627,7 @@ async function fijos() {
     const f = lista.find((x) => x.id === (b.dataset.editar || b.dataset.borrar));
     if (b.dataset.editar) formFijo(f);
     if (b.dataset.borrar && (await confirmar(`¿Eliminar el turno fijo de ${f.nombre}? Deja de ocupar la cancha todas las semanas.`, { peligro: true, si: "Eliminar" }))) {
-      await T.borrarFijo(f.id);
+      await (f.tipo === "clase" ? C.terminarClaseFija(f) : T.borrarFijo(f.id));
       fijos();
     }
   };
@@ -634,14 +635,22 @@ async function fijos() {
 
 async function formFijo(f = {}, alGuardar = null) {
   const [profes, { duraciones }] = await Promise.all([C.listarProfes(true), T.obtenerReglas()]);
+  const esClase = f.tipo === "clase", partes = esClase ? partesClase(f.nombre) : null;
+  let fichas = []; // clase fija: se elige el alumno o el grupo de la lista, como en una clase común
+  if (esClase) {
+    const Al = await import("../servicios/alumnos.js");
+    const [alumnos, grupos] = await Promise.all([Al.listarAlumnos().catch(() => []), Al.listarGrupos().catch(() => [])]);
+    fichas = [...grupos.map((g) => ({ nombre: g.nombre, icono: "👥 " })), ...alumnos.filter((a) => a.activo !== false).map((a) => ({ nombre: Al.nombreAlumno(a), celular: a.celular, icono: "" }))];
+  }
   const m = modal({
-    titulo: f.id ? "Editar turno fijo" : "Nuevo turno fijo",
+    titulo: esClase ? "Editar clase fija" : f.id ? "Editar turno fijo" : "Nuevo turno fijo",
     contenido: `<form class="form" id="f-fijo">
       <div class="campo"><label>Tipo</label><select name="tipo">
         <option value="turno">Turno fijo de jugadores</option>
         ${profes.map((p) => `<option value="clase:${p.id}" ${f.tipo === "clase" && f.profesor_id === p.id ? "selected" : ""}>Clase fija de ${escapar(p.nombre)}</option>`).join("")}
       </select></div>
-      <div class="campo"><label>Nombre (jugador o alumno)</label><input name="nombre" required value="${escapar(f.nombre || "")}"></div>
+      ${fichas.length ? `<div class="campo"><label for="ff-ficha">Alumno o grupo</label><select id="ff-ficha"><option value="">Escribir el nombre abajo</option>${fichas.map((x, i) => `<option value="${i}" ${x.nombre.toLowerCase() === partes.alumno.toLowerCase() ? "selected" : ""}>${x.icono}${escapar(x.nombre)}</option>`).join("")}</select></div>` : ""}
+      <div class="campo"><label>Nombre (jugador o alumno)</label><input name="nombre" required value="${escapar((esClase ? partes.alumno : f.nombre) || "")}"></div>
       <div class="campo"><label>Celular</label><input name="celular" type="tel" value="${escapar(celularLegible(f.celular) || "")}"></div>
       <div class="fila-2">
         <div class="campo"><label>Día</label><select name="dia_semana">${DIAS_SEMANA.map((d, i) => `<option value="${i}" ${Number(f.dia_semana) === i ? "selected" : ""}>${d}</option>`).join("")}</select></div>
@@ -659,6 +668,11 @@ async function formFijo(f = {}, alGuardar = null) {
       <button class="btn btn--primario btn--bloque" type="submit">Guardar</button></form>`,
   });
   const form = m.nodo.querySelector("#f-fijo");
+  const ficha = form.querySelector("#ff-ficha");
+  if (ficha) ficha.onchange = () => {
+    const x = fichas[ficha.value];
+    if (x) { form.elements.nombre.value = x.nombre; form.elements.celular.value = celularLegible(x.celular) || ""; }
+  };
   // Con tarifa normal se ve cuánto es según la duración; con otro precio, se escribe.
   const modo = form.querySelector("#ff-modo"), monto = form.querySelector("#ff-monto");
   let propio = f.precio || "";
@@ -680,9 +694,13 @@ async function formFijo(f = {}, alGuardar = null) {
     if (min % 30) return toast("La hora tiene que ser en punto o y media.", "error");
     conBoton(e.submitter, async () => {
       const [tipo, profesor_id] = String(d.tipo || "turno").split(":");
-      await T.guardarFijo({ ...f, ...d, tipo, profesor_id, celular: d.celular ? normalizarCelular(d.celular) : null, activo: !!d.activo, precio: modo.value ? Number(monto.value) : null, tenia_precio: !!f.precio });
+      const profe = tipo === "clase" && profes.find((p) => p.id === profesor_id);
+      const datos = { ...d, tipo, profesor_id, celular: d.celular ? normalizarCelular(d.celular) : null, activo: !!d.activo, precio: modo.value ? Number(monto.value) : null, tenia_precio: !!f.precio };
+      if (profe) datos.nombre = `Clase ${profe.nombre} · ${nombreConTipo(partesClase(d.nombre).alumno, partes?.tipo)}`;
+      if (f.id && esClase && profe && datos.activo) await C.guardarClaseFija(f, datos);
+      else await T.guardarFijo({ ...f, ...datos });
       m.cerrar();
-      toast("Turno fijo guardado.");
+      toast(profe ? "Clase fija guardada." : "Turno fijo guardado.");
       (alGuardar || fijos)();
     });
   };
@@ -1002,7 +1020,7 @@ async function pintarPublicaciones(torneos) {
 /* =================== CLASES =================== */
 let seccionClases = "agenda";
 async function clases() {
-  const secciones = [["agenda", "Agenda"], ["profes", "Profes y horarios"], ["precios", "Precios"], ["fotos", "Fotos y flyers"]];
+  const secciones = [["agenda", "Agenda"], ["fijas", "Clases fijas"], ["profes", "Profes y horarios"], ["precios", "Precios"], ["fotos", "Fotos y flyers"]];
   panel.innerHTML = `
     <div class="cl-paso"><h2>Clases</h2><div class="chips"><button class="btn btn--secundario btn--chico" id="cl-compartir">📲 Flyer del día</button><button class="btn btn--primario btn--chico" id="cl-cargar">+ Cargar clases</button></div></div>
     <div class="subpestanas" id="cl-tabs" role="tablist" style="margin-top:14px">${secciones.map(([k, v]) => `<button role="tab" data-sec="${k}">${v}</button>`).join("")}</div>
@@ -1010,6 +1028,7 @@ async function clases() {
       <div id="cl-lista"></div>
       <details class="al-anteriores" id="cl-antes" style="margin-top:18px"><summary>Clases anteriores (últimos 30 días)</summary><div class="lista" style="margin-top:10px"></div></details>
     </section>
+    <section data-de="fijas"><div id="cl-fijas"></div></section>
     <section data-de="profes">
       <div class="cl-paso" style="margin-bottom:12px"><h3 style="margin:0">Profes</h3><button class="btn btn--secundario btn--chico" id="pr-nuevo">+ Profe</button></div>
       <div id="pr-lista" class="lista"></div>
@@ -1030,6 +1049,7 @@ async function clases() {
   $("#cl-cargar").onclick = () => formCargarClases();
   $("#cl-compartir").onclick = () => import("../componentes/compartirClases.js").then((m) => m.abrirCompartirClases());
   pintarClasesProgramadas();
+  pintarFijas();
   $("#cl-antes").ontoggle = (e) => { if (e.currentTarget.open) pintarClasesAnteriores(); };
   const cont = $("#pr-lista");
   cargando(cont);
@@ -1066,9 +1086,18 @@ async function pintarClasesProgramadas() {
   const cont = $("#cl-lista");
   if (!cont) return;
   try {
-    await Agenda.pintarAgendaClases(cont, { cargar: formCargarClases, editar: (r) => formEditarReserva(r, pintarClasesProgramadas) });
+    await Agenda.pintarAgendaClases(cont, { cargar: formCargarClases, editar: (r) => formEditarReserva(r, pintarClasesProgramadas), editarFija: (f) => formFijo(f, cambioFija) });
   } catch (e) { cartelError(cont, e, { titulo: "No pudimos cargar las clases", reintentar: pintarClasesProgramadas }); }
 }
+
+async function pintarFijas() {
+  const cont = $("#cl-fijas");
+  if (!cont) return;
+  try {
+    await Agenda.pintarClasesFijas(cont, { nueva: () => formCargarClases({ fija: true }), editar: (f) => formFijo(f, cambioFija), cambio: cambioFija });
+  } catch (e) { cartelError(cont, e, { titulo: "No pudimos cargar las clases fijas", reintentar: pintarFijas }); }
+}
+const cambioFija = () => { pintarClasesProgramadas(); pintarFijas(); };
 
 /** Clases ya pasadas: para cancelar una que no se dio (y quedó como dada) o ponerle el motivo. */
 let soloSinCobrar = false;
@@ -1076,25 +1105,31 @@ async function pintarClasesAnteriores() {
   const cont = $("#cl-antes > div");
   if (!cont.children.length) cargando(cont);
   try {
-    const lista = (await C.listarClasesAnteriores()).filter((r) => ["confirmada", "jugada", "cancelada"].includes(r.estado));
+    const hoy = hoyAR(), [reservas, fijas] = await Promise.all([C.listarClasesAnteriores(), C.listarClasesFijas()]);
+    // Las clases fijas no son reservas: se arma una fila por cada semana que ya pasó.
+    const lista = [...reservas.filter((r) => ["confirmada", "jugada", "cancelada"].includes(r.estado)),
+      ...fijas.flatMap((f) => fechasDeFija(f, sumarDias(hoy, -30), sumarDias(hoy, -1)).map((o) => ({ ...T.rangoISO(o.fecha, o.desde, o.hasta - o.desde), id: `${f.id}:${o.fecha}`, nombre: f.nombre, estado: o.cancelada ? "cancelada" : "confirmada", fija: { ...o, ref: f } })))]
+      .sort((a, b) => new Date(b.inicio) - new Date(a.inicio));
     const [motivos, cobros] = await Promise.all([
-      motivosDeReservas(lista.filter((r) => r.estado === "cancelada")).catch(() => new Map()),
+      motivosDeReservas(lista.filter((r) => r.estado === "cancelada" && !r.fija)).catch(() => new Map()),
       lista.length ? Cobros.cobrosEntre(T.diaDeTurno(lista.at(-1).inicio), hoyAR()).catch((e) => { console.warn("[cobros]", e); return null; }) : [],
     ]);
-    const deClase = (r) => cobros.filter((c) => c.reserva_id === r.id);
+    const deClase = (r) => cobros.filter((c) => (r.fija ? c.fijo_id === r.fija.ref.id && c.fecha === r.fija.fecha : c.reserva_id === r.id));
     const sinCobrar = cobros ? lista.filter((r) => r.estado !== "cancelada" && ["sin", "falta"].includes(estadoCobro(deClase(r), T.diaDeTurno(r.inicio)).id)) : [];
     if (!sinCobrar.length) soloSinCobrar = false;
     const filtro = sinCobrar.length ? `<div class="chips" id="cl-filtro">${[[false, `Todas (${lista.length})`], [true, `Sin cobrar (${sinCobrar.length})`]].map(([v, t]) => `<button type="button" class="chip chip-btn" data-filtro="${v ? 1 : ""}" aria-pressed="${v === soloSinCobrar}">${t}</button>`).join("")}</div>` : "";
     cont.innerHTML = filtro + (soloSinCobrar ? sinCobrar : lista).map((r) => {
       const fecha = T.diaDeTurno(r.inicio), hora = (iso) => minutosAHora(minutosDesde(fecha, iso));
       return `<div class="item item--clase"><div class="item__principal"><span class="item__titulo">${etiquetaDia(fecha)}, ${hora(r.inicio)} – ${hora(r.fin)}</span><span class="item__sub">${escapar(r.nombre)}</span></div>
-        <div class="item__acciones">${r.estado === "cancelada" ? claseCancelada(r, motivos.get(r.id)) : `${cobros ? botonEstadoCobro(deClase(r), fecha, `data-cobro-clase="${r.id}"`) : ""}<button class="btn btn--secundario btn--chico" data-cobro-clase="${r.id}">Cobro</button><button class="btn btn--fantasma btn--chico" data-suspender="${r.id}">Cancelar clase</button>`}</div></div>`;
+        <div class="item__acciones">${r.estado === "cancelada" ? (r.fija ? `<span class="ag-motivo">Clase fija, no se dio</span>` : claseCancelada(r, motivos.get(r.id))) : `${cobros ? botonEstadoCobro(deClase(r), fecha, `data-cobro-clase="${r.id}"`) : ""}<button class="btn btn--secundario btn--chico" data-cobro-clase="${r.id}">Cobro</button><button class="btn btn--fantasma btn--chico" data-${r.fija ? "nosedio" : "suspender"}="${r.id}">Cancelar clase</button>`}</div></div>`;
     }).join("") || `<div class="vacio">No hubo clases en los últimos 30 días.</div>`;
     cont.onclick = (e) => {
       const b = e.target.closest("button");
       if (!b || escucharCancelacion(b, lista, pintarClasesAnteriores)) return;
       if ("filtro" in b.dataset) { soloSinCobrar = !!b.dataset.filtro; return void pintarClasesAnteriores(); }
-      if (b.dataset.cobroClase) abrirCobroClase(Cobros.claseDeReserva(lista.find((r) => r.id === b.dataset.cobroClase)), pintarClasesAnteriores);
+      const r = lista.find((x) => x.id === (b.dataset.cobroClase || b.dataset.nosedio));
+      if (b.dataset.nosedio) return void abrirMotivo({ ...r.fija, fijo: true }, r.fija.fecha, pintarClasesAnteriores);
+      if (b.dataset.cobroClase) abrirCobroClase(r.fija ? Cobros.claseDeFijo(r.fija.ref, r.fija.fecha, r.fija.desde) : Cobros.claseDeReserva(r), pintarClasesAnteriores);
     };
   } catch (e) { cartelError(cont, e, { titulo: "No pudimos cargar las clases anteriores", reintentar: pintarClasesAnteriores }); }
 }
@@ -1204,18 +1239,18 @@ async function formEditarReserva(r, alGuardar) {
 }
 
 /** Carga de clases pensada para el celular: tocar día, duración y uno o varios horarios. */
-async function formCargarClases({ fecha = null, inicio = null } = {}) {
+async function formCargarClases({ fecha = null, inicio = null, fija = false } = {}) {
   const profes = await C.listarProfes(true);
   if (!profes.length) return toast("Primero cargá un profe.", "error");
   const hoy = hoyAR();
   const dias = Array.from({ length: 21 }, (_, i) => sumarDias(hoy, i));
   if (fecha && !dias.includes(fecha)) dias.push(fecha);
-  const estado = { profe: profes[0], fecha: fecha || hoy, duracion: 60, inicios: new Set(inicio === null ? [] : [inicio]), semanas: 1 };
+  const estado = { profe: profes[0], fecha: fecha || hoy, duracion: 60, inicios: new Set(inicio === null ? [] : [inicio]), semanas: fija ? "fija" : 1 };
   const Al = await import("../servicios/alumnos.js");
   const [alumnos, grupos] = await Promise.all([Al.listarAlumnos().catch(() => []), Al.listarGrupos().catch(() => [])]);
   const activos = alumnos.filter((a) => a.activo !== false);
   const m = modal({
-    titulo: "Cargar clases",
+    titulo: fija ? "Nueva clase fija" : "Cargar clases",
     contenido: `<form class="form carga-clases" id="f-clases">
       ${profes.length > 1 ? `<div class="campo"><label>Profe</label><select name="profe">${profes.map((p) => `<option value="${p.id}">${escapar(p.nombre)}</option>`).join("")}</select></div>` : `<p class="texto-suave" style="margin:0">Profe: <b>${escapar(profes[0].nombre)}</b></p>`}
       <div class="campo"><label>Día</label><div class="dias" id="cc-dias">${dias
@@ -1225,7 +1260,7 @@ async function formCargarClases({ fecha = null, inicio = null } = {}) {
         ${[60, 90, 120].map((d) => `<button type="button" data-dur="${d}" aria-pressed="${d === 60}">${duracionTexto(d)}</button>`).join("")}</div></div>
       <div class="campo"><label>Horarios <small class="texto-suave">(tocá uno o varios)</small></label><div class="horarios horarios--carga" id="cc-horas"></div></div>
       <div class="campo"><label>¿Se repite?</label><div class="segmentado" id="cc-semanas">
-        ${[[1, "Solo ese día"], [4, "4 semanas"], [8, "8 semanas"]].map(([n, t]) => `<button type="button" data-semanas="${n}" aria-pressed="${n === 1}">${t}</button>`).join("")}</div></div>
+        ${[[1, "Solo ese día"], ["fija", "Fija"], [4, "4 semanas"], [8, "8 semanas"]].map(([n, t]) => `<button type="button" data-semanas="${n}" aria-pressed="${n === estado.semanas}">${t}</button>`).join("")}</div><small class="texto-suave" id="cc-fija" ${fija ? "" : "hidden"}>Todas las semanas, sin fecha de fin. La cancha queda ocupada hasta que la termines.</small></div>
       <div class="campo"><label>Alumno o grupo</label>
         <select name="quien" id="cc-quien">
           <option value="">${activos.length || grupos.length ? "Elegí de la lista…" : "Sin asignar"}</option>
@@ -1244,9 +1279,16 @@ async function formCargarClases({ fecha = null, inicio = null } = {}) {
   });
   const f = m.nodo.querySelector("#f-clases");
   const $m = (sel) => m.nodo.querySelector(sel);
+  const esFija = () => estado.semanas === "fija";
   const actualizarBoton = () => {
-    const n = estado.inicios.size * estado.semanas;
+    const n = estado.inicios.size * (esFija() ? 1 : estado.semanas);
     const b = $m("#cc-guardar");
+    if (n && esFija()) {
+      const dia = DIAS_SEMANA[diaSemana(estado.fecha)].toLowerCase();
+      b.disabled = false;
+      b.textContent = `Guardar ${n > 1 ? `${n} clases fijas` : "clase fija"} · todos los ${/s$/.test(dia) ? dia : dia + "s"}`;
+      return;
+    }
     b.disabled = !n;
     b.textContent = n ? `Guardar ${n} clase${n > 1 ? "s" : ""} · ${estado.semanas > 1 ? "desde el " : ""}${etiquetaDia(estado.fecha)}` : "Elegí al menos un horario";
   };
@@ -1282,7 +1324,8 @@ async function formCargarClases({ fecha = null, inicio = null } = {}) {
   $m("#cc-semanas").onclick = (e) => {
     const b = e.target.closest("[data-semanas]");
     if (!b) return;
-    estado.semanas = Number(b.dataset.semanas);
+    estado.semanas = b.dataset.semanas === "fija" ? "fija" : Number(b.dataset.semanas);
+    $m("#cc-fija").hidden = !esFija();
     $m("#cc-semanas").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
     actualizarBoton();
   };
@@ -1312,6 +1355,21 @@ async function formCargarClases({ fecha = null, inicio = null } = {}) {
     const cel = otro && f.celular.value ? normalizarCelular(f.celular.value) : null;
     if (otro && f.celular.value && !cel) return toast("Revisá el celular.", "error");
     const datos = elegido || { alumno: otro ? f.alumno.value.trim() : "", celular: cel };
+    if (esFija()) {
+      if (!datos.alumno) return toast("Elegí de quién es la clase fija.", "error");
+      const guardar = (saltear) => C.crearClasesFijas({ profe: estado.profe, fecha: estado.fecha, inicios: estado.inicios, duracion: estado.duracion, ...datos, saltear });
+      return void conBoton(e.submitter, async () => {
+        const hechas = await guardar(false).catch(async (err) => {
+          if (!err.tomadas) throw err;
+          const n = err.tomadas.length;
+          return (await confirmar(`${n === 1 ? "Hay un día que ya está tomado" : `Hay ${n} días que ya están tomados`}: ${err.tomadas.slice(0, 3).map((t) => t.texto).join("; ")}${n > 3 ? "…" : ""}. ¿Dejar la clase fija igual y saltear ${n === 1 ? "ese día" : "esos días"}?`, { si: "Dejar fija y saltear" })) ? guardar(true) : null;
+        });
+        if (!hechas) return;
+        m.cerrar();
+        toast(hechas.length > 1 ? "Clases fijas guardadas. Ya ocupan la cancha todas las semanas." : "Clase fija guardada. Ya ocupa la cancha todas las semanas.");
+        cambioFija();
+      });
+    }
     conBoton(e.submitter, async () => {
       const creadas = await C.crearClasesProgramadas({ profe: estado.profe, fecha: estado.fecha, semanas: estado.semanas, inicios: [...estado.inicios], duracion: estado.duracion, ...datos });
       m.cerrar();

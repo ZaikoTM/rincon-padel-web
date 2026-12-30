@@ -3,7 +3,7 @@
  */
 import * as S from "../servicios/cobrosClases.js";
 import { listarAlumnos, nombreAlumno } from "../servicios/alumnos.js";
-import { formasDeCobros, porAlumno, repartoCobro, textoPago, totales, transferidoEnClases } from "../padel/cobrosClases.js";
+import { falto, formasDeCobros, porAlumno, repartoCobro, textoPago, totales, transferidoEnClases } from "../padel/cobrosClases.js";
 import { abrirCobroClase, cobrarTodo, escucharCobros, filaCobro } from "../componentes/cobroClase.js";
 import { SIN_DETALLAR, totalesPorDestino } from "../padel/pagos.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosAHora } from "../padel/tiempo.js";
@@ -90,7 +90,7 @@ function pintar(r) {
 }
 
 function descargar(r, alumnos) {
-  const filas = alumnos.flatMap((a) => a.cobros.map((c) => [c.fecha.split("-").reverse().join("/"), a.nombre, c.tipo, c.con_pack ? "Incluida en el pack" : c.cobrado ? "Cobrada" : "Sin cobrar", c.monto, c.cobrado && !c.con_pack ? textoPago(c) || "Sin detallar" : ""]));
+  const filas = alumnos.flatMap((a) => a.cobros.map((c) => [c.fecha.split("-").reverse().join("/"), a.nombre, c.tipo, falto(c) ? "" : c.con_pack ? "Incluida en el pack" : c.cobrado ? "Cobrada" : "Sin cobrar", c.monto, c.cobrado && !c.con_pack && !falto(c) ? textoPago(c) || "Sin detallar" : ""]));
   if (!filas.length) return toast("No hay cobros para descargar.", "error");
   // Si un nombre empieza como una fórmula, Excel lo tiene que leer como texto.
   const celda = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

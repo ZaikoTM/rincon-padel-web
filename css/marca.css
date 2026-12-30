@@ -2202,6 +2202,13 @@ main > .turnos-cab { margin-bottom: 12px; }
 .cob-pago { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 170, 60, .4); background: none; color: #ffd28a; font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .cob-pago[aria-pressed="true"] { border-color: var(--verde); background: var(--verde-tenue); color: var(--verde); }
 .cob-pago[data-pack][aria-pressed="false"] { border-color: var(--borde); color: var(--texto-suave); }
+.cob-fila__acc { display: flex; align-items: center; align-self: start; }
+.cob-pago--falto { border-color: var(--borde); color: var(--texto-suave); }
+.cob-pago--falto[aria-pressed="true"] { border-color: #ff8a80; background: rgba(255, 90, 80, .12); color: #ffb3ab; }
+.cob-fila--falto .cob-fila__nombre { text-decoration: line-through; opacity: .6; }
+.cob-fila__sigue { grid-column: 1 / -1; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.cob-fila__sigue button { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--texto-suave); font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; }
+.cob-fila__sigue button[aria-pressed="true"] { background: var(--verde-tenue); color: var(--verde); }
 .cob-fila__pack { font-size: .86rem; color: var(--verde); }
 .cob-total, .cob-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .84rem; }
 .cob-total { margin-bottom: 8px; gap: 12px; }

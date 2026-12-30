@@ -4,9 +4,9 @@
  * Una clase reservada ocupa la cancha: se guarda como reserva con tipo "clase".
  */
 import { repo, servidor } from "../datos/index.js";
-import { aISO, hoyAR, sumarDias, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
+import { aISO, hoyAR, sumarDias, etiquetaDia, minutosAHora, minutosDesde, diaSemana } from "../padel/tiempo.js";
 import { guardarMiTicket } from "../padel/misTickets.js";
-import { proximosDias } from "../padel/clases.js";
+import { proximosDias, ultimoDiaDeFija } from "../padel/clases.js";
 import { obtenerReglas } from "./turnos.js";
 
 export const listarProfes = (todos = false) => repo.listar("profesores", todos ? { orden: "orden" } : { eq: { activo: true }, orden: "orden" });
@@ -81,3 +81,45 @@ export async function crearClasesProgramadas({ profe, fecha, inicios, duracion, 
 }
 
 export const cancelarClaseProgramada = (id) => repo.actualizar("reservas", id, { estado: "cancelada", cancelada_en: new Date().toISOString() });
+
+/* =================== Clases fijas =================== */
+export const listarClasesFijas = () => repo.listar("turnos_fijos", { eq: { tipo: "clase", activo: true }, orden: "hora" });
+
+/**
+ * Deja una o varias clases fijas: ocupan la cancha todas las semanas desde esa fecha, sin fin.
+ * Si algún día ya está tomado avisa con un error que trae `tomadas`; con `saltear`, esos días quedan sin clase.
+ */
+export async function crearClasesFijas({ profe, fecha, inicios, duracion, alumno, celular, saltear = false }) {
+  const { choquesDeFijo, guardarFijo } = await import("./turnos.js");
+  const fijas = [...inicios].map(Number).sort((a, b) => a - b).map((inicio) => ({
+    tipo: "clase", profesor_id: profe.id, nombre: `Clase ${profe.nombre} · ${alumno}`, celular: celular || null,
+    dia_semana: diaSemana(fecha), hora: minutosAHora(inicio), duracion_min: duracion, desde: fecha, activo: true, excepciones: [],
+  }));
+  const choques = await Promise.all(fijas.map(choquesDeFijo));
+  const conFijo = choques.find((c) => c.fijo);
+  if (conFijo) throw new Error(conFijo.fijo);
+  const tomadas = choques.flatMap((c) => c.tomadas);
+  if (tomadas.length && !saltear) throw Object.assign(new Error(`Se pisa con ${tomadas[0].texto}.`), { tomadas });
+  const creadas = [];
+  for (const [i, f] of fijas.entries()) creadas.push(await guardarFijo({ ...f, excepciones: [...new Set(choques[i].tomadas.map((t) => t.fecha))] }));
+  return creadas;
+}
+
+/** Termina una clase fija: libera la cancha de acá en adelante y conserva las que ya se dieron, con sus cobros. */
+export async function terminarClaseFija(f) {
+  const hoy = hoyAR(), hasta = ultimoDiaDeFija(f, hoy, minutosDesde(hoy, new Date().toISOString()));
+  if (f.desde > hasta) await repo.borrar("turnos_fijos", f.id); // todavía no se dio ninguna
+  else await repo.actualizar("turnos_fijos", f.id, { hasta });
+  return hasta;
+}
+
+/** Guarda los cambios. Si cambia el día o la hora, la anterior termina y sigue una nueva: así lo ya dado queda como fue. */
+export async function guardarClaseFija(f, datos) {
+  const { guardarFijo } = await import("./turnos.js");
+  const hoy = hoyAR(), igual = Number(datos.dia_semana) === Number(f.dia_semana) && datos.hora.slice(0, 5) === f.hora.slice(0, 5) && Number(datos.duracion_min) === Number(f.duracion_min);
+  if (igual || f.desde >= hoy) return guardarFijo({ ...f, ...datos });
+  const desde = sumarDias(ultimoDiaDeFija(f, hoy, minutosDesde(hoy, new Date().toISOString())), 1);
+  const nueva = await guardarFijo({ ...f, ...datos, id: undefined, reemplaza: f.id, desde: [desde, datos.desde].sort()[1], excepciones: Number(datos.dia_semana) === Number(f.dia_semana) ? f.excepciones : [] });
+  await terminarClaseFija(f);
+  return nueva;
+}

@@ -6,7 +6,7 @@
 import * as S from "../servicios/cobrosClases.js";
 import { guardarAlumno, listarAlumnos, nombreAlumno } from "../servicios/alumnos.js";
 import { listarPreciosClases } from "../servicios/preciosClases.js";
-import { claveClase, estadoCobro, esPack, etiquetaTipo, mesDe, personasDe, precioPack, precioPara, textoPago, totales } from "../padel/cobrosClases.js";
+import { claveClase, estadoCobro, esPack, etiquetaTipo, falto, mesDe, personasDe, precioPack, precioPara, textoPago, tipoSinMarca, totales } from "../padel/cobrosClases.js";
 import { pedirPagoClase } from "./elegirPago.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosAHora } from "../padel/tiempo.js";
 import { escapar, modal, conBoton, toast, confirmar } from "../ui.js";
@@ -25,7 +25,9 @@ export function resumenCobroClase(cobros) {
   if (!cobros.length) return `<span class="ag-plata">Cobro sin anotar</span>`;
   const { cobrado, pendiente } = totales(cobros);
   const conPack = cobros.filter((c) => c.con_pack).length;
-  return `<span>${escapar(cobros[0].tipo)}${cobros.length > 1 ? ` · ${cobros.length} alumnos` : ""}</span>
+  const vinieron = cobros.filter((c) => !falto(c)), faltaron = cobros.filter(falto);
+  return `${vinieron.length ? `<span>${escapar(tipoSinMarca(vinieron[0].tipo))}${vinieron.length > 1 ? ` · ${vinieron.length} alumnos` : ""}</span>` : ""}
+    ${faltaron.length ? `<span>${faltaron.length > 1 ? "Faltaron" : "Faltó"} ${escapar(faltaron.map((c) => c.nombre || "sin nombre").join(", "))}</span>` : ""}
     ${conPack ? `<span class="ag-plata ag-plata--ok">${conPack} con pack ✓</span>` : ""}
     ${cobrado ? `<span class="ag-plata ag-plata--ok">Cobrado ${formatoPesos(cobrado)} ✓</span>` : ""}
     ${pendiente ? `<span class="ag-plata ag-plata--cobrar">Falta ${formatoPesos(pendiente)}</span>` : ""}
@@ -40,7 +42,11 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
     const { mensajeAmigable } = await import("../errores.js");
     return toast(mensajeAmigable(e), "error", 6000);
   }
-  const { precios, alumnos, conPack, guardados } = datos;
+  const { precios, alumnos, conPack, guardados, delGrupo } = datos;
+  clase = datos.clase;
+  // En un grupo o una clase fija, al que se suma se le elige si viene solo esta vez o queda.
+  const seRepite = !!(clase.grupo_id || clase.fijo_id);
+  const esDeSiempre = (f) => !!f.alumno_id && (f.alumno_id === clase.alumno_id || delGrupo.has(f.alumno_id));
   const tipos = precios.filter((p) => !esPack(p));
   const estado = { precio: datos.precio, filas: datos.filas.map((f) => ({ ...f, otro: !f.alumno_id && !!f.nombre, crear: false })) };
   const esNinos = () => (estado.precio ? estado.precio.grupo === "ninos" : guardados[0]?.categoria === "ninos");
@@ -49,8 +55,8 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
     contenido: `<form class="form carga-clases" id="f-cobro">
       <p class="texto-suave" style="margin:0"><b>${escapar(clase.nombre)}</b><br>${escapar(etiquetaDia(clase.fecha, true))}, ${minutosAHora(clase.inicio)}</p>
       <div class="campo"><label>Tipo de clase <small class="texto-suave">(precio por alumno)</small></label><div class="cob-tipos" id="co-tipos"></div></div>
-      <div class="campo"><label>Alumnos <small class="texto-suave">(sacá con ✕ al que no vino)</small></label><div class="cob-filas" id="co-filas"></div>
-        <button type="button" class="btn btn--fantasma btn--chico" id="co-agregar">+ Agregar alumno</button></div>
+      <div class="campo"><label>Alumnos <small class="texto-suave">(si no vino, tocá "Faltó" y no se le cobra)</small></label><div class="cob-filas" id="co-filas"></div>
+        <button type="button" class="btn btn--fantasma btn--chico" id="co-agregar">+ Agregar alumno o invitado</button></div>
       <div class="carga-clases__pie"><div class="cob-total" id="co-total"></div>
         <button class="btn btn--primario btn--bloque btn--grande" type="submit">Guardar</button>
         ${guardados.length ? `<button type="button" class="enlace-suave" id="co-borrar">Borrar este cobro</button>` : ""}</div>
@@ -58,18 +64,19 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
   });
   const $m = (sel) => m.nodo.querySelector(sel);
 
-  const ponerPrecio = (f) => { f.monto = f.con_pack ? 0 : estado.precio?.precio ?? f.monto ?? 0; };
+  const ponerPrecio = (f) => { f.monto = f.con_pack || f.falto ? 0 : estado.precio?.precio ?? f.monto ?? 0; };
   const revisarPack = (f) => {
+    if (f.falto) return;
     const antes = !!f.con_pack;
     f.con_pack = esNinos() && conPack.has(f.alumno_id);
     if (f.con_pack) f.cobrado = true; else if (antes) f.cobrado = false;
     ponerPrecio(f);
   };
-  const vacia = () => ({ alumno_id: null, nombre: "", otro: false, crear: false, con_pack: false, cobrado: false, monto: estado.precio?.precio || 0 });
+  const vacia = () => ({ alumno_id: null, nombre: "", otro: false, crear: false, con_pack: false, cobrado: false, falto: false, invitado: seRepite, monto: estado.precio?.precio || 0 });
 
   const pintarTotal = () => {
-    const total = estado.filas.reduce((t, f) => t + (f.con_pack ? 0 : Number(f.monto) || 0), 0);
-    const cobrado = estado.filas.reduce((t, f) => t + (!f.con_pack && f.cobrado ? Number(f.monto) || 0 : 0), 0);
+    const total = estado.filas.reduce((t, f) => t + (f.con_pack || f.falto ? 0 : Number(f.monto) || 0), 0);
+    const cobrado = estado.filas.reduce((t, f) => t + (!f.con_pack && !f.falto && f.cobrado ? Number(f.monto) || 0 : 0), 0);
     $m("#co-total").innerHTML = `<span>Total <b>${formatoPesos(total)}</b></span><span class="ag-plata ag-plata--ok">Cobrado ${formatoPesos(cobrado)}</span>${total > cobrado ? `<span class="ag-plata ag-plata--cobrar">Falta ${formatoPesos(total - cobrado)}</span>` : ""}`;
   };
   const pintar = () => {
@@ -83,13 +90,14 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
             ${alumnos.filter((a) => a.activo !== false && !usados.has(a.id)).map((a) => `<option value="${a.id}">${escapar(nombreAlumno(a))}</option>`).join("")}</select>
           ${f.otro ? `<input data-nombre="${i}" placeholder="Apellido y nombre" aria-label="Apellido y nombre" autocomplete="off" value="${escapar(f.nombre)}">
             <label class="cob-fila__crear"><input type="checkbox" data-crear="${i}" ${f.crear ? "checked" : ""}> Crearle la ficha en Alumnos</label>` : ""}`;
-      return `<div class="cob-fila"><div class="cob-fila__quien">${quien}</div>
-        <button type="button" class="cob-fila__quitar" data-quitar="${i}" aria-label="Sacar de la clase">✕</button>
+      return `<div class="cob-fila${f.falto ? " cob-fila--falto" : ""}"><div class="cob-fila__quien">${quien}</div>
+        <span class="cob-fila__acc"><button type="button" class="cob-pago cob-pago--falto" data-falto="${i}" aria-pressed="${!!f.falto}">Faltó</button><button type="button" class="cob-fila__quitar" data-quitar="${i}" aria-label="Sacar de la clase">✕</button></span>
         <div class="cob-fila__pago">
-          ${f.con_pack ? `<span class="cob-fila__pack">Incluida en el pack</span>` : `<label class="cob-monto">$<input data-monto="${i}" inputmode="numeric" aria-label="Monto" value="${Number(f.monto).toLocaleString("es-AR")}"></label>
+          ${f.falto ? `<span class="texto-suave">No se le cobra</span>` : f.con_pack ? `<span class="cob-fila__pack">Incluida en el pack</span>` : `<label class="cob-monto">$<input data-monto="${i}" inputmode="numeric" aria-label="Monto" value="${Number(f.monto).toLocaleString("es-AR")}"></label>
             <button type="button" class="cob-pago" data-pago="${i}" aria-pressed="${!!f.cobrado}">${f.cobrado ? "✓ Cobrada" : "Sin cobrar"}</button>${textoPago(f) ? `<button type="button" class="enlace-suave" data-pago="${i}">${escapar(textoPago(f))}</button>` : ""}`}
-          ${esNinos() && f.alumno_id && precioPack(precios) ? `<button type="button" class="cob-pago" data-pack="${i}" aria-pressed="${!!f.con_pack}">Pack</button>` : ""}
-        </div></div>`;
+          ${esNinos() && !f.falto && f.alumno_id && precioPack(precios) ? `<button type="button" class="cob-pago" data-pack="${i}" aria-pressed="${!!f.con_pack}">Pack</button>` : ""}
+        </div>
+        ${seRepite && !f.falto && !esDeSiempre(f) ? `<div class="cob-fila__sigue" role="group" aria-label="¿Viene siempre?"><button type="button" data-sigue="${i}" data-v="" aria-pressed="${!!f.invitado}">Solo esta vez</button><button type="button" data-sigue="${i}" data-v="1" aria-pressed="${!f.invitado}">${clase.grupo_id ? "Sumar al grupo" : "Todas las semanas"}</button></div>` : ""}</div>`;
     }).join("");
     pintarTotal();
   };
@@ -111,7 +119,7 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
   };
   $m("#co-agregar").onclick = () => {
     estado.filas.push(vacia());
-    if (!esNinos()) { estado.precio = precioPara(precios, { cantidad: estado.filas.length }) || estado.precio; estado.filas.forEach(ponerPrecio); }
+    if (!esNinos()) { estado.precio = precioPara(precios, { cantidad: estado.filas.filter((f) => !f.falto).length }) || estado.precio; estado.filas.forEach(ponerPrecio); }
     pintar();
   };
   const filas = $m("#co-filas");
@@ -120,6 +128,18 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
     if (!b) return;
     const d = b.dataset;
     if (d.quitar) { estado.filas.splice(Number(d.quitar), 1); if (!estado.filas.length) estado.filas.push(vacia()); }
+    else if (d.sigue) {
+      const f = estado.filas[d.sigue];
+      f.invitado = !d.v; f.sumar = !!d.v && !!clase.grupo_id;
+      if (f.sumar && f.otro) f.crear = true; // al grupo se suma con su ficha
+    }
+    else if (d.falto) {
+      const f = estado.filas[d.falto];
+      if (!f.falto && f.cobrado && !f.con_pack && Number(f.monto) && !(await confirmar(`${f.nombre || "Este alumno"} figura con la clase cobrada. Si faltó, ese cobro se saca. ¿Seguir?`, { si: "Marcar que faltó" }))) return;
+      f.falto = !f.falto;
+      Object.assign(f, { con_pack: false, cobrado: false, pagos: null, destino: null });
+      if (f.falto) f.monto = 0; else { ponerPrecio(f); revisarPack(f); }
+    }
     else if (d.pago) {
       const f = estado.filas[d.pago];
       const pago = await pedirPagoClase({ monto: Number(f.monto) || 0, quien: f.nombre, pagos: f.pagos, corrige: !!f.cobrado });
@@ -137,7 +157,7 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
   };
   filas.onchange = (e) => {
     const d = e.target.dataset;
-    if (d.crear) estado.filas[d.crear].crear = e.target.checked;
+    if (d.crear) { const f = estado.filas[d.crear]; f.crear = e.target.checked; if (!f.crear && f.sumar) { f.sumar = false; f.invitado = true; pintar(); } }
     if (!d.quien) { if (d.monto) pintar(); return; }
     const f = estado.filas[d.quien], v = e.target.value;
     f.otro = v === "otro";
@@ -149,6 +169,7 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
     e.preventDefault();
     if (!estado.precio && !guardados.length) return toast("Elegí el tipo de clase.", "error");
     if (estado.filas.some((f) => f.crear && f.otro && !f.nombre.trim())) return toast("Escribí el nombre para crearle la ficha.", "error");
+    if (estado.filas.some((f) => f.sumar && !f.alumno_id && !f.nombre.trim())) return toast("Elegí el alumno que sumás al grupo.", "error");
     conBoton(e.submitter, async () => {
       for (const f of estado.filas) {
         f.nombre = f.nombre.trim();
@@ -215,8 +236,8 @@ export function filaCobro(c, cobros) {
   const pack = c.concepto === "pack";
   const usadas = pack ? cobros.filter((x) => x.con_pack && mesDe(x.fecha) === c.fecha).length : 0;
   return `<div class="cob-item">
-    <span class="cob-item__txt"><b>${pack ? `Pack de ${escapar(nombreMes(c.fecha))}` : escapar(etiquetaDia(c.fecha))}</b><small>${pack ? `${usadas} clase${usadas === 1 ? "" : "s"} usada${usadas === 1 ? "" : "s"}` : escapar(c.tipo)}${textoPago(c) ? ` · ${escapar(textoPago(c))}` : ""}</small></span>
-    ${c.con_pack ? `<span class="cob-fila__pack">Con pack</span>` : `<span class="cob-item__monto">${formatoPesos(c.monto)}</span>
+    <span class="cob-item__txt"><b>${pack ? `Pack de ${escapar(nombreMes(c.fecha))}` : escapar(etiquetaDia(c.fecha))}</b><small>${pack ? `${usadas} clase${usadas === 1 ? "" : "s"} usada${usadas === 1 ? "" : "s"}` : escapar(falto(c) ? "No se cobra" : c.tipo)}${textoPago(c) ? ` · ${escapar(textoPago(c))}` : ""}</small></span>
+    ${falto(c) ? `<span class="texto-suave">Faltó</span>` : c.con_pack ? `<span class="cob-fila__pack">Con pack</span>` : `<span class="cob-item__monto">${formatoPesos(c.monto)}</span>
       <button type="button" class="cob-pago" data-marcar-cobro="${c.id}" aria-pressed="${!!c.cobrado}">${c.cobrado ? (pack ? "✓ Cobrado" : "✓ Cobrada") : "Sin cobrar"}</button>`}
     ${pack ? `<button type="button" class="enlace-suave" data-borrar-pack="${c.id}">Borrar</button>` : ""}
   </div>`;

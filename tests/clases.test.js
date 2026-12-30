@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { proximosDias, partesClase, nombreConTipo, tiposDeClase, precioDelTipo, cambiosDeHorarios, tramosDe, iniciosDe } from "../js/padel/clases.js";
+import { fechasDeFija, ultimoDiaDeFija, proximosDias, partesClase, nombreConTipo, tiposDeClase, precioDelTipo, cambiosDeHorarios, tramosDe, iniciosDe } from "../js/padel/clases.js";
 import { datosTicket, textoTicket } from "../js/padel/ticket.js";
 import { porFranja } from "../js/padel/franjas.js";
 import { aISO } from "../js/padel/tiempo.js";
@@ -78,4 +78,19 @@ test("disponibilidad: después de un turno de 1:30 h sigue desde que se libera l
   const turno = { id: "t", tipo: "turno", estado: "confirmada", inicio: aISO(LUNES, 600), fin: aISO(LUNES, 690) };
   assert.deepEqual(dias(rango(1, 480, 840), [turno], aISO(LUNES, 0)).dias[0].clases.map((c) => [c.inicio, c.fin, c.libre]),
     [[480, 540, true], [540, 600, true], [600, 690, false], [690, 750, true], [750, 810, true]]);
+});
+
+const FIJA = { id: "f", tipo: "clase", profesor_id: "p", nombre: "Clase Profe · Pérez Juan", dia_semana: 1, hora: "18:00:00", duracion_min: 60, desde: "2027-01-04", hasta: null, excepciones: ["2027-01-18"], activo: true };
+test("clase fija: cae todas las semanas desde su inicio, con las canceladas marcadas", () => {
+  assert.deepEqual(fechasDeFija(FIJA, "2026-12-20", "2027-01-31").map((x) => [x.fecha, x.desde, x.cancelada]), [["2027-01-04", 1080, false], ["2027-01-11", 1080, false], ["2027-01-18", 1080, true], ["2027-01-25", 1080, false]]);
+  assert.equal(fechasDeFija({ ...FIJA, hasta: "2027-01-11" }, "2027-01-01", "2027-01-31").length, 2);
+});
+test("clase fija: al terminarla queda la de hoy solo si ya empezó", () => {
+  assert.equal(ultimoDiaDeFija(FIJA, "2027-01-11", 1085), "2027-01-11");
+  assert.equal(ultimoDiaDeFija(FIJA, "2027-01-11", 600), "2027-01-10");
+  assert.equal(ultimoDiaDeFija(FIJA, "2027-01-13", 1200), "2027-01-12");
+});
+test("clase fija: ocupa el horario del profe en la página Clases", () => {
+  const d = proximosDias({ profeId: "p", horarios: [horario(1, "18:00"), horario(1, "19:00")], datos: { reservas: [], fijos: [FIJA] }, desde: LUNES, cantidad: 15, reglas: REGLAS, ahora: aISO(LUNES, 540) }).dias;
+  assert.deepEqual([d[0].libres, d[7].libres, d[14].libres], [1, 1, 2]); // el 18/1 no se da y queda libre
 });

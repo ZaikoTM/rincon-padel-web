@@ -4,7 +4,8 @@
  * seguimiento semana a semana y evaluación por golpe.
  */
 import { repo } from "../datos/index.js";
-import { hoyAR, sumarDias, diaSemana } from "../padel/tiempo.js";
+import { aISO, hoyAR, sumarDias, diaSemana } from "../padel/tiempo.js";
+import { fechasDeFija, partesClase } from "../padel/clases.js";
 
 export const NIVELES = ["Inicial", "Intermedio", "Avanzado", "Competencia"];
 export const GOLPES = [
@@ -88,6 +89,25 @@ export function progresoGolpes(semanas) {
     const vals = orden.filter((s) => s.evaluacion[clave] != null).map((s) => ({ semana: s.semana, valor: Number(s.evaluacion[clave]) }));
     return { clave, nombre, valores: vals, primero: vals[0]?.valor ?? null, ultimo: vals.at(-1)?.valor ?? null };
   }).filter((g) => g.valores.length);
+}
+
+/** De quién es una clase fija: el alumno o el grupo con ese nombre (si hay dos iguales, no se adivina). */
+export function duenoDeFija(fija, alumnos, grupos) {
+  const nombre = partesClase(fija.nombre).alumno.toLowerCase(), es = (x) => String(x || "").trim().toLowerCase() === nombre;
+  if (!nombre) return {};
+  const as = alumnos.filter((a) => es(nombreAlumno(a))), gs = grupos.filter((g) => es(g.nombre));
+  if (as.length === 1) return { alumno_id: as[0].id };
+  return !as.length && gs.length === 1 ? { grupo_id: gs[0].id } : {};
+}
+
+/** Las clases fijas de un alumno o grupo, una fila por semana con la misma forma que una reserva: el último año y las próximas 4 semanas. */
+export function semanasDeFijas(dueno, { fijas, alumnos, grupos }) {
+  const hoy = hoyAR();
+  return fijas.filter((f) => { const d = duenoDeFija(f, alumnos, grupos); return dueno.alumno_id ? d.alumno_id === dueno.alumno_id : d.grupo_id === dueno.grupo_id && !!d.grupo_id; })
+    .flatMap((f) => fechasDeFija(f, [f.desde, sumarDias(hoy, -365)].sort()[1], sumarDias(hoy, 27)).map((o) => ({
+      ...dueno, id: `${f.id}:${o.fecha}`, tipo: "clase", nombre: f.nombre, celular: f.celular, inicio: aISO(o.fecha, o.desde), fin: aISO(o.fecha, o.hasta),
+      duracion_min: o.hasta - o.desde, estado: o.cancelada ? "cancelada" : "confirmada", fija: { ...o, ref: f },
+    })));
 }
 
 /** Clases (reservas tipo clase) de un alumno o grupo: pasadas, futuras y canceladas. */

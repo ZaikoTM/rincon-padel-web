@@ -7,10 +7,10 @@ import { repo } from "../datos/index.js";
 import { aISO, hoyAR, sumarDias, minutosDesde } from "../padel/tiempo.js";
 import { ocurrenciaFijo } from "../padel/disponibilidad.js";
 import { diaDeTurno } from "./turnos.js";
-import { listarAlumnos, listarGrupos, listarMiembros, nombreAlumno, porNombre } from "./alumnos.js";
+import { listarAlumnos, listarGrupos, listarMiembros, duenoDeFija, nombreAlumno, porNombre, sumarAlGrupo } from "./alumnos.js";
 import { listarPreciosClases } from "./preciosClases.js";
 import { INICIO_COBROS, cobroEnRango } from "../padel/periodos.js";
-import { claveClase, esGrupoNinos, etiquetaTipo, mesDe, precioPack, precioPara } from "../padel/cobrosClases.js";
+import { claveClase, esGrupoNinos, esInvitado, etiquetaTipo, falto, mesDe, precioPack, precioPara, siguenEnLaClase, tipoConMarca, tipoSinMarca } from "../padel/cobrosClases.js";
 import { repartirMonto } from "../padel/pagos.js";
 
 const TABLA = "clase_cobros";
@@ -64,6 +64,18 @@ export async function clasesSinRegistrar(desde, hasta, cobros) {
   return clases.filter((c) => !registradas.has(claveDe(c))).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.inicio - a.inicio);
 }
 
+/** Los cobros de la última vez que se dio una clase fija. Si le cambiaron el día o la hora, sigue con los que traía. */
+async function ultimaDeFija(fijo_id) {
+  const de = async (id) => { const l = await repo.listar(TABLA, { eq: { fijo_id: id }, orden: "fecha", desc: true, limite: 40 }); return l.filter((c) => c.fecha === l[0].fecha); };
+  const ultima = await de(fijo_id);
+  if (ultima.length) return ultima;
+  const [esta] = await repo.listar("turnos_fijos", { eq: { id: fijo_id } });
+  if (!esta) return [];
+  const antes = (await repo.listar("turnos_fijos", { eq: { tipo: "clase", nombre: esta.nombre } }))
+    .filter((f) => f.id !== esta.id && f.hasta && f.hasta < esta.desde).sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
+  return antes ? de(antes.id) : [];
+}
+
 /** Todo lo que necesita la ventana de cobro: lista de precios, alumnos y las filas guardadas (o las sugeridas). */
 export async function prepararCobro(clase) {
   const [precios, alumnos, grupos, miembros, guardados, packs] = await Promise.all([
@@ -71,32 +83,31 @@ export async function prepararCobro(clase) {
     repo.listar(TABLA, { eq: { concepto: "pack", fecha: mesDe(clase.fecha) } }),
   ]);
   const conPack = new Set(packs.map((p) => p.alumno_id));
-  const datos = { precios, alumnos, conPack, guardados };
+  // Una clase fija es del alumno o del grupo con el que se cargó.
+  if (clase.fijo_id && !clase.alumno_id && !clase.grupo_id) clase = { ...clase, ...duenoDeFija(clase, alumnos, grupos) };
+  const delGrupo = new Set(clase.grupo_id ? miembros.filter((m) => m.grupo_id === clase.grupo_id).map((m) => m.alumno_id) : []);
+  const datos = { clase, precios, alumnos, conPack, guardados, delGrupo };
   if (guardados.length) {
     const g = guardados[0];
     const precio = precios.find((p) => p.id === g.precio_clase_id) || null;
-    return { ...datos, precio, filas: guardados.map((c) => ({ ...c })) };
+    return { ...datos, precio, filas: guardados.map((c) => ({ ...c, falto: falto(c), invitado: clase.grupo_id ? !delGrupo.has(c.alumno_id) : esInvitado(c) })) };
   }
 
-  // Sin cobro anotado: se propone según el alumno, el grupo o, en una clase fija, los de la última vez.
-  let ids = [], ninos = false, anteriores = [];
-  if (clase.alumno_id) {
-    ids = [clase.alumno_id];
-    anteriores = await repo.listar(TABLA, { eq: { alumno_id: clase.alumno_id, concepto: "clase" }, orden: "fecha", desc: true, limite: 1 });
-    ninos = anteriores.length ? anteriores[0].categoria === "ninos"
-      : miembros.some((m) => m.alumno_id === clase.alumno_id && esGrupoNinos(grupos.find((g) => g.id === m.grupo_id)));
-  } else if (clase.grupo_id) {
-    ids = miembros.filter((m) => m.grupo_id === clase.grupo_id).map((m) => m.alumno_id);
-    anteriores = await repo.listar(TABLA, { eq: { grupo_id: clase.grupo_id, concepto: "clase" }, orden: "fecha", desc: true, limite: 1 });
-    ninos = anteriores.length ? anteriores[0].categoria === "ninos" : esGrupoNinos(grupos.find((g) => g.id === clase.grupo_id));
-  } else if (clase.fijo_id) {
-    anteriores = await repo.listar(TABLA, { eq: { fijo_id: clase.fijo_id }, orden: "fecha", desc: true, limite: 40 });
-    anteriores = anteriores.filter((c) => c.fecha === anteriores[0].fecha);
-    ninos = anteriores[0]?.categoria === "ninos";
+  // Sin cobro anotado se propone: el grupo como está hoy, o el alumno; en una clase fija, más los que vienen todas las semanas.
+  const suGrupo = (id) => esGrupoNinos(grupos.find((g) => g.id === id));
+  const ultimoDe = async (eq) => (await repo.listar(TABLA, { eq: { ...eq, concepto: "clase" }, orden: "fecha", desc: true, limite: 1 }))[0];
+  let filas = [], ninos = false;
+  if (clase.grupo_id) {
+    filas = alumnos.filter((a) => delGrupo.has(a.id) && a.activo !== false).sort(porNombre).map((a) => ({ alumno_id: a.id, nombre: nombreAlumno(a) }));
+    const ultimo = await ultimoDe({ grupo_id: clase.grupo_id });
+    ninos = ultimo ? ultimo.categoria === "ninos" : suGrupo(clase.grupo_id);
+  } else {
+    const a = clase.alumno_id && alumnos.find((x) => x.id === clase.alumno_id), dueno = a ? { alumno_id: a.id, nombre: nombreAlumno(a) } : null;
+    const ultima = clase.fijo_id ? await ultimaDeFija(clase.fijo_id) : [];
+    filas = siguenEnLaClase(ultima, dueno);
+    const ultimo = ultima[0] || (dueno && await ultimoDe({ alumno_id: dueno.alumno_id }));
+    ninos = ultimo ? ultimo.categoria === "ninos" : !!dueno && miembros.some((m) => m.alumno_id === dueno.alumno_id && suGrupo(m.grupo_id));
   }
-  let filas = ids.map((id) => alumnos.find((a) => a.id === id)).filter((a) => a && (a.activo !== false || a.id === clase.alumno_id)).sort(porNombre)
-    .map((a) => ({ alumno_id: a.id, nombre: nombreAlumno(a) }));
-  if (clase.fijo_id) filas = anteriores.map((c) => ({ alumno_id: c.alumno_id, nombre: c.nombre }));
   if (!filas.length) filas = [{ alumno_id: null, nombre: "" }];
   const precio = precioPara(precios, { ninos, cantidad: filas.length });
   return {
@@ -124,23 +135,26 @@ function columnasPago({ cobrado, monto, pagos, destino }, antes) {
 export async function guardarCobroClase(clase, { precio, precios, filas, guardados }) {
   const ids = filas.map((f) => f.alumno_id).filter(Boolean);
   if (new Set(ids).size !== ids.length) throw new Error("Hay un alumno repetido en la clase.");
-  const ref = guardados[0] || {};
+  const ref = guardados.find((g) => !falto(g)) || guardados[0] || {};
   // Si es un cobro viejo y ese precio ya no está en la lista, se conserva el tipo con el que se guardó.
   const comunes = {
     concepto: "clase", reserva_id: clase.reserva_id, fijo_id: clase.fijo_id, fecha: clase.fecha, grupo_id: clase.grupo_id || null,
-    precio_clase_id: precio?.id || null, categoria: precio?.grupo || ref.categoria || "adultos", tipo: precio ? etiquetaTipo(precio, precios) : ref.tipo || "",
+    precio_clase_id: precio?.id || null, categoria: precio?.grupo || ref.categoria || "adultos", tipo: precio ? etiquetaTipo(precio, precios) : tipoSinMarca(ref.tipo),
   };
-  const armar = (f, antes) => ({
-    ...comunes, alumno_id: f.alumno_id || null, nombre: f.nombre || "", con_pack: !!f.con_pack, monto: f.con_pack ? 0 : f.monto,
-    cobrado: f.con_pack || !!f.cobrado, cobrado_en: f.con_pack ? null : momento(f, antes),
-    ...columnasPago(f.con_pack ? {} : f, antes),
-  });
+  const armar = (f, antes) => {
+    const incluida = !f.falto && !!f.con_pack, sinPago = f.falto || incluida;
+    return {
+      ...comunes, tipo: tipoConMarca(comunes.tipo, f), alumno_id: f.alumno_id || null, nombre: f.nombre || "", con_pack: incluida, monto: sinPago ? 0 : f.monto,
+      cobrado: sinPago || !!f.cobrado, cobrado_en: sinPago ? null : momento(f, antes),
+      ...columnasPago(sinPago ? {} : f, antes),
+    };
+  };
   // El que marca "Pack" y todavía no lo tiene anotado este mes queda con el pack por cobrar.
   const mes = mesDe(clase.fecha);
   const packs = new Set((await repo.listar(TABLA, { eq: { concepto: "pack", fecha: mes } })).map((p) => p.alumno_id));
   let packsNuevos = 0;
   for (const f of filas) {
-    if (!f.con_pack || packs.has(f.alumno_id)) continue;
+    if (f.falto || !f.con_pack || packs.has(f.alumno_id)) continue;
     await guardarPack({ alumno_id: f.alumno_id, nombre: f.nombre, mes, precios, cobrado: false });
     packsNuevos++;
   }
@@ -153,6 +167,8 @@ export async function guardarCobroClase(clase, { precio, precios, filas, guardad
     if (antes) await repo.actualizar(TABLA, antes.id, armar(f, antes));
     else await repo.insertar(TABLA, armar(f, guardados.find((g) => g.id === f.id)));
   }
+  // El que se suma al grupo ya aparece solo en las próximas clases.
+  for (const f of filas) if (f.sumar && clase.grupo_id && f.alumno_id) await sumarAlGrupo(clase.grupo_id, f.alumno_id);
   return { packsNuevos };
 }
 

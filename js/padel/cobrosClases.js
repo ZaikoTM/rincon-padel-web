@@ -40,6 +40,23 @@ export const esGrupoNinos = (g) => /\bnin[oa]s?\b|\bnenes?\b|\bnenas?\b|infantil
 
 export const mesDe = (fecha) => fecha.slice(0, 7) + "-01";
 
+/**
+ * En cada clase se anota también quién faltó (no paga ni cuenta como clase) y quién vino invitado esa sola vez.
+ * Va en el tipo del cobro: "Faltó" o "2 personas · Invitado".
+ */
+export const FALTO = "Faltó";
+const INVITADO = " · Invitado";
+export const falto = (c) => c.tipo === FALTO;
+export const esInvitado = (c) => String(c.tipo || "").endsWith(INVITADO);
+export const tipoSinMarca = (tipo) => (tipo === FALTO ? "" : String(tipo || "").replace(INVITADO, ""));
+export const tipoConMarca = (tipo, { falto: f, invitado }) => (f ? FALTO : invitado ? tipo + INVITADO : tipo);
+
+/** Quiénes siguen la semana que viene: el dueño de la clase y los de la última vez, sin los invitados. Los que faltaron vuelven. */
+export function siguenEnLaClase(ultima, dueno = null) {
+  const siguen = ultima.filter((c) => !esInvitado(c)).map((c) => ({ alumno_id: c.alumno_id || null, nombre: c.nombre }));
+  return !dueno || siguen.some((c) => c.alumno_id === dueno.alumno_id) ? siguen : [dueno, ...siguen];
+}
+
 /** Totales de una lista de cobros. Lo pendiente de fechas futuras todavía no es deuda. */
 export function totales(cobros, hoy = "9999-12-31") {
   let cobrado = 0, pendiente = 0;
@@ -57,8 +74,10 @@ export function totales(cobros, hoy = "9999-12-31") {
  */
 export function estadoCobro(cobros, fecha) {
   if (!cobros.length) return fecha < INICIO_COBROS ? { id: "vieja", texto: "Sin anotar" } : { id: "sin", texto: "Sin cobrar" };
-  const { cobrado, pendiente } = totales(cobros);
-  if (!pendiente) return { id: "cobrada", texto: cobros.every((c) => c.con_pack) ? "Con pack" : "Cobrada" };
+  const vinieron = cobros.filter((c) => !falto(c));
+  if (!vinieron.length) return { id: "vieja", texto: cobros.length > 1 ? "Faltaron" : FALTO };
+  const { cobrado, pendiente } = totales(vinieron);
+  if (!pendiente) return { id: "cobrada", texto: vinieron.every((c) => c.con_pack) ? "Con pack" : "Cobrada" };
   return cobrado ? { id: "falta", texto: `Falta ${formatoPesos(pendiente)}` } : { id: "sin", texto: "Sin cobrar" };
 }
 
@@ -74,7 +93,7 @@ export function porAlumno(cobros, hoy, nombreActual = () => null) {
     mapa.get(k).cobros.push(c);
   }
   return [...mapa.values()]
-    .map((a) => ({ ...a, ...totales(a.cobros, hoy), clases: a.cobros.filter((c) => c.concepto !== "pack").length, cobros: a.cobros.sort((x, y) => y.fecha.localeCompare(x.fecha)) }))
+    .map((a) => ({ ...a, ...totales(a.cobros, hoy), clases: a.cobros.filter((c) => c.concepto !== "pack" && !falto(c)).length, cobros: a.cobros.sort((x, y) => y.fecha.localeCompare(x.fecha)) }))
     .sort((a, b) => b.pendiente - a.pendiente || a.nombre.localeCompare(b.nombre, "es"));
 }
 

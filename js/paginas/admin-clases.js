@@ -2,14 +2,17 @@
 import * as C from "../servicios/clases.js";
 import * as Cobros from "../servicios/cobrosClases.js";
 import * as T from "../servicios/turnos.js";
+import { duenoDeFija, listarAlumnos, listarGrupos } from "../servicios/alumnos.js";
 import { repo } from "../datos/index.js";
 import { ocupadosDelDia } from "../padel/disponibilidad.js";
-import { partesClase, huecosDeCancha, cambiosDeHorarios, tramosDe, iniciosDe } from "../padel/clases.js";
+import { fechasDeFija, partesClase, huecosDeCancha, cambiosDeHorarios, tramosDe, iniciosDe } from "../padel/clases.js";
 import { totales } from "../padel/cobrosClases.js";
 import { abrirCobroClase, botonEstadoCobro, resumenCobroClase } from "../componentes/cobroClase.js";
-import { escucharCancelacion } from "../componentes/motivoCancelacion.js";
+import { abrirMotivo, escucharCancelacion } from "../componentes/motivoCancelacion.js";
+import { cancelacionesEntre, reponer } from "../servicios/cancelaciones.js";
+import { suspendidosDelDia, textoMotivo } from "../padel/cancelaciones.js";
 import { celularLegible } from "../auth.js";
-import { aISO, hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, minutosDesde, formatoPesos } from "../padel/tiempo.js";
+import { aISO, hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, minutosDesde, formatoPesos, horaAMinutos } from "../padel/tiempo.js";
 import { centrarEnTira } from "../atras.js";
 import { $, escapar, modal, confirmar, toast, conBoton, cargando } from "../ui.js";
 
@@ -32,12 +35,21 @@ async function traer() {
     const ocupados = ocupadosDelDia(f, { reservas, bloqueos, fijos });
     return { fecha: f, ocupados, clases: ocupados.filter((o) => o.ref.tipo === "clase" && o.desde >= 0 && o.desde < 1440) };
   });
-  const [cobros, pendientes] = await Promise.all([
+  const [cobros, pendientes, ficha] = await Promise.all([
     Cobros.cobrosEntre(hoy, dias.at(-1).fecha).catch(() => []),
     Cobros.cobrosPendientes().catch(() => null),
+    fichasDeFijas(fijos),
   ]);
-  return { dias, reservas, reglas, cobros, porCobrar: pendientes && totales(pendientes).pendiente };
+  return { dias, ficha, reservas, bloqueos, fijos: fijos.filter((f) => f.tipo === "clase"), reglas, cobros, porCobrar: pendientes && totales(pendientes).pendiente };
 }
+
+/** Para cada clase fija, el alumno o grupo de su ficha. */
+async function fichasDeFijas(fijas) {
+  if (!fijas.some((f) => f.tipo === "clase")) return () => ({});
+  const [alumnos, grupos] = await Promise.all([listarAlumnos().catch(() => []), listarGrupos().catch(() => [])]);
+  return (f) => duenoDeFija(f, alumnos, grupos);
+}
+const linkFicha = ({ alumno_id, grupo_id }) => (alumno_id ? `<a href="#alumnos?alumno=${alumno_id}">Ver ficha</a>` : grupo_id ? `<a href="#alumnos?grupo=${grupo_id}">Ver grupo</a>` : "");
 
 /** @param {{cargar:(previo?:object)=>void, editar:(reserva:object)=>void}} acciones  ventanas que ya tiene el panel */
 export async function pintarAgendaClases(cont, acciones) {
@@ -58,14 +70,24 @@ export async function pintarAgendaClases(cont, acciones) {
       return `<button type="button" class="dia ${n ? "dia--con" : ""}" data-fecha="${x.fecha}" aria-pressed="${x.fecha === fecha}">${i === 0 ? "Hoy" : i === 1 ? "Mañana" : p.corto}<strong>${p.numero}</strong>${p.mes}<span class="dia__libres">${n ? `${n} clase${n > 1 ? "s" : ""}` : "–"}</span></button>`;
     }).join("")}</div>
     <div id="cl-dia"></div>`;
+  let noVienen = [];
   const pintarDia = () => {
-    const dia = d.dias.find((x) => x.fecha === fecha);
+    const dia = d.dias.find((x) => x.fecha === fecha), este = fecha;
+    noVienen = suspendidosDelDia(fecha, { fijos: d.fijos, bloqueos: d.bloqueos });
     const minimo = fecha === hoy ? minutosDesde(hoy, new Date().toISOString()) : null;
     const huecos = huecosDeCancha(dia.ocupados, d.reglas, minimo);
     $("#cl-dia", cont).innerHTML = `<h3 class="cl-dia__tit">${etiquetaDia(fecha, true)}</h3>
-      <div class="lista">${dia.clases.map((o) => tarjeta(o, d.cobros)).join("") || `<div class="tarjeta vacio">No hay clases este día.</div>`}</div>
+      <div class="lista">${dia.clases.map((o) => tarjeta(o, d.cobros, d.ficha)).join("") || `<div class="tarjeta vacio">No hay clases este día.</div>`}</div>
+      ${noVienen.map((t) => `<p class="cl-dadas" data-baja="${t.id}"><s>${minutosAHora(t.desde)} ${escapar(partesClase(t.ref.nombre).alumno)}</s><span>Clase fija, no se da este día</span><button type="button" class="enlace-suave" data-deshacer="${t.id}">Deshacer</button></p>`).join("")}
       ${huecos.length ? `<h4 class="cl-dia__sub">Cancha libre: tocá una hora para cargar una clase</h4>
         <div class="horarios">${huecos.map((h) => `<button type="button" class="horario horario--libre" data-hueco="${h.inicio}">${minutosAHora(h.inicio)}</button>`).join("")}</div>` : `<p class="texto-suave">No quedan huecos en la cancha.</p>`}`;
+    if (noVienen.length) cancelacionesEntre(este, este).then((bajas) => {
+      for (const t of noVienen) {
+        t.baja = bajas.find((x) => x.id === t.id) || null;
+        const texto = este === fecha && t.baja && cont.querySelector(`[data-baja="${t.id}"] span`);
+        if (texto) texto.textContent = `Clase fija, no se da: ${textoMotivo(t.baja).toLowerCase()}`;
+      }
+    }).catch(() => {});
   };
   pintarDia();
   centrarEnTira($('#cl-dias [aria-pressed="true"]', cont));
@@ -81,11 +103,14 @@ export async function pintarAgendaClases(cont, acciones) {
     if (!b) return;
     if (b.dataset.hueco) return acciones.cargar({ fecha, inicio: Number(b.dataset.hueco) });
     if (escucharCancelacion(b, d.reservas, refrescar)) return;
+    if (b.dataset.deshacer) return void conBoton(b, async () => { await reponer(noVienen.find((t) => t.id === b.dataset.deshacer), fecha); toast("La clase vuelve a estar en pie."); refrescar(); });
     const { accion, id } = b.dataset;
     const o = d.dias.find((x) => x.fecha === fecha).clases.find((x) => x.ref.id === id);
     if (!o) return;
     if (accion === "cobro") return abrirCobroClase(o.tipo === "fijo" ? Cobros.claseDeFijo(o.ref, fecha, o.desde) : Cobros.claseDeReserva(o.ref), refrescar);
-    if (accion === "ticket") return abrirTicket(o);
+    if (accion === "ticket") return abrirTicket(o, fecha);
+    if (accion === "noviene") return abrirMotivo({ ...o, fijo: true }, fecha, refrescar);
+    if (accion === "editarfija") return acciones.editarFija(o.ref);
     if (accion === "editar") return acciones.editar(o.ref);
     if (accion === "eliminar" && (await confirmar("¿Eliminar esta clase? El horario queda libre en Turnos.", { peligro: true, si: "Eliminar clase" }))) {
       await C.cancelarClaseProgramada(id);
@@ -95,11 +120,11 @@ export async function pintarAgendaClases(cont, acciones) {
   };
 }
 
-function tarjeta(o, cobros) {
+function tarjeta(o, cobros, fichaDe) {
   const r = o.ref, fija = o.tipo === "fijo", c = partesClase(r.nombre);
   const propios = cobros.filter((x) => (fija ? x.fijo_id === r.id && x.fecha === fecha : x.reserva_id === r.id));
   const boton = (accion, texto, clase = "fantasma") => `<button type="button" class="btn btn--${clase} btn--chico" data-accion="${accion}" data-id="${r.id}">${texto}</button>`;
-  const ficha = r.alumno_id ? `<a href="#alumnos?alumno=${r.alumno_id}">Ver ficha</a>` : r.grupo_id ? `<a href="#alumnos?grupo=${r.grupo_id}">Ver grupo</a>` : "";
+  const ficha = linkFicha(fija ? fichaDe(r) : r);
   const datos = [c.tipo && escapar(c.tipo), escapar(c.profe), r.celular && `<a href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener">WhatsApp ${escapar(celularLegible(r.celular))}</a>`, ficha].filter(Boolean).join(" · ");
   return `<article class="cl-clase">
     <div class="cl-clase__hora"><strong>${minutosAHora(o.desde)}</strong><span>a ${minutosAHora(o.hasta)}</span></div>
@@ -108,17 +133,54 @@ function tarjeta(o, cobros) {
       <p>${datos}</p>${propios.length ? `<div class="cob-chips">${resumenCobroClase(propios)}</div>` : ""}
     </div>
     <div class="cl-clase__acciones">${botonEstadoCobro(propios, fecha, `data-accion="cobro" data-id="${r.id}"`)}${boton("cobro", "Cobro", "secundario")}${boton("ticket", "Ticket", "secundario")}
-      ${fija ? `<a class="btn btn--fantasma btn--chico" href="#fijos">Editar fija</a>` : `${boton("editar", "Editar")}<button type="button" class="btn btn--fantasma btn--chico" data-suspender="${r.id}">Cancelar</button>${boton("eliminar", "Eliminar")}`}</div>
+      ${fija ? `${boton("editarfija", "Editar fija")}${boton("noviene", "Cancelar solo esta")}` : `${boton("editar", "Editar")}<button type="button" class="btn btn--fantasma btn--chico" data-suspender="${r.id}">Cancelar</button>${boton("eliminar", "Eliminar")}`}</div>
   </article>`;
 }
 
 /** El mismo ticket que ve el alumno, para mandárselo cuando la clase la cargó el club. */
-async function abrirTicket(o) {
+async function abrirTicket(o, fecha) {
   const [{ htmlTicket, conectarTicket }, { listarPreciosClases }, { precioDelTipo }] = await Promise.all([import("../componentes/ticketTurno.js"), import("../servicios/preciosClases.js"), import("../padel/clases.js")]);
   const precios = await listarPreciosClases().catch(() => []);
   const r = { ...o.ref, tipo: "clase", inicio: aISO(fecha, o.desde), fin: aISO(fecha, o.hasta), duracion_min: o.hasta - o.desde, valor: precioDelTipo(precios, partesClase(o.ref.nombre).tipo) };
   modal({ titulo: "Ticket de la clase", contenido: htmlTicket(r, { celular: r.celular || "" }) });
   conectarTicket(r);
+}
+
+/* ---------- Clases fijas ---------- */
+/** @param {{nueva:()=>void, editar:(fija:object)=>void, cambio:()=>void}} acciones */
+export async function pintarClasesFijas(cont, acciones) {
+  if (!cont.children.length) cargando(cont);
+  const hoy = hoyAR(), ahora = minutosDesde(hoy, new Date().toISOString());
+  const fijas = (await C.listarClasesFijas()).filter((f) => !f.hasta || f.hasta >= hoy);
+  const [cobros, fichaDe] = await Promise.all([fijas.length ? Cobros.cobrosEntre(hoy, sumarDias(hoy, 70)).catch(() => []) : [], fichasDeFijas(fijas)]);
+  const proximas = new Map(); // id → la próxima clase, para cobrarla o mandar su ticket desde acá
+  if (!cont.isConnected) return;
+  const fila = (f) => {
+    const c = partesClase(f.nombre), base = f.desde > hoy ? f.desde : hoy;
+    const fechas = fechasDeFija(f, base, sumarDias(base, 70)).filter((x) => x.fecha > hoy || x.desde > ahora);
+    const proxima = fechas.find((x) => !x.cancelada), sin = fechas.filter((x) => x.cancelada).map((x) => etiquetaDia(x.fecha));
+    if (proxima) proximas.set(f.id, proxima);
+    const suyos = proxima ? cobros.filter((x) => x.fijo_id === f.id && x.fecha === proxima.fecha) : [];
+    const desde = horaAMinutos(f.hora.slice(0, 5)), info = [c.tipo && escapar(c.tipo), f.celular && `<a href="https://wa.me/${escapar(f.celular)}" target="_blank" rel="noopener">WhatsApp ${escapar(celularLegible(f.celular))}</a>`, proxima && `Próxima: ${etiquetaDia(proxima.fecha)}`, sin.length && `Sin clase: ${sin.slice(0, 3).join(", ")}`, linkFicha(fichaDe(f))].filter(Boolean).join(" · ");
+    return `<article class="cl-clase"><div class="cl-clase__hora"><strong>${minutosAHora(desde)}</strong><span>a ${minutosAHora(desde + Number(f.duracion_min))}</span></div>
+      <div class="cl-clase__datos"><h4>${escapar(c.alumno || "Sin alumno asignado")}</h4><p>${info}</p>${suyos.length ? `<div class="cob-chips">${resumenCobroClase(suyos)}</div>` : ""}</div>
+      <div class="cl-clase__acciones">${proxima ? `${botonEstadoCobro(suyos, proxima.fecha, `data-cobrar="${f.id}"`)}<button type="button" class="btn btn--secundario btn--chico" data-cobrar="${f.id}">Cobro</button><button type="button" class="btn btn--secundario btn--chico" data-ticket="${f.id}">Ticket</button>` : ""}<button type="button" class="btn btn--fantasma btn--chico" data-editar="${f.id}">Editar</button><button type="button" class="btn btn--fantasma btn--chico" data-terminar="${f.id}">Terminar</button></div></article>`;
+  };
+  cont.innerHTML = `<div class="cl-paso" style="margin-bottom:6px"><h3 style="margin:0">Clases fijas</h3><button type="button" class="btn btn--secundario btn--chico" data-nueva>+ Clase fija</button></div>
+    <p class="texto-suave" style="margin:0 0 14px">Se repiten todas las semanas, sin fecha de fin, y ocupan la cancha: nadie puede reservar ese horario. En "Cobro" anotás los alumnos, el precio y quién pagó la próxima clase.</p>
+    ${SEMANA.map(([d, nombre]) => { const l = fijas.filter((f) => Number(f.dia_semana) === d); return l.length ? `<h4 class="cl-dia__sub">${nombre}</h4><div class="lista">${l.map(fila).join("")}</div>` : ""; }).join("") || `<div class="tarjeta vacio">Todavía no hay clases fijas.</div>`}`;
+  cont.onclick = async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if ("nueva" in b.dataset) return acciones.nueva();
+    const f = fijas.find((x) => x.id === (b.dataset.editar || b.dataset.terminar || b.dataset.cobrar || b.dataset.ticket)), p = f && proximas.get(f.id);
+    if (b.dataset.cobrar) return abrirCobroClase(Cobros.claseDeFijo(f, p.fecha, p.desde), acciones.cambio);
+    if (b.dataset.ticket) return abrirTicket({ ...p, ref: f }, p.fecha);
+    if (b.dataset.editar) return acciones.editar(f);
+    if (b.dataset.terminar && (await confirmar(`¿Terminar la clase fija de ${partesClase(f.nombre).alumno || "este horario"}? La cancha queda libre desde la próxima. Las que ya diste y sus cobros no se tocan.`, { peligro: true, si: "Terminar" }))) {
+      await conBoton(b, async () => { await C.terminarClaseFija(f); toast("Clase fija terminada."); acciones.cambio(); });
+    }
+  };
 }
 
 /* ---------- Horarios que se reservan por la web ---------- */

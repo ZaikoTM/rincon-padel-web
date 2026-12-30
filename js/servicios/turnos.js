@@ -272,29 +272,37 @@ export const listarBloqueosFuturos = () => repo.listar("bloqueos", { gte: { fin:
 
 /* Turnos fijos */
 export const listarFijos = () => repo.listar("turnos_fijos", { orden: "dia_semana" });
+/**
+ * Con qué se pisa un turno fijo: otro fijo del mismo día (`fijo`) y las reservas ya tomadas de acá en adelante (`tomadas`).
+ * `reemplaza`: id del fijo que se termina para dejarle el lugar a este.
+ */
+export async function choquesDeFijo(fijo) {
+  const ini = horaAMinutos(String(fijo.hora).slice(0, 5));
+  const fin = ini + Number(fijo.duracion_min);
+  const desdeFecha = [fijo.desde || hoyAR(), hoyAR()].sort()[1];
+  const otros = (await listarFijos()).filter((f) => f.activo && ![fijo.id, fijo.reemplaza].includes(f.id) && Number(f.dia_semana) === Number(fijo.dia_semana) && !(f.hasta && f.hasta < desdeFecha));
+  const choca = otros.find((f) => { const a = horaAMinutos(f.hora.slice(0, 5)); return seSuperponen(ini, fin, a, a + Number(f.duracion_min)); });
+  const ini2 = ini < 480 ? ini + 1440 : ini, fin2 = ini2 + Number(fijo.duracion_min);
+  const reservas = await repo.listar("reservas", { gte: { inicio: aISO(desdeFecha, 0) }, orden: "inicio" });
+  const tomadas = reservas.filter((r) => {
+    if (!["pendiente_pago", "confirmada"].includes(r.estado)) return false;
+    const dia = diaDeTurno(r.inicio);
+    if (diaSemana(dia) !== Number(fijo.dia_semana) || (fijo.excepciones || []).includes(dia) || (fijo.hasta && dia > fijo.hasta)) return false;
+    const a = minutosDesde(dia, r.inicio);
+    return seSuperponen(ini2, fin2, a, a + Number(r.duracion_min));
+  }).map((r) => {
+    const fecha = diaDeTurno(r.inicio);
+    return { fecha, texto: `${r.tipo === "clase" ? "la clase" : "la reserva"} de ${r.nombre} del ${etiquetaDia(fecha)} a las ${minutosAHora(minutosDesde(fecha, r.inicio))}` };
+  });
+  return { fijo: choca ? `Se pisa con el turno fijo de ${choca.nombre} (${choca.hora.slice(0, 5)}).` : "", tomadas };
+}
+
 export async function guardarFijo(fijo) {
-  // No puede pisar otro turno fijo activo del mismo día.
+  // No puede pisar otro turno fijo activo del mismo día, ni reservas ya tomadas en ese día de la semana.
   if (fijo.activo !== false) {
-    const ini = horaAMinutos(String(fijo.hora).slice(0, 5));
-    const fin = ini + Number(fijo.duracion_min);
-    const otros = (await listarFijos()).filter((f) => f.activo && f.id !== fijo.id && Number(f.dia_semana) === Number(fijo.dia_semana));
-    const choca = otros.find((f) => { const a = horaAMinutos(f.hora.slice(0, 5)); return seSuperponen(ini, fin, a, a + Number(f.duracion_min)); });
-    if (choca) throw new Error(`Se pisa con el turno fijo de ${choca.nombre} (${choca.hora.slice(0, 5)}).`);
-    // Tampoco puede pisar reservas ya tomadas en ese día de la semana (de hoy en adelante).
-    const desdeFecha = [fijo.desde || hoyAR(), hoyAR()].sort()[1];
-    const ini2 = ini < 480 ? ini + 1440 : ini, fin2 = ini2 + Number(fijo.duracion_min);
-    const reservas = await repo.listar("reservas", { gte: { inicio: aISO(desdeFecha, 0) }, orden: "inicio" });
-    const pisada = reservas.find((r) => {
-      if (!["pendiente_pago", "confirmada"].includes(r.estado)) return false;
-      const dia = diaDeTurno(r.inicio);
-      if (diaSemana(dia) !== Number(fijo.dia_semana) || (fijo.excepciones || []).includes(dia)) return false;
-      const a = minutosDesde(dia, r.inicio);
-      return seSuperponen(ini2, fin2, a, a + Number(r.duracion_min));
-    });
-    if (pisada) {
-      const dia = diaDeTurno(pisada.inicio);
-      throw new Error(`Se pisa con ${pisada.tipo === "clase" ? "la clase" : "la reserva"} de ${pisada.nombre} del ${etiquetaDia(dia)} a las ${minutosAHora(minutosDesde(dia, pisada.inicio))}. Movela o eliminala primero.`);
-    }
+    const { fijo: choca, tomadas } = await choquesDeFijo(fijo);
+    if (choca) throw new Error(choca);
+    if (tomadas.length) throw new Error(`Se pisa con ${tomadas[0].texto}. Movela o eliminala primero.`);
   }
   const datos = {
     nombre: fijo.nombre, celular: fijo.celular || null, dia_semana: Number(fijo.dia_semana), hora: fijo.hora,
@@ -305,7 +313,7 @@ export async function guardarFijo(fijo) {
   // El precio propio se toca solo si hace falta: guardar un turno fijo con la tarifa normal no depende de esa columna.
   const precio = datos.tipo === "clase" ? null : Math.round(Number(fijo.precio)) || null;
   if (precio || fijo.tenia_precio) datos.precio = precio;
-  return fijo.id ? repo.actualizar("turnos_fijos", fijo.id, datos) : repo.insertar("turnos_fijos", { ...datos, excepciones: [] });
+  return fijo.id ? repo.actualizar("turnos_fijos", fijo.id, datos) : repo.insertar("turnos_fijos", { ...datos, excepciones: fijo.excepciones || [] });
 }
 export const borrarFijo = (id) => repo.borrar("turnos_fijos", id);
 /** "Esta semana no viene": libera solo esa fecha. */

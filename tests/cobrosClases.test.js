@@ -69,3 +69,17 @@ test("estado del cobro de una clase: sin cobrar, falta una parte, cobrada, con p
   assert.deepEqual(ver([c(0, true, { con_pack: true })]), ["cobrada", "Con pack"]);
   assert.deepEqual(ver([], "2026-12-19"), ["vieja", "Sin anotar"]);
 });
+
+test("el que faltó no paga ni cuenta, y el invitado viene solo esa vez", async () => {
+  const { estadoCobro, siguenEnLaClase, tipoConMarca, tipoSinMarca, porAlumno, falto } = await import("../js/padel/cobrosClases.js");
+  const c = (alumno_id, tipo, extra = {}) => ({ alumno_id, nombre: alumno_id, tipo, monto: 0, cobrado: true, fecha: "2027-01-04", concepto: "clase", ...extra });
+  const invitado = tipoConMarca("2 personas", { invitado: true });
+  assert.equal(tipoSinMarca(invitado), "2 personas");
+  const clase = [c("ana", tipoConMarca("2 personas", { falto: true })), c("leo", "2 personas", { monto: 9000, cobrado: false }), c("tom", invitado, { monto: 9000 })];
+  assert.ok(falto(clase[0]));
+  assert.equal(estadoCobro(clase, "2027-01-04").id, "falta");
+  assert.equal(estadoCobro([clase[0]], "2027-01-04").texto, "Faltó");
+  assert.equal(porAlumno(clase, "2027-01-05").find((a) => a.alumno_id === "ana").clases, 0);
+  assert.deepEqual(siguenEnLaClase(clase).map((x) => x.alumno_id), ["ana", "leo"]);
+  assert.deepEqual(siguenEnLaClase([clase[2]], { alumno_id: "ana", nombre: "ana" }).map((x) => x.alumno_id), ["ana"]);
+});
