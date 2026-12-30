@@ -12,6 +12,7 @@ const REGLAS = [
   [/reservas_sin_superposicion|exclusion constraint|conflicting key value/i, "Ese horario se acaba de ocupar. Elegí otro, por favor."],
   [/clase_cobros.*schema cache|relation .*clase_cobros.* does not exist/i, "Falta activar el cobro de clases en la base de datos (paso de SQL en Supabase)."],
   [/'precio' column of 'turnos_fijos'/i, "Falta activar el precio propio de los turnos fijos en la base de datos (paso de SQL en Supabase)."],
+  [/bucket not found|'foto' column/i, "Falta activar las fotos privadas en la base de datos (paso de SQL en Supabase). No se guardó nada."],
   [/fijo_cobros.*schema cache|relation .*fijo_cobros.* does not exist/i, "Falta activar el cobro de turnos fijos en la base de datos (paso de SQL en Supabase)."],
   [/'(guardado|torneo_id)' column of 'cancelaciones'|cancelaciones_tipo_check|torneos_estado_check/i, "Falta activar la cancelación de eventos en la base de datos (paso de SQL en Supabase). No se cambió nada."],
   [/(cantina_productos|consumos|consumo_items|consumo_pagos).*schema cache|relation .*(cantina_productos|consumo).* does not exist/i, "Falta activar los consumos en la base de datos (paso de SQL en Supabase)."],

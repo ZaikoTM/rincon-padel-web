@@ -224,5 +224,13 @@ export const servidor = {
     chequear(await sb().storage.from("publico").upload(ruta, blob, { contentType: blob.type || "image/jpeg", upsert: false, cacheControl: "31536000" }));
     return sb().storage.from("publico").getPublicUrl(ruta).data.publicUrl;
   },
+  /** Fotos de alumnos: depósito privado "alumnos" (solo admin). Se guarda y se devuelve la ruta, nunca una dirección pública. */
+  async subirFotoPrivada(blob, carpeta) {
+    const ruta = `${carpeta}/${crypto.randomUUID()}.jpg`;
+    chequear(await sb().storage.from("alumnos").upload(ruta, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "0" }));
+    return ruta;
+  },
+  async bajarFotoPrivada(ruta) { return chequear(await sb().storage.from("alumnos").download(ruta)); },
+  async borrarFotoPrivada(ruta) { chequear(await sb().storage.from("alumnos").remove([ruta])); },
   async reiniciarDemo() {},
 };

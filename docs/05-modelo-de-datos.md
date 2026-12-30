@@ -43,3 +43,8 @@ ranking_movimientos(7) jugador_id, categoria_id, torneo_id, puntos, anio
 ```
 
 Cambios respecto al proyecto anterior: parejas por id de jugador, resultado por sets, llave enlazada partido→siguiente (cualquier tamaño), ranking calculado desde movimientos, y los partidos de torneo **ocupan canchas** en la misma agenda que los turnos.
+
+## Fotos privadas de alumnos y grupos
+
+`alumnos.foto` y `alumno_grupos.foto` guardan la ruta dentro del depósito privado `alumnos` de Storage (solo administradores).
+Se bajan con la sesión del administrador (`js/servicios/fotosPrivadas.js`): no tienen dirección web. No usarlas fuera del Panel.

@@ -1562,6 +1562,24 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .al-avatar--grupo { background: radial-gradient(circle at 30% 30%, #2a3a26, #121a10); color: #fff; font-size: 1.3rem; box-shadow: 0 0 0 2px rgba(91,227,58,.45); }
 .al-avatar--grande { width: 72px; height: 72px; font-size: 1.5rem; }
 .al-avatar--chico { width: 28px; height: 28px; font-size: .7rem; box-shadow: none; }
+/* Foto privada de alumnos y grupos (solo Panel) */
+.al-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.al-avatar:has(img) { overflow: hidden; }
+.al-foto { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; justify-self: start; }
+.al-foto:focus-visible { outline: 3px solid var(--verde); outline-offset: 4px; }
+.al-foto__cam { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #111; border: 2px solid var(--verde); color: #fff; font-size: .8rem; }
+.fa-elegir { display: grid; gap: 10px; }
+.fa-elegir > .btn { cursor: pointer; }
+.fa-elegir > .btn:focus-within { outline: 3px solid var(--verde); outline-offset: 2px; }
+.fa-nota { margin: 6px 0 0; font-size: .85rem; }
+.fa-grande { display: block; width: 100%; max-height: 62vh; object-fit: contain; border-radius: 14px; background: #000; }
+.fa-cab { display: flex; align-items: center; gap: 12px; }
+.fa-cab .volver { border: 0; font: inherit; cursor: pointer; flex: none; }
+.fa-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; align-items: start; }
+.fa-grilla button { display: grid; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: 600 .76rem/1.25 var(--fuente-texto); text-align: left; cursor: pointer; }
+.fa-grilla img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #1c1c1c; display: block; }
+.fa-grilla button:hover img, .fa-grilla button:focus-visible img { box-shadow: 0 0 0 2px var(--verde); }
+.cob-fila__con-foto { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .al-plan { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
 .al-plan__titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
 .al-barra { position: relative; flex: 1; height: 6px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; min-width: 60px; }

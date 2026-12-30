@@ -5,6 +5,7 @@ import * as S from "../servicios/cobrosClases.js";
 import { listarAlumnos, nombreAlumno } from "../servicios/alumnos.js";
 import { falto, formasDeCobros, porAlumno, repartoCobro, textoPago, totales, transferidoEnClases } from "../padel/cobrosClases.js";
 import { abrirCobroClase, cobrarTodo, escucharCobros, filaCobro } from "../componentes/cobroClase.js";
+import { avatarAlumno, pintarFotos } from "../componentes/fotoAlumno.js";
 import { SIN_DETALLAR, totalesPorDestino } from "../padel/pagos.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosAHora } from "../padel/tiempo.js";
 import { htmlPeriodo, periodoInicial, tocarPeriodo } from "../componentes/filtroPeriodo.js";
@@ -25,7 +26,7 @@ export async function pestañaCobros(panel) {
     const [cobros, pendientes, alumnos] = await Promise.all([S.cobrosPeriodo(r), S.cobrosPendientes(), listarAlumnos()]);
     const sinAnotar = await S.clasesSinRegistrar(r.desde, r.hasta, cobros);
     if (n !== pedido || !location.hash.startsWith("#cobros")) return;
-    datos = { cobros, pendientes, sinAnotar, nombres: new Map(alumnos.map((a) => [a.id, nombreAlumno(a)])) };
+    datos = { cobros, pendientes, sinAnotar, nombres: new Map(alumnos.map((a) => [a.id, nombreAlumno(a)])), fichas: new Map(alumnos.map((a) => [a.id, a])) };
   } catch (e) {
     if (n !== pedido) return;
     cartelError(panel, e, { titulo: "No se pudieron cargar los cobros", reintentar: () => pestañaCobros(panel) });
@@ -35,7 +36,7 @@ export async function pestañaCobros(panel) {
 }
 
 function pintar(r) {
-  const { cobros, pendientes, sinAnotar, nombres } = datos;
+  const { cobros, pendientes, sinAnotar, nombres, fichas } = datos;
   const recargar = () => pestañaCobros(panelRef);
   const hoy = hoyAR();
   const t = totales(cobros, hoy);
@@ -65,12 +66,13 @@ function pintar(r) {
         ${sinAnotar.map((c, i) => `<div class="cob-item"><span class="cob-item__txt"><b>${escapar(etiquetaDia(c.fecha))} ${minutosAHora(c.inicio)}</b><small>${escapar(c.nombre)}</small></span><button type="button" class="btn btn--primario btn--chico" data-anotar="${i}">Anotar cobro</button></div>`).join("")}</div></div>` : ""}
       <div class="rk-chips" style="margin:14px 0 10px">${chip("todos", `Todos (${alumnos.length})`)}${chip("deben", `Deben (${alumnos.filter((a) => a.pendiente > 0).length})`)}</div>
       <div class="cob-alumnos">${visibles.map((a) => `<details class="tarjeta cob-alumno" data-clave="${escapar(a.clave)}" ${st.abiertos.has(a.clave) ? "open" : ""}>
-        <summary><span class="cob-item__txt"><b>${escapar(a.nombre)}</b><small>${a.clases} clase${a.clases === 1 ? "" : "s"}</small></span>
+        <summary>${avatarAlumno(fichas.get(a.alumno_id), a.nombre, { clase: "al-avatar--chico" })}<span class="cob-item__txt"><b>${escapar(a.nombre)}</b><small>${a.clases} clase${a.clases === 1 ? "" : "s"}</small></span>
           <span class="cob-chips">${a.cobrado ? `<span class="ag-plata ag-plata--ok">Cobrado ${formatoPesos(a.cobrado)}</span>` : ""}${a.pendiente ? `<span class="ag-plata ag-plata--cobrar">Debe ${formatoPesos(a.pendiente)}</span>` : ""}</span></summary>
         <div class="cob-lista">${a.cobros.map((c) => filaCobro(c, a.cobros)).join("")}</div>
         <div class="cob-alumno__pie">${a.cobros.filter((c) => !c.cobrado && c.fecha <= hoy).length > 1 ? `<button type="button" class="btn btn--primario btn--chico" data-cobrar-todo="${escapar(a.clave)}">Cobré todo (${formatoPesos(a.pendiente)})</button>` : ""}${a.alumno_id && nombres.has(a.alumno_id) ? `<a class="enlace-suave" href="#alumnos?alumno=${a.alumno_id}">Ver ficha</a>` : ""}</div>
       </details>`).join("") || `<div class="tarjeta vacio al-vacio"><strong>${alumnos.length ? "Nadie debe clases en este período" : "No hay cobros anotados en este período"}</strong></div>`}</div>
     </section>`;
+  pintarFotos(panelRef);
   $("#cb-csv").onclick = () => descargar(r, alumnos);
   panelRef.querySelectorAll(".cob-alumno").forEach((d) => d.addEventListener("toggle", () => (d.open ? st.abiertos.add(d.dataset.clave) : st.abiertos.delete(d.dataset.clave))));
   panelRef.querySelector(".cob").onclick = async (e) => {

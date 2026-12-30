@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v84";
+const VERSION = "rp-v85";
 const ESPERA = 2500; // más que esto y se usa la copia
 
 /* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
@@ -19,6 +19,7 @@ const PANEL = [
   "/css/componentes.css",
   "/css/marca.css",
   "/index.html",
+  "/js/albumes-anteriores.js",
   "/js/animaciones.js",
   "/js/asistente.js",
   "/js/atras.js",
@@ -45,6 +46,7 @@ const PANEL = [
   "/js/componentes/flyerClases.js",
   "/js/componentes/flyerHorariosClases.js",
   "/js/componentes/flyerReservas.js",
+  "/js/componentes/fotoAlumno.js",
   "/js/componentes/fotoProfe.js",
   "/js/componentes/galeria.js",
   "/js/componentes/iconos.js",
@@ -136,6 +138,7 @@ const PANEL = [
   "/js/servicios/estadisticas.js",
   "/js/servicios/eventos.js",
   "/js/servicios/fotosClases.js",
+  "/js/servicios/fotosPrivadas.js",
   "/js/servicios/jugadores.js",
   "/js/servicios/ocupacion.js",
   "/js/servicios/planilla.js",

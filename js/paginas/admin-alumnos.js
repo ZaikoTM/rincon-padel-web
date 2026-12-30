@@ -13,6 +13,7 @@ import * as Cobros from "../servicios/cobrosClases.js";
 import { listarClasesFijas } from "../servicios/clases.js";
 import { motivosDeReservas } from "../servicios/cancelaciones.js";
 import { abrirMotivo, claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
+import { abrirFoto, avatarAlumno, pintarFotos } from "../componentes/fotoAlumno.js";
 import { claveClase } from "../padel/cobrosClases.js";
 import { abrirCobroClase, bloqueCobrosAlumno, bloqueCobrosGrupo, escucharCobros, resumenCobroClase } from "../componentes/cobroClase.js";
 
@@ -23,7 +24,6 @@ let panelRef = null;
 
 const fechaLarga = (f) => new Date(f + "T12:00:00-03:00").toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" });
 const semanaTxt = (lunes) => `Semana del ${fechaLarga(lunes)} al ${fechaLarga(sumarDias(lunes, 6))}`;
-const iniciales = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
 const fechaHoraClase = (iso) => new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 export async function pestañaAlumnos(panel) {
@@ -63,12 +63,12 @@ function resumenDe(dueno) {
   return { plan, ultima, proxima };
 }
 
-function tarjeta(dueno, titulo, sub, extra = "") {
+function tarjeta(dueno, fila, titulo, sub, extra = "") {
   const { plan, ultima, proxima } = resumenDe(dueno);
   const av = Math.round(A.avancePlan(plan) * 100);
   const attr = dueno.alumno_id ? `data-alumno="${dueno.alumno_id}"` : `data-grupo="${dueno.grupo_id}"`;
   return `<button type="button" class="al-card" ${attr}>
-    <span class="al-avatar${dueno.grupo_id ? " al-avatar--grupo" : ""}" aria-hidden="true">${dueno.grupo_id ? "👥" : escapar(iniciales(titulo))}</span>
+    ${avatarAlumno(fila, titulo, { grupo: !!dueno.grupo_id })}
     <span class="al-card__info">
       <strong>${escapar(titulo)}</strong>
       <span class="al-card__sub">${sub}</span>
@@ -110,16 +110,17 @@ function lista() {
       </div>
       <div class="al-lista">
       ${st.vista === "alumnos"
-        ? (activos.map((a) => tarjeta({ alumno_id: a.id }, A.nombreAlumno(a), subAlumno(a))).join("") ||
+        ? (activos.map((a) => tarjeta({ alumno_id: a.id }, a, A.nombreAlumno(a), subAlumno(a))).join("") ||
             `<div class="tarjeta vacio al-vacio"><span aria-hidden="true">🎾</span><strong>${q ? "No hay alumnos con ese nombre" : "Todavía no cargaste alumnos"}</strong><span class="texto-suave">Cargá cada alumno con su nombre, celular y categoría. Después le armás un plan y anotás qué trabajan cada semana.</span></div>`) +
-          (inactivos.length ? `<details class="al-inactivos"><summary>Alumnos que ya no vienen (${inactivos.length})</summary>${inactivos.map((a) => tarjeta({ alumno_id: a.id }, A.nombreAlumno(a), subAlumno(a))).join("")}</details>` : "")
+          (inactivos.length ? `<details class="al-inactivos"><summary>Alumnos que ya no vienen (${inactivos.length})</summary>${inactivos.map((a) => tarjeta({ alumno_id: a.id }, a, A.nombreAlumno(a), subAlumno(a))).join("")}</details>` : "")
         : grupos.map((g) => {
             const n = st.miembros.filter((m) => m.grupo_id === g.id).length;
-            return tarjeta({ grupo_id: g.id }, g.nombre, [g.nivel || "", `${n} alumno${n === 1 ? "" : "s"}`, g.descripcion || ""].filter(Boolean).map(escapar).join(" · "));
+            return tarjeta({ grupo_id: g.id }, g, g.nombre, [g.nivel || "", `${n} alumno${n === 1 ? "" : "s"}`, g.descripcion || ""].filter(Boolean).map(escapar).join(" · "));
           }).join("") ||
           `<div class="tarjeta vacio al-vacio"><span aria-hidden="true">👥</span><strong>${q ? "No hay grupos con ese nombre" : "Todavía no hay grupos"}</strong><span class="texto-suave">Ej. "Niños principiantes" o "Niños avanzados". El grupo tiene sus alumnos, su plan y su seguimiento.</span></div>`}
       </div>
     </section>`;
+  pintarFotos(panelRef);
   $("#al-nuevo").onclick = () => formAlumno();
   $("#al-nuevo-grupo").onclick = () => formGrupo();
   $("#al-vista").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) { st.vista = b.dataset.v; lista(); } };
@@ -333,9 +334,10 @@ function formAgregarAlGrupo(grupo, alGuardar) {
     $m("#ag-lista").innerHTML = lista.map((a) => {
       const esta = yaEstan.has(a.id);
       return `<label class="al-agregar__fila${esta ? " al-agregar__fila--ya" : ""}"><input type="checkbox" value="${a.id}" ${esta || elegidos.has(a.id) ? "checked" : ""} ${esta ? "disabled" : ""}>
-        <span class="al-avatar al-avatar--chico" aria-hidden="true">${escapar(iniciales(A.nombreAlumno(a)))}</span>
+        ${avatarAlumno(a, A.nombreAlumno(a), { clase: "al-avatar--chico" })}
         <span class="al-agregar__txt"><b>${escapar(A.nombreAlumno(a))}</b><small>${[a.celular ? celularLegible(a.celular) : "", a.categoria ? nombreLargo(a.categoria) : "", esta ? "Ya está en el grupo" : ""].filter(Boolean).map(escapar).join(" · ") || "&nbsp;"}</small></span></label>`;
     }).join("") || `<p class="texto-suave" style="margin:8px 4px">${st.alumnos.length ? "No hay alumnos con ese nombre." : "Todavía no cargaste alumnos."} Crealo abajo.</p>`;
+    pintarFotos($m("#ag-lista"));
     const b = $m("#ag-guardar");
     b.disabled = !elegidos.size;
     b.textContent = elegidos.size ? `Agregar ${elegidos.size} alumno${elegidos.size === 1 ? "" : "s"} al grupo` : "Elegí alumnos";
@@ -406,7 +408,7 @@ async function ficha(dueno) {
     <section class="al al-ficha">
       <button type="button" class="volver" id="al-volver"><span aria-hidden="true">‹</span> Alumnos</button>
       <div class="al-ficha__cab tarjeta">
-        <span class="al-avatar al-avatar--grande${grupo ? " al-avatar--grupo" : ""}" aria-hidden="true">${grupo ? "👥" : escapar(iniciales(titulo))}</span>
+        <button type="button" class="al-foto" data-foto aria-label="${(alumno || grupo).foto ? "Ver la foto" : "Poner una foto"}">${avatarAlumno(alumno || grupo, titulo, { grupo: !!grupo, clase: "al-avatar--grande" })}<span class="al-foto__cam" aria-hidden="true">📷</span></button>
         <div class="al-ficha__datos">
           <h2>${escapar(titulo)}</h2>
           <div class="chips">
@@ -422,13 +424,14 @@ async function ficha(dueno) {
         </div>
         <div class="al-ficha__acc">
           ${alumno?.celular ? `<a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(alumno.celular)}" target="_blank" rel="noopener">${WSP} ${escapar(celularLegible(alumno.celular))}</a>` : ""}
+          <button class="btn btn--fantasma btn--chico" data-foto>${(alumno || grupo).foto ? "Ver foto" : "Poner foto"}</button>
           <button class="btn btn--fantasma btn--chico" id="al-editar">Editar</button>
           <button class="btn btn--fantasma btn--chico" id="al-borrar">Borrar</button>
         </div>
       </div>
 
       ${grupo ? `<div class="tarjeta al-bloque"><div class="al-bloque__tit"><h3>Alumnos del grupo <small class="texto-suave">(${miembros.length})</small></h3><button class="btn btn--primario btn--chico" id="al-agregar-miembros">+ Agregar alumnos</button></div>
-        ${miembros.length ? `<div class="al-miembros">${miembros.map((a) => `<span class="al-miembro-wrap"><button type="button" class="al-miembro" data-ir-alumno="${a.id}"><span class="al-avatar al-avatar--chico" aria-hidden="true">${escapar(iniciales(A.nombreAlumno(a)))}</span>${escapar(A.nombreAlumno(a))}${a.categoria ? `<small>${escapar(a.categoria)}</small>` : ""}</button><button type="button" class="al-miembro__quitar" data-quitar-miembro="${a.id}" aria-label="Quitar a ${escapar(A.nombreAlumno(a))} del grupo" title="Quitar del grupo">✕</button></span>`).join("")}</div>` : `<button type="button" class="al-vacio-mini al-vacio-mini--boton" id="al-agregar-vacio"><span aria-hidden="true">👥</span><span><b>Este grupo todavía no tiene alumnos.</b> Tocá acá para sumar alumnos que ya cargaste o crear uno nuevo.</span></button>`}
+        ${miembros.length ? `<div class="al-miembros">${miembros.map((a) => `<span class="al-miembro-wrap"><button type="button" class="al-miembro" data-ir-alumno="${a.id}">${avatarAlumno(a, A.nombreAlumno(a), { clase: "al-avatar--chico" })}${escapar(A.nombreAlumno(a))}${a.categoria ? `<small>${escapar(a.categoria)}</small>` : ""}</button><button type="button" class="al-miembro__quitar" data-quitar-miembro="${a.id}" aria-label="Quitar a ${escapar(A.nombreAlumno(a))} del grupo" title="Quitar del grupo">✕</button></span>`).join("")}</div>` : `<button type="button" class="al-vacio-mini al-vacio-mini--boton" id="al-agregar-vacio"><span aria-hidden="true">👥</span><span><b>Este grupo todavía no tiene alumnos.</b> Tocá acá para sumar alumnos que ya cargaste o crear uno nuevo.</span></button>`}
       </div>` : ""}
 
       <div class="al-grid">
@@ -483,13 +486,14 @@ async function ficha(dueno) {
       </div>
     </section>`;
 
+  pintarFotos(panelRef);
   const volverAFicha = async () => { await recargar(); ficha(dueno); };
   $("#al-volver").onclick = () => { history.replaceState(null, "", "#alumnos"); lista(); };
   $("#al-editar").onclick = () => (alumno ? formAlumno(alumno, volverAFicha) : formGrupo(grupo, volverAFicha));
   $("#al-borrar").onclick = async () => {
     const msg = alumno ? `¿Borrar a ${titulo} con su plan y todo su seguimiento? Sus clases quedan cargadas. Si solo dejó de venir, mejor editalo y destildá "Sigue viniendo".` : `¿Borrar el grupo "${titulo}" con su plan y seguimiento? Los alumnos no se borran.`;
     if (!(await confirmar(msg, { si: "Borrar", peligro: true }))) return;
-    await (alumno ? A.borrarAlumno(alumno.id) : A.borrarGrupo(grupo.id));
+    await (alumno ? A.borrarAlumno(alumno) : A.borrarGrupo(grupo));
     toast("Borrado.");
     await recargar();
     history.replaceState(null, "", "#alumnos");
@@ -515,6 +519,7 @@ async function ficha(dueno) {
     const clase = clases.find((r) => r.id === (d.cobroClase || d.nosedio));
     if (d.cobroClase) return abrirCobroClase(clase.fija ? Cobros.claseDeFijo(clase.fija.ref, clase.fija.fecha, clase.fija.desde) : Cobros.claseDeReserva(clase), volverAFicha);
     if (d.nosedio) return abrirMotivo({ ...clase.fija, fijo: true }, clase.fija.fecha, volverAFicha);
+    if ("foto" in d) return abrirFoto({ tabla: alumno ? "alumnos" : "alumno_grupos", fila: alumno || grupo, nombre: titulo, alCambiar: volverAFicha });
     if (d.irGrupo) return ficha({ grupo_id: d.irGrupo });
     if (d.irAlumno) return ficha({ alumno_id: d.irAlumno });
     if (d.quitarMiembro) {

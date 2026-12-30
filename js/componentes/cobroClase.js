@@ -6,6 +6,7 @@
 import * as S from "../servicios/cobrosClases.js";
 import { guardarAlumno, listarAlumnos, nombreAlumno } from "../servicios/alumnos.js";
 import { listarPreciosClases } from "../servicios/preciosClases.js";
+import { avatarAlumno, pintarFotos } from "./fotoAlumno.js";
 import { claveClase, estadoCobro, esPack, etiquetaTipo, falto, mesDe, personasDe, precioPack, precioPara, textoPago, tipoSinMarca, totales } from "../padel/cobrosClases.js";
 import { pedirPagoClase } from "./elegirPago.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosAHora } from "../padel/tiempo.js";
@@ -85,7 +86,7 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
     const usados = new Set(estado.filas.map((f) => f.alumno_id));
     $m("#co-filas").innerHTML = estado.filas.map((f, i) => {
       const quien = f.alumno_id
-        ? `<b class="cob-fila__nombre">${escapar(f.nombre)}</b>`
+        ? `<span class="cob-fila__con-foto">${avatarAlumno(alumnos.find((a) => a.id === f.alumno_id), f.nombre, { clase: "al-avatar--chico" })}<b class="cob-fila__nombre">${escapar(f.nombre)}</b></span>`
         : `<select data-quien="${i}" aria-label="Alumno"><option value="">Elegí el alumno…</option><option value="otro" ${f.otro ? "selected" : ""}>✏️ Escribir nombre</option>
             ${alumnos.filter((a) => a.activo !== false && !usados.has(a.id)).map((a) => `<option value="${a.id}">${escapar(nombreAlumno(a))}</option>`).join("")}</select>
           ${f.otro ? `<input data-nombre="${i}" placeholder="Apellido y nombre" aria-label="Apellido y nombre" autocomplete="off" value="${escapar(f.nombre)}">
@@ -99,6 +100,7 @@ export async function abrirCobroClase(clase, alGuardar = () => {}) {
         </div>
         ${seRepite && !f.falto && !esDeSiempre(f) ? `<div class="cob-fila__sigue" role="group" aria-label="¿Viene siempre?"><button type="button" data-sigue="${i}" data-v="" aria-pressed="${!!f.invitado}">Solo esta vez</button><button type="button" data-sigue="${i}" data-v="1" aria-pressed="${!f.invitado}">${clase.grupo_id ? "Sumar al grupo" : "Todas las semanas"}</button></div>` : ""}</div>`;
     }).join("");
+    pintarFotos($m("#co-filas"));
     pintarTotal();
   };
 

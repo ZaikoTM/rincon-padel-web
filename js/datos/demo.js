@@ -548,6 +548,10 @@ export const servidor = {
     });
   },
 
+  async subirFotoPrivada(blob) { return this.subirImagen(blob); },
+  async bajarFotoPrivada(ruta) { return (await fetch(ruta)).blob(); },
+  async borrarFotoPrivada() {},
+
   async reiniciarDemo() {
     localStorage.removeItem(CLAVE);
     localStorage.removeItem(CLAVE_SESION);

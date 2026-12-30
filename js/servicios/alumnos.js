@@ -4,6 +4,7 @@
  * seguimiento semana a semana y evaluación por golpe.
  */
 import { repo } from "../datos/index.js";
+import { borrarArchivo } from "./fotosPrivadas.js";
 import { aISO, hoyAR, sumarDias, diaSemana } from "../padel/tiempo.js";
 import { fechasDeFija, partesClase } from "../padel/clases.js";
 
@@ -33,7 +34,8 @@ export async function guardarAlumno(a) {
   };
   return a.id ? repo.actualizar("alumnos", a.id, datos) : repo.insertar("alumnos", datos);
 }
-export const borrarAlumno = (id) => repo.borrar("alumnos", id);
+/** Con el alumno se va también su foto: primero el archivo, para que no quede guardado sin dueño. */
+export async function borrarAlumno(a) { await borrarArchivo(a.foto); return repo.borrar("alumnos", a.id); }
 
 /* ---------- Grupos ---------- */
 export const listarGrupos = async () => (await repo.listar("alumno_grupos")).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
@@ -43,7 +45,7 @@ export async function guardarGrupo(g) {
   const datos = { nombre: txt(g.nombre), descripcion: txt(g.descripcion), nivel: g.nivel || null, activo: g.activo !== false };
   return g.id ? repo.actualizar("alumno_grupos", g.id, datos) : repo.insertar("alumno_grupos", datos);
 }
-export const borrarGrupo = (id) => repo.borrar("alumno_grupos", id);
+export async function borrarGrupo(g) { await borrarArchivo(g.foto); return repo.borrar("alumno_grupos", g.id); }
 export async function sumarAlGrupo(grupoId, alumnoId) {
   const ya = (await listarMiembros()).some((m) => m.grupo_id === grupoId && m.alumno_id === alumnoId);
   if (!ya) await repo.insertarSinLeer("alumno_grupo_miembros", { grupo_id: grupoId, alumno_id: alumnoId });
