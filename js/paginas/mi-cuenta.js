@@ -313,6 +313,7 @@ async function pintarReservas(perfil) {
           <div class="item__acciones">
             <span class="estado estado--${r.estado}">${ESTADOS[r.estado] || r.estado}</span>
             ${r.estado === "pendiente_pago" ? `<a class="btn btn--primario btn--chico" href="reserva.html?id=${r.id}">Pagar</a>` : ""}
+            ${r.estado === "confirmada" && (r.tipo || "turno") === "turno" ? `<a class="btn btn--secundario btn--chico" href="reserva.html?id=${r.id}">Ver ticket</a>` : ""}
             ${futura && puedeCancelar(r) && (r.tipo || "turno") === "turno" ? `<button class="btn btn--secundario btn--chico" data-mover="${r.id}">Cambiar horario</button>` : ""}
             ${futura && puedeCancelar(r) ? `<button class="btn btn--fantasma btn--chico" data-cancelar="${r.id}">Cancelar</button>` : ""}
             ${futura && r.estado === "confirmada" && (r.tipo || "turno") === "turno" ? `<a class="btn btn--fantasma btn--chico" href="${linkFaltaUno(r)}">🔥 Me falta uno</a>` : ""}

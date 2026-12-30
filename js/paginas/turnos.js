@@ -6,7 +6,9 @@ import { obtenerReglas, opcionesDelDia, reservar, sena, horariosLiberados } from
 import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible, esDemo } from "../auth.js";
 import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiempo.js";
 import { centrarEnTira } from "../atras.js";
-import { $, escapar, modal, conBoton, cargando } from "../ui.js";
+import { $, escapar, modal, conBoton } from "../ui.js";
+import { porFranja } from "../padel/franjas.js";
+import { htmlPeloteo } from "../componentes/pelota.js";
 import { cartelError } from "../errores.js";
 import { pronostico, nivelLluvia, lluviaDelTurno } from "../clima.js";
 
@@ -141,6 +143,22 @@ function pintarDias() {
   centrarEnTira(cont.querySelector('[aria-pressed="true"]'));
 }
 
+const ICONO_FRANJA = {
+  manana: '<circle cx="12" cy="15" r="4"/><path d="M12 5v3M4 15h2M18 15h2M6.3 9.3l1.5 1.5M17.7 9.3l-1.5 1.5M3 20h18"/>',
+  tarde: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5"/>',
+  noche: '<path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/>',
+};
+/** Mañana, tarde o noche. En pantallas anchas el CSS lo desarma y queda la grilla entera (css/marca.css, "Turnos"). */
+function franjaHtml(f, celda) {
+  const libres = f.horarios.filter((h) => h.libre);
+  // En el celular van de a tres: los que sobran se ensanchan para que la última fila quede completa.
+  const ubicacion = new Map([[libres.at(-1), "horario--ultimo"], [libres.at(-2), "horario--anteultimo"]]);
+  return `<section class="franja" aria-label="${f.nombre}">
+    <div class="franja__cab"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONO_FRANJA[f.id]}</svg>${f.nombre}<small>${f.libres ? `${f.libres} libre${f.libres > 1 ? "s" : ""}` : "Completo"}</small></div>
+    <div class="franja__grilla franja__grilla--resto${f.libres % 3}">${f.horarios.map((h) => celda(h).replace('class="horario', `class="${ubicacion.get(h) || ""} horario`)).join("")}</div>
+    ${f.ocupado.length ? `<p class="franja__ocupado">${f.ocupado.join(" · ")}</p>` : ""}</section>`;
+}
+
 async function pintarHorarios() {
   const cont = $("#horarios");
   $("#titulo-dia").textContent = etiquetaDia(estado.fecha, true);
@@ -149,7 +167,7 @@ async function pintarHorarios() {
   $("#nota-precio").innerHTML = ds
     .map((d) => `<span><strong>${duracionTexto(d.minutos)}</strong> ${formatoPesos(d.precio)} <span class="texto-suave">· seña ${formatoPesos(sena(d.precio, estado.reglas.porcentajeSena))}</span></span>`)
     .join("") + `<span class="texto-suave">El resto se paga en la cancha.</span>`;
-  cargando(cont, "Buscando horarios…");
+  cont.innerHTML = htmlPeloteo("Buscando horarios…");
   try {
     estado.horarios = await opcionesDelDia(estado.fecha);
     const horarios = estado.horarios;
@@ -166,17 +184,15 @@ async function pintarHorarios() {
     cont.innerHTML = `
       ${eventosHtml(horarios)}
       <p class="texto-suave" style="margin-top:0">${libres ? `${libres} horario${libres > 1 ? "s" : ""} para empezar a jugar` : "Día completo"}</p>
-      <div class="horarios">${horarios
-        .map((h) =>
+      <div class="horarios horarios--franjas">${porFranja(horarios).map((f) => franjaHtml(f, (h) =>
           h.libre
-            ? `<button class="horario horario--libre ${h.opciones.every((o) => o.libre) ? "" : "horario--parcial"} ${esLiberado(h.inicio) ? "horario--liberado" : ""}" data-inicio="${h.inicio}">${minutosAHora(h.inicio)}<small>${esLiberado(h.inicio) ? "¡Se liberó!" : etiqueta(h)}</small></button>`
+            ? `<button class="horario horario--libre ${h.opciones.every((o) => o.libre) ? "" : "horario--parcial"} ${esLiberado(h.inicio) ? "horario--liberado" : ""}" data-inicio="${h.inicio}">${minutosAHora(h.inicio)}<small${!esLiberado(h.inicio) && h.opciones.every((o) => o.libre) ? ' class="horario__comun"' : ""}>${esLiberado(h.inicio) ? "¡Se liberó!" : etiqueta(h)}</small></button>`
             : h.evento
               ? `<div class="horario horario--evento" aria-label="${minutosAHora(h.inicio)} ocupado por ${escapar(h.evento.nombre)}" title="${escapar(h.evento.nombre)}">${minutosAHora(h.inicio)}<small>${h.evento.torneo ? "🏆 Torneo" : "Evento"}</small></div>`
             : h.clase
               ? `<div class="horario horario--clase" aria-label="${minutosAHora(h.inicio)} clase">${minutosAHora(h.inicio)}<small>Clase</small></div>`
               : `<div class="horario" aria-label="${minutosAHora(h.inicio)} ocupado">${minutosAHora(h.inicio)}<small>ocupado</small></div>`
-        )
-        .join("")}</div>
+        )).join("")}</div>
       <div class="alerta-turno ${libres ? "" : "alerta-turno--destacada"}">
         <span aria-hidden="true">🔔</span>
         <p>${libres ? "¿No está el horario que querés?" : "¿Querías jugar este día?"} <strong>Anotate en la lista de espera</strong> y te avisamos apenas se libere.</p>

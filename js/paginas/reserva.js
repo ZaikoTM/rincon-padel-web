@@ -2,7 +2,8 @@
  * Página de una reserva: en modo real es la vuelta de Mercado Pago (back_url) y espera la confirmación del webhook.
  * En modo demo simula el checkout.
  */
-import { HTML_EXITO } from "../animaciones.js";
+import { htmlTicket, conectarTicket } from "../componentes/ticketTurno.js";
+import { htmlPeloteo } from "../componentes/pelota.js";
 import { sonarConfirmacion, htmlBotonSonido, conectarBotonSonido } from "../sonidos.js";
 import { linkGoogleCalendar } from "../calendario.js";
 import { CLUB } from "../config.js";
@@ -50,7 +51,6 @@ async function pintar() {
   }
 
   if (r.estado === "confirmada" || r.estado === "jugada") {
-    const texto = `🎾 ¡Reservé cancha en Rincón Pádel!\n📅 ${fechaHoraTexto(r.inicio, r.fin)}\n📍 ${CLUB.direccion}, ${CLUB.ciudad}\n¡Nos vemos en la cancha! 💚`;
     const agenda = linkGoogleCalendar({
       titulo: "Pádel en Rincón Pádel",
       inicio: r.inicio, fin: r.fin,
@@ -58,23 +58,15 @@ async function pintar() {
       lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}`,
     });
     cont.innerHTML =
-      `<div class="sonido-esquina">${htmlBotonSonido()}</div>` +
-      cabecera(HTML_EXITO, "¡Turno reservado!", "Te esperamos en Rincón Pádel. Guardá esta pantalla como comprobante.") +
-      detalle(r) +
-      `<div class="compartir-turno tarjeta">
-        <strong>¿Jugás con amigos? Avisales 👇</strong>
-        <div class="acciones-fila">
-          <button class="btn btn--wsp" type="button" id="comp-turno">Compartir "Nos vemos en la cancha"</button>
-          <a class="btn btn--fantasma" href="${escapar(agenda)}" target="_blank" rel="noopener">📅 Agregar a Google Calendar</a>
-        </div>
-      </div>
-      <div class="acciones-fila" style="justify-content:center"><a class="btn btn--fantasma" href="mi-cuenta.html">Mis reservas</a><a class="btn btn--primario" href="turnos.html">Reservar otro</a></div>`;
-    $("#comp-turno").onclick = async () => {
-      if (navigator.share) {
-        try { await navigator.share({ title: "Rincón Pádel", text: texto, url: `${CLUB.sitio}/turnos.html` }); return; } catch (e) { if (e.name === "AbortError") return; }
-      }
-      window.open(`https://wa.me/?text=${encodeURIComponent(texto + "\n" + CLUB.sitio)}`, "_blank", "noopener");
-    };
+      `<h1 class="ticket-titulo">¡Turno reservado!</h1><p class="texto-suave centrado">Compartilo con los que juegan y guardalo como comprobante.</p>` +
+      htmlTicket(r) +
+      `<div class="ticket-otros">
+        <a class="btn btn--fantasma btn--chico" href="${escapar(agenda)}" target="_blank" rel="noopener">📅 Agregar a Google Calendar</a>
+        <a class="btn btn--fantasma btn--chico" href="mi-cuenta.html">Mis reservas</a>
+        <a class="btn btn--fantasma btn--chico" href="turnos.html">Reservar otro</a>
+        ${htmlBotonSonido()}
+      </div>`;
+    conectarTicket(r);
     // Sonido solo la primera vez que se ve la confirmación de esta reserva.
     const clave = "rp-sono-" + r.id;
     if (!sessionStorage.getItem(clave)) { sessionStorage.setItem(clave, "1"); sonarConfirmacion(); }
@@ -102,7 +94,7 @@ async function pintar() {
         `<a class="btn btn--primario btn--bloque" style="margin-top:14px" href="turnos.html">Volver a turnos</a>`;
       return;
     }
-    cont.innerHTML = cabecera("⏳", "Esperando la confirmación del pago…", "Esto tarda unos segundos. No cierres esta pantalla.") + detalle(r);
+    cont.innerHTML = cabecera(htmlPeloteo("Esperando la confirmación del pago…"), "Ya casi está", "Esto tarda unos segundos. No cierres esta pantalla.") + detalle(r);
     if (intentos++ < 40) setTimeout(pintar, 3000);
     return;
   }
