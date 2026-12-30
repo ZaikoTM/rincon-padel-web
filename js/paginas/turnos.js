@@ -8,7 +8,7 @@ import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, d
 import { centrarEnTira } from "../atras.js";
 import { $, escapar, modal, conBoton, cargando } from "../ui.js";
 import { cartelError } from "../errores.js";
-import { pronostico, nivelLluvia, franjaLluvia } from "../clima.js";
+import { pronostico, nivelLluvia, lluviaDelTurno } from "../clima.js";
 
 montarLayout();
 document.getElementById("btn-compartir-turnos")?.addEventListener("click", () => import("../componentes/compartirReservas.js").then((m) => m.abrirCompartirReservas()));
@@ -49,12 +49,31 @@ async function pintarLiberados() {
 
 /** Clima: se pide aparte y no frena la carga de horarios. */
 function cargarClima() {
-  pronostico().then((c) => {
+  return pronostico().then((c) => {
     if (!c) return;
     estado.clima = c;
-    pintarDias();
+    pintarClimaDias();
     pintarClimaDia();
+    pintarLluviaHorarios();
   });
+}
+/** Se actualiza solo: cada 5 minutos con la página a la vista (se vuelve a pedir si pasaron 15) y al volver a ella. */
+function mantenerClima() {
+  setInterval(() => { if (!document.hidden) cargarClima(); }, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) cargarClima(); });
+}
+
+/** El botón del asistente se esconde mientras pasa por encima del pronóstico (la franja de abajo de la pantalla). */
+function despejarClima() {
+  if (!("IntersectionObserver" in window)) return;
+  const mirar = () => {
+    const alto = Math.max(0, innerHeight - 90);
+    const ob = new IntersectionObserver(([x]) => document.body.classList.toggle("clima-debajo", x.isIntersecting), { rootMargin: `-${alto}px 0px 0px 0px` });
+    ob.observe($("#clima-dia"));
+    return ob;
+  };
+  let ob = mirar();
+  addEventListener("resize", () => { ob.disconnect(); ob = mirar(); });
 }
 
 function pintarClimaDia() {
@@ -63,14 +82,45 @@ function pintarClimaDia() {
   if (!cont) return;
   if (!c) { cont.hidden = true; return; }
   const n = nivelLluvia(c.lluvia);
-  const franja = franjaLluvia(estado.clima.horas.get(estado.fecha));
+  const tira = cont.dataset.fecha === estado.fecha ? cont.querySelector(".clima-horas") : null;
+  const corrida = tira ? tira.scrollLeft : 0;
+  const detalle = [c.detalle, `${c.min}° a ${c.max}°.`, n ? "Si llueve y no se puede jugar, te devolvemos la seña." : ""].filter(Boolean).join(" ");
+  const hora = new Date(estado.clima.actualizado).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hour12: false });
   cont.hidden = false;
+  cont.dataset.fecha = estado.fecha;
   cont.className = `clima-dia clima-dia--${n}`;
-  cont.innerHTML = `<span class="clima-dia__icono" aria-hidden="true">${c.icono}</span>
-    <div><strong>${escapar(c.texto)} · ${c.min}° a ${c.max}°</strong>
-    <span>${c.lluvia}% de probabilidad de lluvia${franja ? ` (${franja})` : ""}.${n === 2 ? " Si llueve y no se puede jugar, te devolvemos la seña." : ""}</span></div>`;
+  cont.innerHTML = `<div class="clima-dia__cab"><span class="clima-dia__icono" aria-hidden="true">${c.icono}</span>
+      <div><strong>${escapar(c.titulo)}</strong><span>${escapar(detalle)}</span></div></div>
+    <ul class="clima-horas" tabindex="0" aria-label="Probabilidad de lluvia hora por hora">${c.horas.map((x) => {
+      const nivel = nivelLluvia(x.lluvia);
+      return `<li class="clima-hora clima-hora--${nivel}"><b>${x.h % 24} h</b><span class="clima-hora__ico" aria-hidden="true">${x.icono}</span><strong>${x.lluvia}%</strong><span class="clima-hora__temp">${x.temp}°</span></li>`;
+    }).join("")}</ul>
+    <p class="clima-dia__pie">El % es la probabilidad de lluvia de cada hora. Actualizado ${hora}, se renueva solo. Datos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>`;
+  if (corrida) cont.querySelector(".clima-horas").scrollLeft = corrida;
+}
+
+/** Marca de lluvia en cada horario libre con más del 60%, según las horas que se jugarían. */
+function pintarLluviaHorarios() {
+  const dia = estado.clima?.dias.get(estado.fecha);
+  document.querySelectorAll("#horarios .horario[data-inicio]").forEach((b) => {
+    b.querySelector(".horario__lluvia")?.remove();
+    const p = lluviaDelTurno(dia, Number(b.dataset.inicio));
+    if (nivelLluvia(p) === 2) b.insertAdjacentHTML("beforeend", `<span class="horario__lluvia" title="${p}% de probabilidad de lluvia">🌧️ ${p}%</span>`);
+  });
 }
 const esLiberado = (inicio) => estado.liberados.some((l) => l.fecha === estado.fecha && inicio >= l.desde && inicio < l.hasta);
+
+function climaChip(f) {
+  const c = estado.clima?.dias.get(f);
+  return c ? `<span class="dia__clima dia__clima--${nivelLluvia(c.lluvia)}" title="${escapar(c.titulo)}">${c.icono} ${c.lluvia}%</span>` : "";
+}
+/** Cambia solo el clima de cada día: no mueve la tira ni el foco cuando se actualiza. */
+function pintarClimaDias() {
+  document.querySelectorAll("#dias .dia").forEach((b) => {
+    b.querySelector(".dia__clima")?.remove();
+    b.insertAdjacentHTML("beforeend", climaChip(b.dataset.fecha));
+  });
+}
 
 function pintarDias() {
   const hoy = hoyAR();
@@ -79,8 +129,7 @@ function pintarDias() {
     const f = sumarDias(hoy, i);
     const p = partesDia(f);
     const nombre = i === 0 ? "Hoy" : i === 1 ? "Mañana" : p.corto;
-    const c = estado.clima?.dias.get(f);
-    return `<button class="dia" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${nombre}<strong>${p.numero}</strong>${p.mes}${c ? `<span class="dia__clima dia__clima--${nivelLluvia(c.lluvia)}" title="${escapar(c.texto)} · ${c.lluvia}% de lluvia">${c.icono} ${c.lluvia}%</span>` : ""}</button>`;
+    return `<button class="dia" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${nombre}<strong>${p.numero}</strong>${p.mes}${climaChip(f)}</button>`;
   }).join("");
   cont.onclick = (e) => {
     const b = e.target.closest("[data-fecha]");
@@ -133,6 +182,7 @@ async function pintarHorarios() {
         <p>${libres ? "¿No está el horario que querés?" : "¿Querías jugar este día?"} <strong>Anotate en la lista de espera</strong> y te avisamos apenas se libere.</p>
         <button class="btn btn--secundario btn--chico" type="button" id="btn-alerta">⏳ Lista de espera</button>
       </div>`;
+    pintarLluviaHorarios();
     pintarCruces(estado.fecha);
     cont.onclick = (e) => {
       if (e.target.closest("#btn-alerta")) return abrirAlerta();
@@ -238,6 +288,8 @@ async function abrirReserva(inicio) {
   pintarHorarios();
   pintarLiberados();
   cargarClima();
+  mantenerClima();
+  despejarClima();
 })();
 
 /** "Avisame si se libera": el jugador deja nombre, celular y una franja horaria. */
