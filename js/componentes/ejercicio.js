@@ -20,10 +20,17 @@ export function filasEjercicios(clase, biblioteca) {
   return lista.length ? `<div class="ej-filas">${lista.map((x) => `<button type="button" class="ej-fila${estado(x) ? " ej-fila--dada" : ""}" data-ejercicio="${escapar(x.ejercicio.id)}" data-detalle="${escapar(detalle(x))}"><span><b>${escapar(x.ejercicio.nombre)}</b><small>${escapar(detalle(x))}</small>${x.nota ? `<small class="ej-fila__nota">${escapar(x.nota)}</small>` : ""}</span>${estado(x)}<span class="ej-fila__ir">Cómo hacerlo ›</span></button>`).join("")}</div>` : "";
 }
 
+/** Un ejercicio como mosaico, con su dibujo. */
+export const mosaicoEjercicio = (e, sub) => `<button type="button" class="mos-carta" data-ejercicio="${escapar(e.id)}">
+    <span class="mos-dibujo">${e.esquema?.length ? svgCancha(e.esquema, e.nombre) : `<i aria-hidden="true">🎾</i>`}</span>
+    <span class="mos-txt"><b>${escapar(e.nombre)}</b><small>${escapar(sub)}</small></span>${e.favorito ? `<span class="mos-fav" role="img" aria-label="Favorito" title="Favorito">★</span>` : ""}${e.video_url || e.video_archivo ? `<span class="mos-video" role="img" aria-label="Con video" title="Con video">▶</span>` : ""}</button>`;
+
 const bloque = (titulo, texto, tag = "ul") => {
   const r = renglones(texto);
   return r.length ? `<section class="ej-bloque"><h4>${titulo}</h4><${tag}>${r.map((x) => `<li>${escapar(x)}</li>`).join("")}</${tag}></section>` : "";
 };
+
+const textoFav = (e) => (e.favorito ? "★ Favorito" : "☆ Hacer favorito");
 
 export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", videos = [], alVerVideo, alCambiar }) {
   const yt = idYoutube(ej.video_url), esquema = limpiarEsquema(ej.esquema);
@@ -42,7 +49,7 @@ export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", vide
             ${yt ? `<button type="button" class="btn btn--secundario btn--chico" data-video="yt">▶ Ver video de YouTube</button>` : ""}</div></section>` : ""}
           ${videos.length ? `<details class="vp-tema"><summary><b>Entrenadores que lo explican</b><small>${videos.length} video${videos.length === 1 ? "" : "s"}</small></summary><div class="ej-filas">${videos.map(filaVideo).join("")}</div></details>` : ""}
         </div></div>
-      <div class="acciones-fila"><button type="button" class="btn btn--fantasma btn--chico" data-borrar>Borrar</button><button type="button" class="btn btn--primario btn--chico" data-editar>Editar</button></div>`,
+      <div class="acciones-fila"><button type="button" class="btn btn--fantasma btn--chico" data-borrar>Borrar</button><button type="button" class="btn btn--secundario btn--chico ej-fav" data-favorito aria-pressed="${Boolean(ej.favorito)}">${textoFav(ej)}</button><button type="button" class="btn btn--primario btn--chico" data-editar>Editar</button></div>`,
   });
   ancho(m);
   const ponerMano = (k) => {
@@ -56,6 +63,11 @@ export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", vide
     if (!b) return;
     if (b.dataset.videoprofe) return alVerVideo(b.dataset.videoprofe);
     if (b.dataset.mano) return ponerMano(b.dataset.mano);
+    if ("favorito" in b.dataset) return conBoton(b, async () => {
+      ej = await E.marcarFavorito(ej.id, !ej.favorito);
+      setTimeout(() => { b.textContent = textoFav(ej); b.setAttribute("aria-pressed", Boolean(ej.favorito)); });
+      alCambiar();
+    });
     if ("editar" in b.dataset) { m.cerrar(); return formEjercicio(ej, { golpes, alGuardar: alCambiar }); }
     if ("borrar" in b.dataset) {
       if (!(await confirmar(`¿Borrar "${ej.nombre}"? Se va de todas las clases que lo usan.`, { si: "Borrar", peligro: true }))) return;
@@ -189,7 +201,7 @@ export function elegirEjercicios(caja, inicial, biblioteca, { dada = false } = {
   };
   const pintar = () => {
     caja.innerHTML = lista.map((e, i) => (dada ? renglon(e, i) : `<div class="ej-elegido" data-i="${i}">${camposEjercicio(e, i, biblioteca)}</div>`)).join("")
-      + (biblioteca.length ? `<button type="button" class="enlace-suave" data-sumar>+ Ejercicio</button>` : `<p class="texto-suave" style="margin:0">Todavía no hay ejercicios. Cargalos en Alumnos → Ejercicios.</p>`);
+      + (biblioteca.length ? `<button type="button" class="enlace-suave" data-sumar>+ Ejercicio</button>` : `<p class="texto-suave" style="margin:0">Todavía no hay ejercicios. Cargalos en la sección Ejercicios.</p>`);
   };
   caja.oninput = (e) => { const f = e.target.closest("[data-i]"); if (f && e.target.dataset.k) lista[Number(f.dataset.i)][e.target.dataset.k] = e.target.value; };
   caja.onclick = (e) => {

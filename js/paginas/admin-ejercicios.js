@@ -5,13 +5,13 @@
 import { $, cargando, escapar } from "../ui.js";
 import { cartelError } from "../errores.js";
 import { GOLPES } from "../servicios/alumnos.js";
-import { DIFICULTAD, PUBLICOS, TIPOS, filtrarEjercicios, porNivel, svgCancha, tipoDe } from "../padel/ejercicios.js";
+import { DIFICULTAD, PUBLICOS, TIPOS, filtrarEjercicios, porNivel, tipoDe } from "../padel/ejercicios.js";
 import { listarEjercicios } from "../servicios/ejercicios.js";
 import { TEMAS, listarVideos, nombreTema, porTema, videosDeEjercicio } from "../servicios/videosProfes.js";
-import { formEjercicio, verEjercicio } from "../componentes/ejercicio.js";
+import { formEjercicio, mosaicoEjercicio, verEjercicio } from "../componentes/ejercicio.js";
 import { formVideo, mosaicoVideo, verVideo } from "../componentes/videosProfes.js";
 
-const st = { ejercicios: [], videos: [], tipo: "calor", golpe: "", publico: "", nivel: "", buscar: "", tema: "volea", quien: "", buscarV: "" };
+const st = { ejercicios: [], videos: [], tipo: "calor", golpe: "", publico: "", nivel: "", fav: "", buscar: "", tema: "volea", quien: "", buscarV: "" };
 const nombreGolpe = (k) => GOLPES.find(([g]) => g === k)?.[1] || "Varios golpes";
 const chips = (k, ops) => `<div class="chips">${ops.map(([v, x]) => `<button type="button" class="chip-btn" data-k="${k}" data-v="${v}" aria-pressed="${st[k] === v}">${escapar(x)}</button>`).join("")}</div>`;
 const vacio = (t, s) => `<div class="tarjeta vacio al-vacio"><strong>${t}</strong><span class="texto-suave">${s}</span></div>`;
@@ -34,12 +34,10 @@ const abrirVideo = (id, alCambiar) => { const v = st.videos.find((x) => x.id ===
 export async function pestañaEjercicios(panel) {
   if (!(await traer(panel, () => pestañaEjercicios(panel)))) return;
   const refrescar = async () => { st.ejercicios = await listarEjercicios(); if ($("#mos-ejercicios")) pintar(); };
-  const mosaico = (e) => `<button type="button" class="mos-carta" data-ejercicio="${escapar(e.id)}">
-    <span class="mos-dibujo">${e.esquema?.length ? svgCancha(e.esquema, e.nombre) : `<i aria-hidden="true">🎾</i>`}</span>
-    <span class="mos-txt"><b>${escapar(e.nombre)}</b><small>${escapar([PUBLICOS[e.publico], e.golpe ? nombreGolpe(e.golpe) : ""].filter(Boolean).join(" · ") || "Para todos")}</small></span>${e.video_url || e.video_archivo ? `<span class="mos-video" role="img" aria-label="Con video" title="Con video">▶</span>` : ""}</button>`;
+  const mosaico = (e) => mosaicoEjercicio(e, [PUBLICOS[e.publico], e.golpe ? nombreGolpe(e.golpe) : ""].filter(Boolean).join(" · ") || "Para todos");
   function pintar() {
     const q = st.buscar.trim().toLowerCase();
-    const visibles = filtrarEjercicios(st.ejercicios, st);
+    const visibles = filtrarEjercicios(st.ejercicios, st).filter((e) => !st.fav || e.favorito);
     const deTipo = visibles.filter((e) => tipoDe(e) === st.tipo);
     const golpes = GOLPES.filter(([k]) => deTipo.some((e) => e.golpe === k));
     if (st.golpe && !golpes.some(([k]) => k === st.golpe)) st.golpe = "";
@@ -48,10 +46,10 @@ export async function pestañaEjercicios(panel) {
       <div class="al-cabecera"><div><h2 style="margin:0">Ejercicios</h2><p class="texto-suave" style="margin:2px 0 0;font-size:.88rem">Privado: solo lo ven los administradores.</p></div>
         <div class="al-cabecera__btns"><button type="button" class="btn btn--primario btn--chico" data-nuevo>+ Ejercicio</button></div></div>
       <div class="mos-tipos" role="group" aria-label="Tipo de ejercicio">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" data-k="tipo" data-v="${k}" aria-pressed="${!q && st.tipo === k}"><i aria-hidden="true">${t.icono}</i><b>${t.nombre}</b><small>${visibles.filter((e) => tipoDe(e) === k).length}</small></button>`).join("")}</div>
-      <div class="mos-filtros">${chips("publico", [["", "Todos"], ...Object.entries(PUBLICOS)])}${chips("nivel", [["", "Todos los niveles"], ...DIFICULTAD.map((x) => [x, x])])}
+      <div class="mos-filtros">${chips("publico", [["", "Todos"], ...Object.entries(PUBLICOS)])}${chips("nivel", [["", "Todos los niveles"], ...DIFICULTAD.map((x) => [x, x])])}<div class="chips"><button type="button" class="chip-btn" data-k="fav" data-v="${st.fav ? "" : "si"}" aria-pressed="${Boolean(st.fav)}">★ Favoritos</button></div>
         <div class="campo"><input type="search" id="mos-buscar" placeholder="Buscar un ejercicio…" aria-label="Buscar un ejercicio" value="${escapar(st.buscar)}"></div></div>
       ${!q && st.tipo === "golpes" && golpes.length > 1 ? `<div class="mos-golpes">${chips("golpe", [["", "Todos los golpes"], ...golpes])}</div>` : ""}
-      ${porNivel(lista).map((g) => seccion(g.nivel, g.ejercicios.map(mosaico).join(""))).join("") || vacio(st.ejercicios.length ? "No hay ejercicios así" : "Todavía no hay ejercicios", st.ejercicios.length ? "Probá con otro tipo, otro nivel o sacando un filtro." : "Cargá qué hacés, cómo lo explicás, qué corregir, un dibujo y un video.")}
+      ${porNivel(lista).map((g) => seccion(g.nivel, g.ejercicios.map(mosaico).join(""))).join("") || vacio(st.ejercicios.length ? "No hay ejercicios así" : "Todavía no hay ejercicios", st.ejercicios.length ? st.fav ? "Abrí un ejercicio y tocá Hacer favorito para tenerlo a mano acá." : "Probá con otro tipo, otro nivel o sacando un filtro." : "Cargá qué hacés, cómo lo explicás, qué corregir, un dibujo y un video.")}
     </section>`;
     buscador("buscar", pintar);
   }

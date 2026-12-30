@@ -33,6 +33,7 @@ export async function guardarEjercicio(e, video) {
   if (e.video_archivo) await servidor.borrarVideoPrivado(e.video_archivo).catch((x) => console.warn("[ejercicios]", x));
   return fila;
 }
+export const marcarFavorito = (id, favorito) => repo.actualizar("ejercicios", id, { favorito: Boolean(favorito) });
 export async function borrarEjercicio(e) {
   if (e.video_archivo) await servidor.borrarVideoPrivado(e.video_archivo);
   return repo.borrar("ejercicios", e.id);

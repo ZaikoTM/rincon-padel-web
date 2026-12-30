@@ -30,7 +30,7 @@ test("los ejercicios y sus videos son privados y no salen del panel", () => {
   assert.doesNotMatch(leer("js/datos/supabase.js"), /from\("ejercicios"\)\.(getPublicUrl|createSignedUrl)/);
   const usan = readdirSync(new URL("js/", raiz), { recursive: true }).map((f) => String(f).replaceAll("\\", "/"))
     .filter((f) => f.endsWith(".js") && !f.includes("vendor") && /from ["'][^"']*\/ejercicios?\.js/.test(leer(`js/${f}`)));
-  assert.deepEqual(usan.sort(), ["componentes/ejercicio.js", "componentes/videosProfes.js", "paginas/admin-alumnos.js", "paginas/admin-ejercicios.js", "servicios/alumnos.js", "servicios/ejercicios.js", "servicios/videosProfes.js"]);
+  assert.deepEqual(usan.sort(), ["componentes/ejercicio.js", "componentes/videosProfes.js", "padel/armarClase.js", "paginas/admin-alumnos.js", "paginas/admin-armar.js", "paginas/admin-ejercicios.js", "servicios/alumnos.js", "servicios/clasesGuardadas.js", "servicios/ejercicios.js", "servicios/videosProfes.js"]);
 });
 test("cómo salió cada ejercicio y cierre de la clase: todo opcional", () => {
   assert.deepEqual(limpiarElegidos([{ id: "a", hecho: false, puntaje: "8", nota: " Llovió " }]), [{ id: "a", parte: "", min: null, hecho: false, nota: "Llovió" }]);
