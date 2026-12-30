@@ -3249,7 +3249,7 @@ button.ar-flojo:hover { border-color: var(--verde); }
 .entrada p { position: relative; margin: calc(min(48vw, 42vh, 320px) + 96px) 0 0; color: #d9ffce; font: 600 clamp(1rem, 2.4vh, 1.2rem) var(--fuente-titulos); text-shadow: 0 0 12px rgba(91,227,58,.9); }
 .entrada:not(.entrada--viva) .en-logo, .entrada:not(.entrada--viva) p { animation: en-aparece .4s .25s both; }
 .entrada--viva .en-logo, .entrada--viva p { will-change: transform, opacity; }
-.entrada--sale { animation: en-sale .45s ease-in forwards; pointer-events: none; }
+.entrada--sale { animation: en-sale .35s ease-in forwards; pointer-events: none; }
 @keyframes en-aparece { from { opacity: 0; } }
 @keyframes en-sale { to { opacity: 0; transform: scale(1.25); } }
 @media print { .entrada { display: none; } }

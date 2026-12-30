@@ -23,11 +23,11 @@
     e.setAttribute("aria-hidden", "true");
     e.innerHTML = `<canvas></canvas><div class="en-logo"><img src="/assets/logo.webp" alt="" width="512" height="512"></div><p>Villaguay, Entre Ríos</p>`;
     document.body.prepend(e);
-    const salir = () => { if (e.classList.contains("entrada--sale")) return; e.classList.add("entrada--sale"); setTimeout(() => e.remove(), 460); };
-    const cargo = new Promise((ok) => (document.readyState === "complete" ? ok() : addEventListener("load", ok, { once: true })));
+    const salir = () => { if (e.classList.contains("entrada--sale")) return; e.classList.add("entrada--sale"); setTimeout(() => e.remove(), 360); };
     e.addEventListener("click", salir); // un toque la saltea
-    let fin = setTimeout(salir, 1600); // si no llega a bajar, se ve el logo un momento y listo
-    e.addEventListener("viva", () => { clearTimeout(fin); setTimeout(() => cargo.then(salir), 3700); setTimeout(salir, 4600); });
+    const fin = setTimeout(salir, 1600); // si no llega a bajar, se ve el logo un momento y listo
+    e.addEventListener("viva", () => clearTimeout(fin));
+    setTimeout(salir, 2540); // contado desde que aparece: con la salida, menos de 3 segundos, el máximo que quiere Estanislao
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const s = document.createElement("script");
     s.src = "/js/entrada.js";

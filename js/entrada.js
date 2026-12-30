@@ -31,11 +31,10 @@
 
   // El punto, golpe por golpe: [segundo, x, y, z, comba hasta el próximo, qué pasa ahí]
   const PUNTO = [
-    [.30, -2.4, 1.1, 2.4, 1.5, "cerca"], [.56, 1.6, .1, 15.4, .7, "pique"], [.69, 2.7, 1.5, 20, .15, "vidrio"], [.83, 2.2, 1.2, 17.6, 1.4, "lejos"],
-    [1.07, -1.4, .1, 6.2, .6, "pique"], [1.18, -2.5, 1.2, 2.6, .5, "cerca"], [1.38, -.9, 1.5, 13, .3, "lejos"], [1.55, 1.7, 1.4, 4, .3, "cerca"],
-    [1.71, 1.2, 1.6, 12.6, .3, "lejos"], [1.86, -.6, 1.3, 4.2, 2.6, "cerca"], [2.16, .2, 3.3, 12.4, 0, "remate"],
+    [.18, -2.4, 1.1, 2.4, 1.5, "cerca"], [.40, 1.6, .1, 15.4, .7, "pique"], [.50, 2.7, 1.5, 20, .15, "vidrio"], [.61, 2.2, 1.2, 17.6, 1.4, "lejos"],
+    [.80, -1.4, .1, 6.2, .6, "pique"], [.89, -2.5, 1.2, 2.6, .5, "cerca"], [1.05, .9, 1.5, 12.6, .3, "lejos"], [1.19, .6, 1.3, 4.2, 2.4, "cerca"], [1.43, .2, 3.3, 12.4, 0, "remate"],
   ];
-  const REMATE = 2.16, CHOQUE = 2.52, VUELO = CHOQUE - REMATE;
+  const REMATE = 1.43, CHOQUE = 1.7, VUELO = CHOQUE - REMATE;
   const golpes = (l) => PUNTO.filter((p) => p[5] === l || (l === "lejos" && p[5] === "remate"));
   function pelota(t) {
     if (t < PUNTO[0][0]) { const p = PUNTO[0], u = tope(t / p[0]); return [p[1], p[2] + Math.sin(u * Math.PI) * 1.1, p[3]]; }
@@ -58,7 +57,7 @@
   const halo = (x, y, r, a, color = V) => { const d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, `rgba(${color},${a})`); d.addColorStop(1, `rgba(${color},0)`); g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2); };
 
   function cancha(t, a) {
-    const ver = (n, dura = .3) => suave((t - n) / dura); // se va encendiendo de adelante hacia atrás
+    const ver = (n, dura = .24) => suave((t - n * .7) / dura); // se va encendiendo de adelante hacia atrás
     const linea = (p, q, n, al = 1, w = 2) => { const u = ver(n); if (u) neon([P(...p), P(...p.map((v, i) => entre(v, q[i], u)))], a * al, w); };
     linea([-5, 0, 0], [5, 0, 0], 0); linea([-5, 0, 0], [-5, 0, 20], .04); linea([5, 0, 0], [5, 0, 20], .04); linea([-5, 0, 20], [5, 0, 20], .2);
     linea([-5, 0, 3], [5, 0, 3], .08, .7); linea([-5, 0, 17], [5, 0, 17], .2, .7); linea([0, 0, 3], [0, 0, 17], .12, .7);
@@ -168,7 +167,7 @@
       halo(hx, hy, Math.min(W, H) * .5, a * .13);
       cancha(t, a * (t > REMATE ? 1 - .5 * tope((t - REMATE) / VUELO) : 1));
       const orden = () => paleta("lejos", t, a * tope((t - .1) / .2));
-      orden(); if (b[2] > 3) dibujarPelota(t, a); impactos(t, a); paleta("cerca", t, a * tope((t - .05) / .2) * (1 - tope((t - 2.02) / .14)));
+      orden(); if (b[2] > 3) dibujarPelota(t, a); impactos(t, a); paleta("cerca", t, a * tope((t - .05) / .2) * (1 - tope((t - REMATE + .14) / .14)));
       if (b[2] <= 3) dibujarPelota(t, a);
       if (t > REMATE) for (let i = 0; i < 26; i++) { const an = azar(i + 70) * 6.283, u = (t - REMATE) / VUELO, r0 = Math.min(W, H) * (.25 + azar(i) * .3 + u * .5); g.beginPath(); g.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r0 * 1.35, cy + Math.sin(an) * r0 * 1.35); g.lineWidth = 2; g.strokeStyle = `rgba(${V},${u * .55 * a})`; g.stroke(); }
     }
