@@ -8,6 +8,9 @@ import { idCuentaFijo } from "./consumos.js";
 /** Desde este día un turno fijo sin cobrar cuenta como deuda. Antes no se podían cobrar en el panel. */
 export const INICIO_COBRO_FIJOS = "2026-12-29";
 
+/** Lo que paga un turno fijo por fecha: su precio propio o, si no tiene, la tarifa normal de su duración. */
+export const precioFijo = (fijo, duraciones) => Number(fijo.precio) || Number(duraciones.find((d) => d.minutos === Number(fijo.duracion_min))?.precio) || 0;
+
 /** Id del cobro de un turno fijo en una fecha: siempre el mismo, así no se cobra dos veces. No es el de su cuenta de la cantina. */
 export function idCobroFijo(fijoId, fecha) {
   const id = idCuentaFijo(fijoId, fecha);

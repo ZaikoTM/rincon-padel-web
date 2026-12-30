@@ -105,7 +105,7 @@ function rendimiento(r) {
       ${fila("Turnos fijos", `${cantidad(x.fijos)}, estimado`, x.fijos)}
       ${conClases ? `${fila("<b>Todos los turnos</b>", "", x.soloTurnos)}${fila("<b>Clases</b>", plural(x.clases.cantidad, "clase", "clases"), x.clases)}` : ""}
     </tbody><tfoot>${fila("Total", "", x.total)}</tfoot></table></div>
-    <p class="cj-nota">Es lo que vale lo jugado, esté cobrado o no. Los fijos van a precio de lista. Las horas son las del turno completo, también lo que pasa de las 02:00.${conClases ? ` En las clases es lo que pagan los alumnos, y el pack se reparte por clase.${x.clases.sinCobro ? ` Hay ${plural(x.clases.sinCobro, "clase", "clases")} sin cobro anotado: suman horas, pero no entran en el “por hora”.` : ""}` : ""}${usos.length ? ` ${usos.map((t) => `${t.texto}: ${horas(t.horas)}`).join(". ")}, sin contar plata.` : ""}</p></section>`;
+    <p class="cj-nota">Es lo que vale lo jugado, esté cobrado o no. Los fijos van a su precio o a la tarifa normal. Las horas son las del turno completo, también lo que pasa de las 02:00.${conClases ? ` En las clases es lo que pagan los alumnos, y el pack se reparte por clase.${x.clases.sinCobro ? ` Hay ${plural(x.clases.sinCobro, "clase", "clases")} sin cobro anotado: suman horas, pero no entran en el “por hora”.` : ""}` : ""}${usos.length ? ` ${usos.map((t) => `${t.texto}: ${horas(t.horas)}`).join(". ")}, sin contar plata.` : ""}</p></section>`;
 }
 
 function perdidos(r) {

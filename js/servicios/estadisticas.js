@@ -6,7 +6,7 @@ import { repo } from "../datos/index.js";
 import { aISO, hoyAR, sumarDias, diaSemana, minutosDesde } from "../padel/tiempo.js";
 import { ocurrenciaFijo } from "../padel/disponibilidad.js";
 import { totalesPorForma } from "../padel/pagos.js";
-import { comoTurno, debeFijo, idCobroFijo } from "../padel/cobrosFijos.js";
+import { comoTurno, debeFijo, idCobroFijo, precioFijo } from "../padel/cobrosFijos.js";
 import { cobrosFijosEntre } from "./cobrosFijos.js";
 import { INICIO_COBROS } from "../padel/periodos.js";
 import { obtenerReglas } from "./turnos.js";
@@ -41,7 +41,6 @@ export async function calcularEstadisticas(desde, hasta) {
   // Un horario cerrado por lluvia no es cancha usada.
   const suspendidos = new Set(cancelaciones.map((c) => c.id));
   const bloqueos = todosBloqueos.filter((b) => !suspendidos.has(b.id));
-  const precio = (min) => reglas.duraciones.find((d) => d.minutos === min)?.precio || 0;
 
   const dias = [];
   for (let f = desde; f <= hasta; f = sumarDias(f, 1)) dias.push(f);
@@ -106,7 +105,7 @@ export async function calcularEstadisticas(desde, hasta) {
   }
   // Turnos fijos: lo que pagaron cada semana o, sin cobro anotado, lo que vale según la tarifa.
   const cobroFijo = new Map(cobrosFijos.map((c) => [c.id, c]));
-  const valeFijo = (fx, f) => Number(cobroFijo.get(idCobroFijo(fx.id, f))?.monto ?? precio(Number(fx.duracion_min)));
+  const valeFijo = (fx, f) => Number(cobroFijo.get(idCobroFijo(fx.id, f))?.monto ?? precioFijo(fx, reglas.duraciones));
   const cobradoFijos = cobrosFijos.reduce((s, c) => s + Number(c.monto), 0);
   let fijosCantidad = 0, fijosEstimado = 0;
   for (const f of dias) for (const fx of fijos) {

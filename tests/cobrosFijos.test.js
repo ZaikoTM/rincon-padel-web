@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comoTurno, debeFijo, idCobroFijo } from "../js/padel/cobrosFijos.js";
+import { comoTurno, debeFijo, idCobroFijo, precioFijo } from "../js/padel/cobrosFijos.js";
 import { idCuentaFijo } from "../js/padel/consumos.js";
 import { resumirCaja } from "../js/servicios/caja.js";
 import { textoSaldo } from "../js/padel/pagos.js";
@@ -40,4 +40,11 @@ test("los turnos fijos suman en la Caja: total, forma de pago, a quién transfir
 test("se puede cobrar, corregir y deshacer sin internet", () => {
   for (const accion of ["insertar", "actualizar", "borrar"]) assert.equal(R.sePuedeAnotar(accion, "fijo_cobros", cobro()), true);
   assert.ok(R.TABLAS_COPIA.includes("fijo_cobros"));
+});
+
+test("cada turno fijo paga la tarifa normal o su precio propio", () => {
+  const tarifas = [{ minutos: 90, precio: 20000 }, { minutos: 120, precio: 25000 }];
+  assert.equal(precioFijo({ duracion_min: 120 }, tarifas), 25000);
+  assert.equal(precioFijo({ duracion_min: 120, precio: 30000 }, tarifas), 30000);
+  assert.equal(precioFijo({ duracion_min: 90, precio: null }, tarifas), 20000);
 });

@@ -88,7 +88,7 @@ function montarGasto(cont, c) {
         ${(gasto.todos ? filas : filas.slice(0, MAX)).map((f) => `<tr><td>${quien(f)}</td><td>${formatoPesos(f.cancha)}</td><td>${formatoPesos(f.cantina)}</td><td><b>${formatoPesos(f.total)}</b></td></tr>`).join("")}
       </tbody><tfoot><tr><td>Total</td><td>${formatoPesos(total("cancha"))}</td><td>${formatoPesos(total("cantina"))}</td><td>${formatoPesos(total("total"))}</td></tr></tfoot></table></div>
       ${filas.length > MAX && !gasto.todos ? `<button type="button" class="btn btn--fantasma btn--chico" data-gasto-todos>Ver los ${filas.length}</button>` : ""}
-      <p class="cj-nota">${turno && jugados ? `En promedio, cada turno gasta ${formatoPesos(total("total") / jugados)}. ` : ""}Es lo consumido, esté cobrado o no. En los turnos fijos sin cobrar, la cancha va a precio de lista.${turno ? "" : " La cantina de un turno figura a nombre de quien reservó."}</p>`
+      <p class="cj-nota">${turno && jugados ? `En promedio, cada turno gasta ${formatoPesos(total("total") / jugados)}. ` : ""}Es lo consumido, esté cobrado o no. En los turnos fijos sin cobrar, la cancha va a su precio o a la tarifa normal.${turno ? "" : " La cantina de un turno figura a nombre de quien reservó."}</p>`
     : `<p class="cj-nota">No hubo turnos ni consumos en este período.</p>`}`;
   };
   cont.onclick = (e) => {

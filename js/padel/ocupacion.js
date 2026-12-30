@@ -82,7 +82,7 @@ export function resumirOcupacion(datos, { desde, hasta }, { clases = true, ahora
       marcar(o.desde, o.hasta, clase ? codigo.clases : codigo.fijos);
       if (!empezo(f, o.desde)) continue;
       if (clase) dadas.set(`f:${x.id}:${f}`, dura);
-      else { rinde.fijos.cantidad++; rinde.fijos.minutos += dura; rinde.fijos.monto += precioLista(duraciones, dura); }
+      else { rinde.fijos.cantidad++; rinde.fijos.minutos += dura; rinde.fijos.monto += Number(x.precio) || precioLista(duraciones, dura); }
     }
     for (const b of bloqueos) {
       const abierto = !suspendidos.has(b.id) && (b.etiqueta || b.torneo_id);

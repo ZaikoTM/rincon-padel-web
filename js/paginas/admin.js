@@ -27,7 +27,7 @@ import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.j
 import { FORMAS_PAGO, montoSaldo, textoSaldo, totalesPorForma } from "../padel/pagos.js";
 import { abrirCobrarFijo, abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
 import { cobrosFijosEntre } from "../servicios/cobrosFijos.js";
-import { comoTurno, debeFijo, idCobroFijo } from "../padel/cobrosFijos.js";
+import { comoTurno, debeFijo, idCobroFijo, precioFijo } from "../padel/cobrosFijos.js";
 import { pedirDestino } from "../componentes/elegirDestino.js";
 import * as Consumos from "../servicios/consumos.js";
 import { abrirCuentaConsumo, nuevaEnTorneo, resumenConsumo } from "../componentes/cuentaConsumo.js";
@@ -177,7 +177,8 @@ async function pintarAgenda(silencioso = false) {
     // Turnos fijos de jugadores: su cobro es el de esta fecha, no el de todas las semanas.
     for (const i of items) if ((i.tipo === "fijo" || i.fijo) && i.ref.tipo !== "clase") {
       i.cobro = cobrosFijos.find((c) => c.id === idCobroFijo(i.ref.id, fechaAgenda)) || null;
-      i.precio = reglas.duraciones.find((d) => d.minutos === Number(i.ref.duracion_min))?.precio || 0;
+      i.precio = precioFijo(i.ref, reglas.duraciones);
+      i.tarifas = reglas.duraciones;
     }
     items.sort((a, b) => a.desde - b.desde);
     const faltaFijos = items.reduce((s, i) => s + (i.tipo === "fijo" && i.ref.tipo !== "clase" && debeFijo(fechaAgenda, i.cobro) ? i.precio : 0), 0);
@@ -615,7 +616,7 @@ async function fijos() {
   cont.innerHTML = lista.length
     ? lista.map((f) => `<div class="item" ${f.activo ? "" : 'style="opacity:.5"'}><div class="item__principal">
         <span class="item__titulo">${DIAS_SEMANA[f.dia_semana]} ${f.hora.slice(0, 5)} · ${escapar(f.nombre)} ${f.tipo === "clase" ? '<span class="estado estado--clase">Clase</span>' : ""}</span>
-        <span class="item__sub">${duracionTexto(f.duracion_min)}${f.celular ? " · " + celularLegible(f.celular) : ""}${f.excepciones?.length ? ` · Libera: ${f.excepciones.slice(-3).join(", ")}` : ""}${f.activo ? "" : " · PAUSADO"}</span></div>
+        <span class="item__sub">${duracionTexto(f.duracion_min)}${f.tipo === "clase" ? "" : f.precio ? ` · ${formatoPesos(f.precio)}` : " · Tarifa normal"}${f.celular ? " · " + celularLegible(f.celular) : ""}${f.excepciones?.length ? ` · Libera: ${f.excepciones.slice(-3).join(", ")}` : ""}${f.activo ? "" : " · PAUSADO"}</span></div>
         <div class="item__acciones"><button class="btn btn--fantasma btn--chico" data-editar="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-borrar="${f.id}">Eliminar</button></div></div>`).join("")
     : `<div class="tarjeta vacio">Todavía no cargaste turnos fijos.</div>`;
   cont.onclick = async (e) => {
@@ -631,7 +632,7 @@ async function fijos() {
 }
 
 async function formFijo(f = {}, alGuardar = null) {
-  const profes = await C.listarProfes(true);
+  const [profes, { duraciones }] = await Promise.all([C.listarProfes(true), T.obtenerReglas()]);
   const m = modal({
     titulo: f.id ? "Editar turno fijo" : "Nuevo turno fijo",
     contenido: `<form class="form" id="f-fijo">
@@ -649,10 +650,28 @@ async function formFijo(f = {}, alGuardar = null) {
         <div class="campo"><label>Duración</label><select name="duracion_min"><option value="60" ${f.duracion_min == 60 ? "selected" : ""}>1 h (clase)</option><option value="90" ${f.duracion_min == 90 || !f.duracion_min ? "selected" : ""}>1:30 h</option><option value="120" ${f.duracion_min == 120 ? "selected" : ""}>2 h</option></select></div>
         <div class="campo"><label>Desde</label><input type="date" name="desde" value="${f.desde || hoyAR()}"></div>
       </div>
+      <div class="fila-2" id="ff-precio">
+        <div class="campo"><label for="ff-modo">Precio</label><select id="ff-modo"><option value="">Tarifa normal</option><option value="otro" ${f.precio ? "selected" : ""}>Otro precio</option></select></div>
+        <div class="campo"><label for="ff-monto">Paga por turno</label><input id="ff-monto" type="number" inputmode="numeric" min="1" step="1"></div>
+      </div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="activo" ${f.activo === false ? "" : "checked"}> Activo</label>
       <button class="btn btn--primario btn--bloque" type="submit">Guardar</button></form>`,
   });
   const form = m.nodo.querySelector("#f-fijo");
+  // Con tarifa normal se ve cuánto es según la duración; con otro precio, se escribe.
+  const modo = form.querySelector("#ff-modo"), monto = form.querySelector("#ff-monto");
+  let propio = f.precio || "";
+  const verPrecio = () => {
+    const tarifa = precioFijo({ duracion_min: form.elements.duracion_min.value }, duraciones), otro = !!modo.value;
+    form.querySelector("#ff-precio").hidden = form.elements.tipo.value !== "turno";
+    monto.disabled = !otro;
+    monto.required = otro && form.elements.tipo.value === "turno";
+    monto.value = otro ? propio || tarifa || "" : tarifa || "";
+  };
+  monto.oninput = () => { propio = monto.value; };
+  modo.onchange = () => { verPrecio(); if (modo.value) monto.select(); };
+  form.elements.duracion_min.onchange = form.elements.tipo.onchange = verPrecio;
+  verPrecio();
   form.onsubmit = (e) => {
     e.preventDefault();
     const d = datosFormulario(form);
@@ -660,7 +679,7 @@ async function formFijo(f = {}, alGuardar = null) {
     if (min % 30) return toast("La hora tiene que ser en punto o y media.", "error");
     conBoton(e.submitter, async () => {
       const [tipo, profesor_id] = String(d.tipo || "turno").split(":");
-      await T.guardarFijo({ ...f, ...d, tipo, profesor_id, celular: d.celular ? normalizarCelular(d.celular) : null, activo: !!d.activo });
+      await T.guardarFijo({ ...f, ...d, tipo, profesor_id, celular: d.celular ? normalizarCelular(d.celular) : null, activo: !!d.activo, precio: modo.value ? Number(monto.value) : null, tenia_precio: !!f.precio });
       m.cerrar();
       toast("Turno fijo guardado.");
       (alGuardar || fijos)();

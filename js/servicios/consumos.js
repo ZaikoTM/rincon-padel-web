@@ -8,7 +8,7 @@ import { ocurrenciaFijo } from "../padel/disponibilidad.js";
 import { INICIO_COBROS } from "../padel/periodos.js";
 import { claveJugador, nombreFicha } from "../padel/ranking.js";
 import { ajustarPersonas, sumarPersona, armarCuentas, idCuentaFijo, resumirCuenta } from "../padel/consumos.js";
-import { idCobroFijo } from "../padel/cobrosFijos.js";
+import { idCobroFijo, precioFijo } from "../padel/cobrosFijos.js";
 import { diaDeTurno, obtenerReglas } from "./turnos.js";
 import { listarTodo } from "./cobrosClases.js";
 
@@ -189,7 +189,6 @@ export async function turnosDePeriodo({ desde, hasta }, reservas, cobrosFijos = 
     // Si no vino, de la cancha queda solo la seña.
     return { clave: r.id, fecha, hora: minutosDesde(fecha, r.inicio), nombre: r.nombre, celular: r.celular, cancha: r.estado === "ausente" ? (r.sena_pagada ? Number(r.sena) : 0) : Number(r.precio_total) };
   }).filter((t) => t.fecha <= tope);
-  const precio = (min) => reglas.duraciones.find((d) => d.minutos === Number(min))?.precio || 0;
   const sinUsar = new Map(cobrosFijos.map((c) => [c.id, c]));
   for (let f = desde; f <= tope; f = sumarDias(f, 1)) for (const fijo of fijos) {
     if (fijo.tipo === "clase") continue;
@@ -197,7 +196,7 @@ export async function turnosDePeriodo({ desde, hasta }, reservas, cobrosFijos = 
     const cobro = sinUsar.get(idCobroFijo(fijo.id, f));
     if (!o) continue;
     if (cobro) sinUsar.delete(cobro.id);
-    filas.push({ clave: idCuentaFijo(fijo.id, f), fecha: f, hora: o.desde, nombre: fijo.nombre, celular: fijo.celular, cancha: cobro ? Number(cobro.monto) : precio(fijo.duracion_min), fijo: true, cobrado: !!cobro });
+    filas.push({ clave: idCuentaFijo(fijo.id, f), fecha: f, hora: o.desde, nombre: fijo.nombre, celular: fijo.celular, cancha: cobro ? Number(cobro.monto) : precioFijo(fijo, reglas.duraciones), fijo: true, cobrado: !!cobro });
   }
   // Cobrados que ya no están en la agenda (se borró o cambió de día el turno fijo): la plata entró igual.
   for (const c of sinUsar.values()) if (c.fecha >= desde && c.fecha <= tope) filas.push({ clave: c.fijo_id ? idCuentaFijo(c.fijo_id, c.fecha) : c.id, fecha: c.fecha, hora: c.hora, nombre: c.nombre, celular: null, cancha: Number(c.monto), fijo: true, cobrado: true });

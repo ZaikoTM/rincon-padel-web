@@ -299,6 +299,9 @@ export async function guardarFijo(fijo) {
     notas: fijo.notas || null, activo: fijo.activo !== false,
     tipo: fijo.tipo === "clase" ? "clase" : "turno", profesor_id: fijo.tipo === "clase" ? fijo.profesor_id || null : null,
   };
+  // El precio propio se toca solo si hace falta: guardar un turno fijo con la tarifa normal no depende de esa columna.
+  const precio = datos.tipo === "clase" ? null : Math.round(Number(fijo.precio)) || null;
+  if (precio || fijo.tenia_precio) datos.precio = precio;
   return fijo.id ? repo.actualizar("turnos_fijos", fijo.id, datos) : repo.insertar("turnos_fijos", { ...datos, excepciones: [] });
 }
 export const borrarFijo = (id) => repo.borrar("turnos_fijos", id);
