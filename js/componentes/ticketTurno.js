@@ -101,7 +101,7 @@ export async function dibujarTicket(r) {
   g.save(); g.setLineDash([16, 14]); g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 4;
   g.beginPath(); g.moveTo(X + M + 22, corte); g.lineTo(X + W - M - 22, corte); g.stroke(); g.restore();
 
-  const filas = t.precios, alto = 82, y0 = corte + 90 + (3 - filas.length) * 30;
+  const filas = t.precios, cuatro = filas.length > 3, alto = cuatro ? 66 : 82, y0 = corte + (cuatro ? 76 : 90 + (3 - filas.length) * 30);
   filas.forEach(([k, v], i) => {
     const ultima = i === filas.length - 1;
     texto(k, izq, y0 + i * alto, ultima ? 800 : 600, 38, ultima ? "#fff" : "#b5b5b5");

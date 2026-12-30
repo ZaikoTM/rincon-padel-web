@@ -26,10 +26,15 @@ const turno = { inicio: "2027-01-01T22:00:00.000Z", fin: "2027-01-01T23:30:00.00
 test("ticket: hora argentina, duración y saldo", () => {
   const t = datosTicket(turno);
   assert.deepEqual([t.dia, t.desde, t.hasta, t.duracion], ["Viernes 1 de enero", "19:00", "20:30", "1:30 h"]);
-  assert.deepEqual(t.precios, [["Total del turno", "$20.000"], ["Seña pagada", "$10.000"], ["A pagar en la cancha", "$10.000"]]);
+  assert.deepEqual(t.precios, [["Total del turno", "$20.000"], ["Cada uno pone (entre 4)", "$5.000"], ["Seña pagada", "$10.000"], ["A pagar en la cancha", "$10.000"]]);
 });
 test("ticket: sin seña pagada no la muestra y se debe todo", () => {
-  assert.deepEqual(datosTicket({ ...turno, sena_pagada: false }).precios, [["Total del turno", "$20.000"], ["A pagar en la cancha", "$20.000"]]);
+  assert.deepEqual(datosTicket({ ...turno, sena_pagada: false }).precios, [["Total del turno", "$20.000"], ["Cada uno pone (entre 4)", "$5.000"], ["A pagar en la cancha", "$20.000"]]);
+});
+test("ticket: cada uno pone la cuarta parte, sin centavos, y no sale si no hay precio", () => {
+  const cada = (precio_total) => datosTicket({ ...turno, precio_total }).precios.find(([k]) => k.startsWith("Cada uno"))?.[1];
+  assert.deepEqual([cada(25000), cada(15001), cada(0)], ["$6.250", "$3.751", undefined]);
+  assert.ok(textoTicket(turno, CLUB).includes("Cada uno pone (entre 4): $5.000"));
 });
 test("ticket: medianoche es 00:00", () => {
   assert.equal(datosTicket({ ...turno, inicio: "2027-01-02T03:00:00.000Z" }).desde, "00:00");

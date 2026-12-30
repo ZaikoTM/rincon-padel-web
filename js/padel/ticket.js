@@ -6,6 +6,10 @@ const ZONA = "America/Argentina/Buenos_Aires";
 const fmtDia = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, weekday: "long", day: "numeric", month: "long" });
 const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
+/** En pádel juegan 4: cuánto pone cada uno del total de la cancha, sin centavos. */
+const JUGADORES = 4;
+const cadaUno = (total) => (total > 0 ? [[`Cada uno pone (entre ${JUGADORES})`, formatoPesos(Math.ceil(total / JUGADORES))]] : []);
+
 export function datosTicket(r) {
   const total = r.precio_total || 0, sena = r.sena_pagada ? r.sena || 0 : 0;
   const dia = fmtDia.format(new Date(r.inicio)).replace(",", "");
@@ -17,7 +21,7 @@ export function datosTicket(r) {
     ...(r.tipo === "clase" ? datosClase(r) : {
       nombre: (r.nombre || "").trim(),
       quien: sena ? "Señó" : "Reservó",
-      precios: [["Total del turno", formatoPesos(total)], ...(sena ? [["Seña pagada", formatoPesos(sena)]] : []), ["A pagar en la cancha", formatoPesos(Math.max(0, total - sena))]],
+      precios: [["Total del turno", formatoPesos(total)], ...cadaUno(total), ...(sena ? [["Seña pagada", formatoPesos(sena)]] : []), ["A pagar en la cancha", formatoPesos(Math.max(0, total - sena))]],
     }),
   };
 }

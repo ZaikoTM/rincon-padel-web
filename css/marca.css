@@ -948,7 +948,6 @@ main { animation: vt-entrar .28s ease-out both; }
 .legal section { scroll-margin-top: 90px; }
 .legal p, .legal li { line-height: 1.65; color: #d6d6d6; }
 .legal ul { padding-left: 20px; display: grid; gap: 6px; }
-.legal__borrador { border: 1px dashed #8a6d1d; background: rgba(255, 190, 40, .08); color: #ffd36b; padding: 10px 14px; border-radius: 12px; font-size: .88rem; }
 .legal__indice { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
 .legal__indice a { font-size: .82rem; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--borde); color: var(--texto); text-decoration: none; }
 .legal__indice a:hover { border-color: var(--verde); color: var(--verde); }
