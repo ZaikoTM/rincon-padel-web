@@ -31,10 +31,10 @@
 
   // El punto, golpe por golpe: [segundo, x, y, z, comba hasta el próximo, qué pasa ahí]
   const PUNTO = [
-    [.18, -2.4, 1.1, 2.4, 1.5, "cerca"], [.40, 1.6, .1, 15.4, .7, "pique"], [.50, 2.7, 1.5, 20, .15, "vidrio"], [.61, 2.2, 1.2, 17.6, 1.4, "lejos"],
-    [.80, -1.4, .1, 6.2, .6, "pique"], [.89, -2.5, 1.2, 2.6, .5, "cerca"], [1.05, .9, 1.5, 12.6, .3, "lejos"], [1.19, .6, 1.3, 4.2, 2.4, "cerca"], [1.43, .2, 3.3, 12.4, 0, "remate"],
+    [.12, -2.4, 1.1, 2.4, 1.3, "cerca"], [.36, 2.7, 1.5, 20, .15, "vidrio"], [.45, 2.2, 1.2, 17.6, 1, "lejos"],
+    [.66, .6, 1.3, 4.2, 2.2, "cerca"], [.87, .2, 3.3, 12.4, 0, "remate"],
   ];
-  const REMATE = 1.43, CHOQUE = 1.7, VUELO = CHOQUE - REMATE;
+  const REMATE = .87, CHOQUE = 1.09, VUELO = CHOQUE - REMATE;
   const golpes = (l) => PUNTO.filter((p) => p[5] === l || (l === "lejos" && p[5] === "remate"));
   function pelota(t) {
     if (t < PUNTO[0][0]) { const p = PUNTO[0], u = tope(t / p[0]); return [p[1], p[2] + Math.sin(u * Math.PI) * 1.1, p[3]]; }
@@ -57,7 +57,7 @@
   const halo = (x, y, r, a, color = V) => { const d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, `rgba(${color},${a})`); d.addColorStop(1, `rgba(${color},0)`); g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2); };
 
   function cancha(t, a) {
-    const ver = (n, dura = .24) => suave((t - n * .7) / dura); // se va encendiendo de adelante hacia atrás
+    const ver = (n, dura = .2) => suave((t - n * .45) / dura); // se va encendiendo de adelante hacia atrás
     const linea = (p, q, n, al = 1, w = 2) => { const u = ver(n); if (u) neon([P(...p), P(...p.map((v, i) => entre(v, q[i], u)))], a * al, w); };
     linea([-5, 0, 0], [5, 0, 0], 0); linea([-5, 0, 0], [-5, 0, 20], .04); linea([5, 0, 0], [5, 0, 20], .04); linea([-5, 0, 20], [5, 0, 20], .2);
     linea([-5, 0, 3], [5, 0, 3], .08, .7); linea([-5, 0, 17], [5, 0, 17], .2, .7); linea([0, 0, 3], [0, 0, 17], .12, .7);
@@ -144,11 +144,11 @@
     [[0, .7, 5], [.07, .8, 3], [.16, .9, 2]].forEach(([n, dura, w]) => { const u = (d - n) / dura; if (u > 0 && u < 1) { g.beginPath(); g.arc(cx, cy, R * .6 + lado * .62 * suave(u), 0, 7); g.lineWidth = w * (1 - u) * 2; g.strokeStyle = `rgba(${V},${(1 - u) * .9})`; g.stroke(); } });
     chispas(cx, cy, d, 90, Math.min(W, H) * .62, 400, 1.05);
     // Cartel de neón: el tubo se dibuja, parpadea y queda prendido
-    const titila = d < .16 ? .25 : d < .21 ? 1 : d < .27 ? .2 : d < .33 ? .95 : d < .38 ? .4 : 1, u = suave(d / .34);
+    const titila = d < .08 ? .3 : d < .12 ? 1 : d < .18 ? .25 : 1, u = suave(d / .22);
     for (const s of [0, Math.PI]) { g.beginPath(); g.arc(cx, cy, R * 1.09, -1.57 + s, -1.57 + s + Math.PI * u); for (const [w, b] of [[22, .1], [11, .22], [4, 1]]) { g.lineWidth = w; g.strokeStyle = `rgba(${b === 1 ? CLARO : V},${b * titila})`; g.stroke(); } }
     const s = 1 + .22 * Math.exp(-d * 7) * Math.cos(d * 17);
-    logo.style.opacity = d < .1 ? 0 : titila; logo.style.transform = `scale(${s})`;
-    const v = suave((d - .42) / .3); texto.style.opacity = v; texto.style.transform = `translateY(${(1 - v) * 12}px)`;
+    logo.style.opacity = d < .04 ? 0 : titila; logo.style.transform = `scale(${s})`;
+    const v = suave((d - .22) / .2); texto.style.opacity = v; texto.style.transform = `translateY(${(1 - v) * 12}px)`;
   }
 
   function cuadro(t) {
@@ -166,8 +166,8 @@
       const b = pelota(t), [hx, hy] = P(b[0], b[1], b[2]);
       halo(hx, hy, Math.min(W, H) * .5, a * .13);
       cancha(t, a * (t > REMATE ? 1 - .5 * tope((t - REMATE) / VUELO) : 1));
-      const orden = () => paleta("lejos", t, a * tope((t - .1) / .2));
-      orden(); if (b[2] > 3) dibujarPelota(t, a); impactos(t, a); paleta("cerca", t, a * tope((t - .05) / .2) * (1 - tope((t - REMATE + .14) / .14)));
+      const orden = () => paleta("lejos", t, a * tope((t - .05) / .15));
+      orden(); if (b[2] > 3) dibujarPelota(t, a); impactos(t, a); paleta("cerca", t, a * tope(t / .1) * (1 - tope((t - REMATE + .14) / .14)));
       if (b[2] <= 3) dibujarPelota(t, a);
       if (t > REMATE) for (let i = 0; i < 26; i++) { const an = azar(i + 70) * 6.283, u = (t - REMATE) / VUELO, r0 = Math.min(W, H) * (.25 + azar(i) * .3 + u * .5); g.beginPath(); g.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r0 * 1.35, cy + Math.sin(an) * r0 * 1.35); g.lineWidth = 2; g.strokeStyle = `rgba(${V},${u * .55 * a})`; g.stroke(); }
     }

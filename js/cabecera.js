@@ -25,9 +25,7 @@
     document.body.prepend(e);
     const salir = () => { if (e.classList.contains("entrada--sale")) return; e.classList.add("entrada--sale"); setTimeout(() => e.remove(), 360); };
     e.addEventListener("click", salir); // un toque la saltea
-    const fin = setTimeout(salir, 1600); // si no llega a bajar, se ve el logo un momento y listo
-    e.addEventListener("viva", () => clearTimeout(fin));
-    setTimeout(salir, 2540); // contado desde que aparece: con la salida, menos de 3 segundos, el máximo que quiere Estanislao
+    setTimeout(salir, 1600); // contado desde que aparece: con la salida, 2 segundos en total, lo que pidió Estanislao
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const s = document.createElement("script");
     s.src = "/js/entrada.js";
