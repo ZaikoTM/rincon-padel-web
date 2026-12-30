@@ -18,7 +18,7 @@ import { montarMapa } from "../componentes/mapa.js";
 import { htmlSinTorneos } from "../componentes/sinTorneos.js";
 import { htmlPeloteo, picarEnHorarios } from "../componentes/pelota.js";
 
-// Peloteo siempre a la vista, arriba de "Elegí el horario".
+// Peloteo siempre a la vista, debajo de Próximos torneos.
 $("#peloteo-inicio").innerHTML = htmlPeloteo("", { espera: false, fijo: true });
 
 

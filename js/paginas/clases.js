@@ -245,6 +245,7 @@ async function abrirReserva(profe, clase) {
     if (!fotos.length) return;
     nodo.querySelector(".carrusel__pista").insertAdjacentHTML("beforeend", fotos.map((f) => `
       <figure class="carrusel__slide" aria-roledescription="foto">
+        <img class="carrusel__fondo" src="${escapar(f.url)}" alt="" aria-hidden="true" loading="lazy">
         <img src="${escapar(f.url)}" alt="${escapar(f.pie || "Clases en Rincón Pádel")}" loading="lazy" width="1600" height="900">
         ${f.pie ? `<figcaption>${escapar(f.pie)}</figcaption>` : ""}
       </figure>`).join(""));

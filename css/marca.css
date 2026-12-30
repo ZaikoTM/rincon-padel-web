@@ -2909,7 +2909,13 @@ main.contenedor > p, main.contenedor > section > p, .faq__resp p { max-width: 80
 .precios-clases .cl-paso { margin-bottom: 12px; }
 .ticket__precios dd { white-space: nowrap; }
 @media (max-width: 359px) { .ticket__sello { right: 8px; padding: 3px 5px; font-size: .58rem; } .ticket__precios div:last-child dd { font-size: 1.2rem; } }
-@media (min-width: 900px) { #carrusel-clases .carrusel__slide--fija img { object-position: 50% 18%; } }
+/* Fotos de clases: en PC se ve la foto entera (antes cortaba las caras) y los costados se llenan con la misma foto desenfocada */
+#carrusel-clases .carrusel__fondo { display: none; }
+@media (min-width: 900px) {
+  #carrusel-clases .carrusel__slide { overflow: hidden; }
+  #carrusel-clases .carrusel__slide img { position: relative; aspect-ratio: auto; height: clamp(480px, 42vw, 580px); max-height: none; object-fit: contain; object-position: center; }
+  #carrusel-clases .carrusel__slide .carrusel__fondo { display: block; position: absolute; inset: 0; height: 100%; object-fit: cover; filter: blur(26px) brightness(.45); transform: scale(1.12); }
+}
 @media (min-width: 960px) { #horarios-clase .horarios--franjas { grid-template-columns: repeat(var(--columnas), minmax(0, 1fr)); } }
 /* Estado del cobro de una clase */
 .btn-cobro { min-width: 7.6rem; border: 1px solid #4a4a4a; background: transparent; color: var(--texto-suave); text-transform: none; }
@@ -2921,7 +2927,7 @@ main.contenedor > p, main.contenedor > section > p, .faq__resp p { max-width: 80
 /* ---------- Animaciones que se ven siempre, no solo al cargar (pedido 30/12). .en-vista la pone js/animaciones.js ---------- */
 .peloteo--fijo { min-height: 0; padding: 0; background: none; }
 .peloteo--fijo:not(.en-vista) * { animation-play-state: paused; }
-.inicio__peloteo { max-width: 420px; margin: 0 auto 14px; min-height: 150px; }
+.inicio__peloteo { max-width: 420px; margin: 22px auto 0; min-height: 150px; }
 @keyframes bola-pasea {
   0%, 26%, 100% { transform: none; }
   5%, 18% { transform: translate(-13px, -15px); } 9%, 14% { transform: translate(-26px, 0) scale(1.3, .75); } 22% { transform: translate(-7px, -11px); }
