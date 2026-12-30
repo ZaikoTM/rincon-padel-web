@@ -6,15 +6,15 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v86";
+const VERSION = "rp-v87";
 const ESPERA = 2500; // más que esto y se usa la copia
 
 /* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
 const PANEL = [
+  "/admin.html",
   "/assets/fuentes/iconos.woff2",
   "/assets/fuentes/inter.woff2",
   "/assets/fuentes/montserrat.woff2",
-  "/admin.html",
   "/css/base.css",
   "/css/componentes.css",
   "/css/marca.css",
@@ -39,6 +39,7 @@ const PANEL = [
   "/js/componentes/compartirReservas.js",
   "/js/componentes/contornoFoto.js",
   "/js/componentes/cuentaConsumo.js",
+  "/js/componentes/ejercicio.js",
   "/js/componentes/elegirDestino.js",
   "/js/componentes/elegirPago.js",
   "/js/componentes/estadoSinc.js",
@@ -82,6 +83,7 @@ const PANEL = [
   "/js/padel/cobrosFijos.js",
   "/js/padel/consumos.js",
   "/js/padel/disponibilidad.js",
+  "/js/padel/ejercicios.js",
   "/js/padel/fixture.js",
   "/js/padel/flyerHorariosClases.js",
   "/js/padel/flyerTurnos.js",
@@ -135,6 +137,7 @@ const PANEL = [
   "/js/servicios/consumos.js",
   "/js/servicios/destinos.js",
   "/js/servicios/disponibles.js",
+  "/js/servicios/ejercicios.js",
   "/js/servicios/estadisticas.js",
   "/js/servicios/eventos.js",
   "/js/servicios/fotosClases.js",

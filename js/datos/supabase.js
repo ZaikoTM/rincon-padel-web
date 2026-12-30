@@ -232,5 +232,13 @@ export const servidor = {
   },
   async bajarFotoPrivada(ruta) { return chequear(await sb().storage.from("alumnos").download(ruta)); },
   async borrarFotoPrivada(ruta) { chequear(await sb().storage.from("alumnos").remove([ruta])); },
+  /** Videos de ejercicios: depósito privado "ejercicios" (solo admin), igual que las fotos de alumnos. */
+  async subirVideoPrivado(blob, extension) {
+    const ruta = `${crypto.randomUUID()}.${extension}`;
+    chequear(await sb().storage.from("ejercicios").upload(ruta, blob, { contentType: blob.type, upsert: false, cacheControl: "0" }));
+    return ruta;
+  },
+  async bajarVideoPrivado(ruta) { return chequear(await sb().storage.from("ejercicios").download(ruta)); },
+  async borrarVideoPrivado(ruta) { chequear(await sb().storage.from("ejercicios").remove([ruta])); },
   async reiniciarDemo() {},
 };

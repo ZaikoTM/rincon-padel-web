@@ -551,6 +551,9 @@ export const servidor = {
   async subirFotoPrivada(blob) { return this.subirImagen(blob); },
   async bajarFotoPrivada(ruta) { return (await fetch(ruta)).blob(); },
   async borrarFotoPrivada() {},
+  async subirVideoPrivado(blob) { return this.subirImagen(blob); },
+  async bajarVideoPrivado(ruta) { return (await fetch(ruta)).blob(); },
+  async borrarVideoPrivado() {},
 
   async reiniciarDemo() {
     localStorage.removeItem(CLAVE);

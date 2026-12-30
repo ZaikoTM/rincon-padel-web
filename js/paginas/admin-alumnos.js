@@ -14,12 +14,15 @@ import { listarClasesFijas } from "../servicios/clases.js";
 import { motivosDeReservas } from "../servicios/cancelaciones.js";
 import { abrirMotivo, claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
 import { abrirFoto, avatarAlumno, pintarFotos } from "../componentes/fotoAlumno.js";
+import { DIFICULTAD, PUBLICOS, filtrarEjercicios, paraQuien } from "../padel/ejercicios.js";
+import { listarEjercicios } from "../servicios/ejercicios.js";
+import { bloqueCierre, elegirEjercicios, escucharCierre, filasEjercicios, formEjercicio, leerCierre, verCierre, verEjercicio } from "../componentes/ejercicio.js";
 import { claveClase } from "../padel/cobrosClases.js";
 import { abrirCobroClase, bloqueCobrosAlumno, bloqueCobrosGrupo, escucharCobros, resumenCobroClase } from "../componentes/cobroClase.js";
 
 const WSP = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3Z"/></svg>`;
 
-const st = { vista: "alumnos", buscar: "", alumnos: [], grupos: [], miembros: [], categorias: [], planes: [], semanas: [], clases: [], fijas: [] };
+const st = { vista: "alumnos", buscar: "", alumnos: [], grupos: [], miembros: [], categorias: [], planes: [], semanas: [], clases: [], fijas: [], ejercicios: [], filtro: {} };
 let panelRef = null;
 
 const fechaLarga = (f) => new Date(f + "T12:00:00-03:00").toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" });
@@ -42,14 +45,15 @@ export async function pestañaAlumnos(panel) {
 }
 
 async function recargar() {
-  const [alumnos, grupos, miembros, categorias, planes, semanas, clases, fijas] = await Promise.all([
+  const [alumnos, grupos, miembros, categorias, planes, semanas, clases, fijas, ejercicios] = await Promise.all([
     A.listarAlumnos(), A.listarGrupos(), A.listarMiembros(), listarCategorias().catch(() => []),
     import("../datos/index.js").then(({ repo }) => repo.listar("alumno_planes")),
     import("../datos/index.js").then(({ repo }) => repo.listar("alumno_semanas")),
     import("../datos/index.js").then(({ repo }) => repo.listar("reservas", { eq: { tipo: "clase" }, gte: { inicio: new Date(Date.now() - 864e5).toISOString() }, orden: "inicio" })),
     listarClasesFijas().catch(() => []),
+    listarEjercicios().catch((e) => { console.warn("[ejercicios]", e); return []; }), // la ficha se ve igual sin ellos
   ]);
-  Object.assign(st, { alumnos, grupos, miembros, categorias: categorias.map((c) => c.codigo), planes, semanas, fijas });
+  Object.assign(st, { alumnos, grupos, miembros, categorias: categorias.map((c) => c.codigo), planes, semanas, fijas, ejercicios });
   const deFijas = [...alumnos.map((a) => ({ alumno_id: a.id })), ...grupos.map((g) => ({ grupo_id: g.id }))].flatMap((d) => (fijas.length ? A.semanasDeFijas(d, st) : []));
   st.clases = [...clases, ...deFijas.filter((r) => new Date(r.inicio) > new Date())].filter((r) => r.estado === "confirmada").sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
 }
@@ -82,13 +86,28 @@ function tarjeta(dueno, fila, titulo, sub, extra = "") {
   </button>`;
 }
 
+/** La biblioteca: cada ejercicio se carga una vez y se usa en las clases de cualquier alumno o grupo. */
+function listaEjercicios(q) {
+  const golpe = (e) => A.GOLPES.find(([k]) => k === e.golpe)?.[1] || "Varios golpes";
+  const chips = (k, ops) => `<div class="chips">${ops.map(([v, x]) => `<button type="button" class="chip-btn" data-filtro="${k}" data-valor="${v}" aria-pressed="${(st.filtro[k] || "") === v}">${x}</button>`).join("")}</div>`;
+  const lista = filtrarEjercicios(st.ejercicios, st.filtro).filter((e) => !q || `${e.nombre} ${golpe(e)}`.toLowerCase().includes(q));
+  return `<div class="ej-filtros">${chips("publico", [["", "Todos"], ...Object.entries(PUBLICOS)])}${chips("nivel", [["", "Todos los niveles"], ...DIFICULTAD.map((x) => [x, x])])}</div>
+    <button type="button" class="btn btn--secundario btn--chico ej-nuevo" data-ejercicio-nuevo>+ Ejercicio</button>
+    ${lista.length ? `<div class="ej-filas">${lista.map((e) => `<button type="button" class="ej-fila" data-ejercicio="${escapar(e.id)}"><span><b>${escapar(e.nombre)}</b><small>${escapar([paraQuien(e), golpe(e)].filter(Boolean).join(" · "))}${e.video_url || e.video_archivo ? " · con video" : ""}</small></span><span class="ej-fila__ir">Cómo hacerlo ›</span></button>`).join("")}</div>`
+      : `<div class="tarjeta vacio al-vacio"><strong>${st.ejercicios.length ? "No hay ejercicios con ese filtro" : "Todavía no hay ejercicios"}</strong><span class="texto-suave">Cargá qué hacés, cómo lo explicás, qué corregir, un dibujo y un video. Después lo elegís en cualquier clase.</span></div>`}`;
+}
+function abrirEjercicio(b, alCambiar, mano) {
+  const ej = st.ejercicios.find((x) => x.id === b.dataset.ejercicio);
+  if (ej) verEjercicio(ej, { sub: b.dataset.detalle, golpes: A.GOLPES, mano: mano || "diestro", alCambiar });
+}
+
 function lista() {
   const q = st.buscar.trim().toLowerCase();
   const alumnos = st.alumnos.filter((a) => !q || `${A.nombreAlumno(a)} ${a.celular || ""} ${a.categoria || ""}`.toLowerCase().includes(q));
   const grupos = st.grupos.filter((g) => !q || g.nombre.toLowerCase().includes(q));
   const activos = alumnos.filter((a) => a.activo !== false), inactivos = alumnos.filter((a) => a.activo === false);
   const gruposDe = (id) => st.miembros.filter((m) => m.alumno_id === id).map((m) => st.grupos.find((g) => g.id === m.grupo_id)?.nombre).filter(Boolean);
-  const subAlumno = (a) => [a.categoria ? nombreLargo(a.categoria) : "", a.nivel || "", a.celular ? celularLegible(a.celular) : "", ...gruposDe(a.id)].filter(Boolean).map(escapar).join(" · ") || "Sin datos";
+  const subAlumno = (a) => [a.categoria ? nombreLargo(a.categoria) : "", a.nivel || "", a.mano === "zurdo" ? "Zurdo" : "", a.celular ? celularLegible(a.celular) : "", ...gruposDe(a.id)].filter(Boolean).map(escapar).join(" · ") || "Sin datos";
   panelRef.innerHTML = `
     <section class="al">
       <div class="al-cabecera">
@@ -105,11 +124,12 @@ function lista() {
         <div class="segmentado" id="al-vista">
           <button type="button" data-v="alumnos" aria-pressed="${st.vista === "alumnos"}">Alumnos (${st.alumnos.length})</button>
           <button type="button" data-v="grupos" aria-pressed="${st.vista === "grupos"}">Grupos (${st.grupos.length})</button>
+          <button type="button" data-v="ejercicios" aria-pressed="${st.vista === "ejercicios"}">Ejercicios (${st.ejercicios.length})</button>
         </div>
         <div class="campo" style="margin:0"><input type="search" id="al-buscar" placeholder="Buscar por nombre, celular o categoría…" value="${escapar(st.buscar)}" aria-label="Buscar alumno"></div>
       </div>
       <div class="al-lista">
-      ${st.vista === "alumnos"
+      ${st.vista === "ejercicios" ? listaEjercicios(q) : st.vista === "alumnos"
         ? (activos.map((a) => tarjeta({ alumno_id: a.id }, a, A.nombreAlumno(a), subAlumno(a))).join("") ||
             `<div class="tarjeta vacio al-vacio"><span aria-hidden="true">🎾</span><strong>${q ? "No hay alumnos con ese nombre" : "Todavía no cargaste alumnos"}</strong><span class="texto-suave">Cargá cada alumno con su nombre, celular y categoría. Después le armás un plan y anotás qué trabajan cada semana.</span></div>`) +
           (inactivos.length ? `<details class="al-inactivos"><summary>Alumnos que ya no vienen (${inactivos.length})</summary>${inactivos.map((a) => tarjeta({ alumno_id: a.id }, a, A.nombreAlumno(a), subAlumno(a))).join("")}</details>` : "")
@@ -127,6 +147,12 @@ function lista() {
   const input = $("#al-buscar");
   input.oninput = () => { st.buscar = input.value; const pos = input.selectionStart; lista(); const n = $("#al-buscar"); n.focus(); n.setSelectionRange(pos, pos); };
   panelRef.querySelector(".al-lista").onclick = (e) => {
+    const deLista = async () => { await recargar(); lista(); };
+    const chip = e.target.closest("[data-filtro]");
+    if (chip) { st.filtro[chip.dataset.filtro] = chip.dataset.valor; return lista(); }
+    if (e.target.closest("[data-ejercicio-nuevo]")) return formEjercicio({}, { golpes: A.GOLPES, alGuardar: deLista });
+    const ej = e.target.closest("[data-ejercicio]");
+    if (ej) return abrirEjercicio(ej, deLista);
     const b = e.target.closest("[data-alumno],[data-grupo]");
     if (!b) return;
     ficha(b.dataset.alumno ? { alumno_id: b.dataset.alumno } : { grupo_id: b.dataset.grupo });
@@ -147,6 +173,7 @@ function formAlumno(a = {}, alGuardar) {
         <div class="campo"><label>Categoría</label><select name="categoria"><option value="">Sin categoría</option>${st.categorias.map((c) => `<option value="${escapar(c)}" ${c === a.categoria ? "selected" : ""}>${escapar(nombreLargo(c))}</option>`).join("")}</select></div>
       </div>
       <div class="campo"><label>Nivel</label><div class="segmentado" id="fa-nivel">${A.NIVELES.map((n) => `<button type="button" data-n="${n}" aria-pressed="${n === a.nivel}">${n}</button>`).join("")}</div></div>
+      <div class="campo"><label>Juega con</label><div class="segmentado" id="fa-mano">${[["diestro", "Derecha"], ["zurdo", "Zurda"]].map(([k, x]) => `<button type="button" data-m="${k}" aria-pressed="${k === a.mano}">${x}</button>`).join("")}</div></div>
       ${st.grupos.length ? `<div class="campo"><label>Grupos</label><div class="chips">${st.grupos.map((g) => `<label class="chip-check"><input type="checkbox" name="grupo" value="${g.id}" ${a.id && st.miembros.some((x) => x.alumno_id === a.id && x.grupo_id === g.id) ? "checked" : ""}> ${escapar(g.nombre)}</label>`).join("")}</div></div>` : ""}
       <div class="campo"><label>Objetivo general</label><textarea name="objetivo" rows="2" placeholder="Ej. Pasar a 6ª, mejorar la defensa">${escapar(a.objetivo || "")}</textarea></div>
       <div class="campo"><label>Notas privadas</label><textarea name="notas" rows="2" placeholder="Lesiones, horarios que puede, etc.">${escapar(a.notas || "")}</textarea></div>
@@ -162,6 +189,13 @@ function formAlumno(a = {}, alGuardar) {
     nivel = nivel === b.dataset.n ? null : b.dataset.n;
     m.nodo.querySelectorAll("#fa-nivel [data-n]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.n === nivel));
   };
+  let mano = a.mano || null;
+  m.nodo.querySelector("#fa-mano").onclick = (e) => {
+    const b = e.target.closest("[data-m]");
+    if (!b) return;
+    mano = mano === b.dataset.m ? null : b.dataset.m;
+    m.nodo.querySelectorAll("#fa-mano [data-m]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.m === mano));
+  };
   f.nombre.focus();
   f.onsubmit = (e) => {
     e.preventDefault();
@@ -170,7 +204,7 @@ function formAlumno(a = {}, alGuardar) {
     if (d.celular && !cel) return toast("Revisá el celular: característica sin 0 y número sin 15.", "error");
     const elegidos = [...f.querySelectorAll('input[name="grupo"]:checked')].map((x) => x.value);
     conBoton(e.submitter, async () => {
-      const g = await A.guardarAlumno({ ...a, ...d, celular: cel, nivel, activo: a.id ? !!f.activo?.checked : true });
+      const g = await A.guardarAlumno({ ...a, ...d, celular: cel, nivel, mano, activo: a.id ? !!f.activo?.checked : true });
       for (const gr of st.grupos) {
         const esta = st.miembros.some((x) => x.alumno_id === g.id && x.grupo_id === gr.id);
         if (elegidos.includes(gr.id) && !esta) await A.sumarAlGrupo(gr.id, g.id);
@@ -269,23 +303,43 @@ function formSemana(dueno, planes, s = {}, alGuardar) {
   const activo = planes.find((p) => p.estado === "activo");
   const m = modal({
     titulo: s.id ? "Editar semana" : "Semana de trabajo",
-    contenido: `<form class="form" id="f-semana">
-      <div class="fila-2">
-        <div class="campo"><label>Semana</label><input type="date" name="semana" value="${s.semana || A.lunesDe()}"><small class="texto-suave" id="fs-txt"></small></div>
-        ${planes.length ? `<div class="campo"><label>Plan</label><select name="plan_id"><option value="">Sin plan</option>${planes.map((p) => `<option value="${p.id}" ${(s.plan_id || activo?.id) === p.id ? "selected" : ""}>${escapar(p.titulo)}</option>`).join("")}</select></div>` : ""}
-      </div>
-      <div class="campo"><label>🎯 Qué vamos a trabajar</label><textarea name="trabajar" rows="3" placeholder="Ej. Bandeja cruzada, salida de pared de revés y juego de red">${escapar(s.trabajar || "")}</textarea></div>
-      <div class="campo"><label>📝 Cómo le fue <small class="texto-suave">(se puede completar después de la clase)</small></label><textarea name="hecho" rows="3" placeholder="Qué salió bien, qué hay que repetir">${escapar(s.hecho || "")}</textarea></div>
-      <details class="al-eval" ${Object.keys(evaluacion).length ? "open" : ""}><summary>📈 Evaluar golpes (1 a 10, opcional)</summary>
-        <div class="al-eval__grilla">${A.GOLPES.map(([k, n]) => `<label class="al-eval__fila"><span>${escapar(n)}</span>
-          <input type="range" min="0" max="10" step="1" data-g="${k}" value="${evaluacion[k] ?? 0}" aria-label="${escapar(n)}">
-          <b data-v="${k}">${evaluacion[k] ?? "—"}</b></label>`).join("")}</div>
-        <p class="texto-suave" style="font-size:.8rem;margin:6px 0 0">Dejá en 0 los golpes que no evaluaste.</p>
-      </details>
-      <button class="btn btn--primario btn--bloque" type="submit">Guardar semana</button>
+    contenido: `<form class="form fs" id="f-semana">
+      <div class="fs-pasos" role="group" aria-label="Pasos">${["Qué trabajamos", "Ejercicios", "La clase"].map((x, i) => `<button type="button" data-paso="${i}"><b>${i + 1}</b>${x}</button>`).join("")}</div>
+      <section data-parte="0">
+        <div class="fila-2">
+          <div class="campo"><label>Semana</label><input type="date" name="semana" value="${s.semana || A.lunesDe()}"><small class="texto-suave" id="fs-txt"></small></div>
+          ${planes.length ? `<div class="campo"><label>Plan</label><select name="plan_id"><option value="">Sin plan</option>${planes.map((p) => `<option value="${p.id}" ${(s.plan_id || activo?.id) === p.id ? "selected" : ""}>${escapar(p.titulo)}</option>`).join("")}</select></div>` : ""}
+        </div>
+        <div class="campo"><label>🎯 Qué vamos a trabajar</label><textarea name="trabajar" rows="7" placeholder="Ej. Bandeja cruzada, salida de pared de revés y juego de red">${escapar(s.trabajar || "")}</textarea></div>
+      </section>
+      <section data-parte="1"><p class="texto-suave fs-ayuda">Tocá ✓ si lo hicieron o ✕ si no. El puntaje y el comentario son opcionales.</p><div id="fs-ejercicios" class="ej-elegir"></div></section>
+      <section data-parte="2">
+        ${bloqueCierre(s.cierre, !!dueno.grupo_id)}
+        <div class="campo"><label>📝 Cómo le fue <small class="texto-suave">(tus notas)</small></label><textarea name="hecho" rows="3" placeholder="Qué salió bien, qué hay que repetir">${escapar(s.hecho || "")}</textarea></div>
+        <details class="al-eval" ${Object.keys(evaluacion).length ? "open" : ""}><summary>📈 Evaluar golpes (1 a 10, opcional)</summary>
+          <div class="al-eval__grilla">${A.GOLPES.map(([k, n]) => `<label class="al-eval__fila"><span>${escapar(n)}</span>
+            <input type="range" min="0" max="10" step="1" data-g="${k}" value="${evaluacion[k] ?? 0}" aria-label="${escapar(n)}">
+            <b data-v="${k}">${evaluacion[k] ?? "—"}</b></label>`).join("")}</div>
+          <p class="texto-suave" style="font-size:.8rem;margin:6px 0 0">Dejá en 0 los golpes que no evaluaste.</p>
+        </details>
+      </section>
+      <div class="fs-pie"><button class="btn btn--secundario" type="button" data-siguiente>Siguiente</button><button class="btn btn--primario" type="submit">Guardar</button></div>
     </form>`,
   });
   const f = m.nodo.querySelector("#f-semana");
+  const elegidos = elegirEjercicios(m.nodo.querySelector("#fs-ejercicios"), s.ejercicios, st.ejercicios, { dada: true });
+  escucharCierre(m.nodo.querySelector(".ej-cierre"));
+  let paso = 0;
+  const irA = (n) => {
+    paso = n;
+    f.querySelectorAll("[data-parte]").forEach((x) => { x.hidden = Number(x.dataset.parte) !== n; });
+    f.querySelectorAll("[data-paso]").forEach((x) => x.setAttribute("aria-pressed", Number(x.dataset.paso) === n));
+    f.querySelector("[data-siguiente]").hidden = n === 2;
+    m.nodo.scrollTop = 0;
+  };
+  f.querySelector(".fs-pasos").onclick = (e) => { const b = e.target.closest("[data-paso]"); if (b) irA(Number(b.dataset.paso)); };
+  f.querySelector("[data-siguiente]").onclick = () => irA(paso + 1);
+  irA(s.ejercicios?.length ? 1 : 0); // si la clase ya tiene ejercicios, se va directo a marcarlos
   const txt = () => { m.nodo.querySelector("#fs-txt").textContent = f.semana.value ? semanaTxt(A.lunesDe(f.semana.value)) : ""; };
   f.semana.oninput = txt; txt();
   m.nodo.querySelector(".al-eval__grilla").oninput = (e) => {
@@ -299,7 +353,7 @@ function formSemana(dueno, planes, s = {}, alGuardar) {
     e.preventDefault();
     const d = datosFormulario(f);
     conBoton(e.submitter, async () => {
-      await A.guardarSemana(dueno, { ...s, ...d, evaluacion });
+      await A.guardarSemana(dueno, { ...s, ...d, evaluacion, ejercicios: elegidos(), cierre: leerCierre(d) });
       m.cerrar();
       toast("Semana guardada.");
       alGuardar();
@@ -314,15 +368,17 @@ function formClasePrevista(plan, i, alGuardar) {
     titulo: i == null ? "Próxima clase" : "Editar clase",
     contenido: `<form class="form" id="f-prevista">
       <div class="campo"><label>Título</label><input name="titulo" required autocomplete="off" placeholder="Ej. Clase 3: revés y rulo" value="${escapar(c.titulo || "")}"></div>
+      <div class="campo"><label>Ejercicios</label><div id="fp-ejercicios" class="ej-elegir"></div></div>
       <div class="campo"><label>Qué vamos a hacer</label><textarea name="trabajar" rows="10" placeholder="Entrada en calor, bloques y cierre">${escapar(c.trabajar || "")}</textarea></div>
       <button class="btn btn--primario btn--bloque" type="submit">Guardar clase</button>
     </form>`,
   });
   const f = m.nodo.querySelector("#f-prevista");
+  const elegidos = elegirEjercicios(m.nodo.querySelector("#fp-ejercicios"), c.ejercicios, st.ejercicios);
   f.onsubmit = (e) => {
     e.preventDefault();
     conBoton(e.submitter, async () => {
-      await A.actualizarPlan(plan.id, { clases: A.conClasePrevista(clases, datosFormulario(f), i) });
+      await A.actualizarPlan(plan.id, { clases: A.conClasePrevista(clases, { ...datosFormulario(f), ejercicios: elegidos() }, i) });
       m.cerrar();
       toast("Clase guardada.");
       alGuardar();
@@ -335,7 +391,8 @@ function bloquePrevistas(plan) {
   return `<div class="al-previstas">
     <div class="al-previstas__tit"><h4>🎾 Próximas clases <small class="texto-suave">(sin fecha)</small></h4><button type="button" class="enlace-suave" data-prevista-nueva>+ Clase</button></div>
     ${clases.map((c, i) => `<details class="al-prevista"${i ? "" : " open"}><summary>${escapar(c.titulo)}</summary>
-      ${c.trabajar ? `<p>${escapar(c.trabajar)}</p>` : ""}
+      ${filasEjercicios(c, st.ejercicios)}
+      ${c.trabajar ? (filasEjercicios(c, st.ejercicios) ? `<details class="ej-escrito"><summary>Ver la clase escrita</summary><p>${escapar(c.trabajar)}</p></details>` : `<p>${escapar(c.trabajar)}</p>`) : ""}
       <div class="al-plan-act__acc"><button type="button" class="enlace-suave" data-prevista-dada="${i}">Ya la dimos</button><button type="button" class="enlace-suave" data-prevista-editar="${i}">Editar</button><button type="button" class="enlace-suave" data-prevista-borrar="${i}">Borrar</button></div></details>`).join("")
       || `<p class="texto-suave al-previstas__vacio">Dejá anotado lo que viene. Cuando den la clase, pasa a "Semana a semana" con su fecha.</p>`}
   </div>`;
@@ -504,8 +561,10 @@ async function ficha(dueno) {
           return `<li class="al-sem${s.semana === estaSemana ? " al-sem--actual" : ""}">
             <div class="al-sem__cab"><strong>${semanaTxt(s.semana)}</strong>${s.semana === estaSemana ? `<span class="estado estado--confirmada">Esta semana</span>` : ""}${plan ? `<small class="texto-suave">· ${escapar(plan.titulo)}</small>` : ""}
               <span class="al-sem__acc"><button class="enlace-suave" data-editar-sem="${s.id}">Editar</button><button class="enlace-suave" data-borrar-sem="${s.id}">Borrar</button></span></div>
-            ${s.trabajar ? `<div class="al-sem__txt"><span class="al-sem__et">🎯 A trabajar</span><p>${escapar(s.trabajar)}</p></div>` : ""}
+            ${s.trabajar ? `<div class="al-sem__txt"><span class="al-sem__et">🎯 A trabajar</span>${filasEjercicios(s, st.ejercicios) ? `<p>${escapar(s.trabajar.split("\n")[0])}</p>${s.trabajar.includes("\n") ? `<details class="ej-escrito"><summary>Ver la clase escrita</summary><p>${escapar(s.trabajar.split("\n").slice(1).join("\n").trim())}</p></details>` : ""}` : `<p>${escapar(s.trabajar)}</p>`}</div>` : ""}
             ${s.hecho ? `<div class="al-sem__txt"><span class="al-sem__et">📝 Cómo le fue</span><p>${escapar(s.hecho)}</p></div>` : s.semana <= estaSemana ? `<button class="enlace-suave al-sem__falta" data-editar-sem="${s.id}">+ Anotar cómo le fue</button>` : ""}
+            ${filasEjercicios(s, st.ejercicios)}
+            ${verCierre(s.cierre, !!grupo)}
             ${ev ? `<div class="al-sem__ev">${ev}</div>` : ""}
           </li>`;
         }).join("")}</ol>` : `<div class="al-vacio-mini"><span aria-hidden="true">🗓️</span><span>Anotá qué van a trabajar esta semana y, después de la clase, cómo le fue. Queda todo el historial acá.</span></div>`}
@@ -555,6 +614,7 @@ async function ficha(dueno) {
     if (d.cobroClase) return abrirCobroClase(clase.fija ? Cobros.claseDeFijo(clase.fija.ref, clase.fija.fecha, clase.fija.desde) : Cobros.claseDeReserva(clase), volverAFicha);
     if (d.nosedio) return abrirMotivo({ ...clase.fija, fijo: true }, clase.fija.fecha, volverAFicha);
     if ("foto" in d) return abrirFoto({ tabla: alumno ? "alumnos" : "alumno_grupos", fila: alumno || grupo, nombre: titulo, alCambiar: volverAFicha });
+    if (d.ejercicio) return abrirEjercicio(b, volverAFicha, alumno?.mano);
     if (d.irGrupo) return ficha({ grupo_id: d.irGrupo });
     if (d.irAlumno) return ficha({ alumno_id: d.irAlumno });
     if (d.quitarMiembro) {
@@ -582,7 +642,7 @@ async function ficha(dueno) {
     }
     if (d.previstaDada) {
       const i = Number(d.previstaDada), previstas = A.clasesPrevistas(activo);
-      return formSemana(dueno, planes, { trabajar: A.textoDeClasePrevista(previstas[i]), plan_id: activo.id }, async () => {
+      return formSemana(dueno, planes, { trabajar: A.textoDeClasePrevista(previstas[i]), ejercicios: previstas[i].ejercicios, plan_id: activo.id }, async () => {
         await A.actualizarPlan(activo.id, { clases: A.sinClasePrevista(previstas, i) });
         volverAFicha();
       });

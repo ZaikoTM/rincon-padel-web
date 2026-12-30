@@ -6,6 +6,7 @@
 import { repo } from "../datos/index.js";
 import { borrarArchivo } from "./fotosPrivadas.js";
 import { aISO, hoyAR, sumarDias, diaSemana } from "../padel/tiempo.js";
+import { limpiarCierre } from "../padel/ejercicios.js";
 import { fechasDeFija, partesClase } from "../padel/clases.js";
 
 export const NIVELES = ["Inicial", "Intermedio", "Avanzado", "Competencia"];
@@ -30,7 +31,7 @@ export async function guardarAlumno(a) {
   if (!txt(a.nombre)) throw new Error("Poné el nombre del alumno.");
   const datos = {
     nombre: txt(a.nombre), apellido: txt(a.apellido), celular: a.celular || null, categoria: a.categoria || null,
-    nivel: a.nivel || null, objetivo: txt(a.objetivo), notas: txt(a.notas), activo: a.activo !== false,
+    nivel: a.nivel || null, mano: a.mano || null, objetivo: txt(a.objetivo), notas: txt(a.notas), activo: a.activo !== false,
   };
   return a.id ? repo.actualizar("alumnos", a.id, datos) : repo.insertar("alumnos", datos);
 }
@@ -72,7 +73,7 @@ export const borrarPlan = (id) => repo.borrar("alumno_planes", id);
 export const clasesPrevistas = (p) => (Array.isArray(p?.clases) ? p.clases : []);
 /** La lista con una clase nueva (sin posición) o corregida (con posición). */
 export function conClasePrevista(clases, c, i = null) {
-  const clase = { titulo: txt(c.titulo), trabajar: txt(c.trabajar) };
+  const clase = { titulo: txt(c.titulo), trabajar: txt(c.trabajar), ...(c.ejercicios?.length ? { ejercicios: c.ejercicios } : {}) };
   if (!clase.titulo) throw new Error("Poné un título a la clase.");
   return i == null ? [...clases, clase] : clases.map((x, n) => (n === i ? clase : x));
 }
@@ -88,9 +89,10 @@ export async function semanasDe(dueno) {
   return (await repo.listar("alumno_semanas")).filter(esDe(dueno)).sort((a, b) => b.semana.localeCompare(a.semana) || (b.creado_en || "").localeCompare(a.creado_en || ""));
 }
 export async function guardarSemana(dueno, s) {
-  if (!txt(s.trabajar) && !txt(s.hecho) && !s.evaluacion) throw new Error("Escribí qué van a trabajar o cómo le fue.");
+  const cierre = limpiarCierre(s.cierre);
+  if (!txt(s.trabajar) && !txt(s.hecho) && !s.evaluacion && !cierre && !s.ejercicios?.length) throw new Error("Escribí qué van a trabajar o cómo le fue.");
   const evaluacion = s.evaluacion && Object.keys(s.evaluacion).length ? s.evaluacion : null;
-  const datos = { ...columnas(dueno), plan_id: s.plan_id || null, semana: lunesDe(s.semana || hoyAR()), trabajar: txt(s.trabajar), hecho: txt(s.hecho), evaluacion };
+  const datos = { ...columnas(dueno), plan_id: s.plan_id || null, semana: lunesDe(s.semana || hoyAR()), trabajar: txt(s.trabajar), hecho: txt(s.hecho), evaluacion, ...(s.ejercicios ? { ejercicios: s.ejercicios } : {}), ...(cierre || s.cierre ? { cierre } : {}) };
   return s.id ? repo.actualizar("alumno_semanas", s.id, datos) : repo.insertar("alumno_semanas", datos);
 }
 export const borrarSemana = (id) => repo.borrar("alumno_semanas", id);
