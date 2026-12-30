@@ -73,13 +73,13 @@ export const borrarPlan = (id) => repo.borrar("alumno_planes", id);
 export const clasesPrevistas = (p) => (Array.isArray(p?.clases) ? p.clases : []);
 /** La lista con una clase nueva (sin posición) o corregida (con posición). */
 export function conClasePrevista(clases, c, i = null) {
-  const clase = { titulo: txt(c.titulo), trabajar: txt(c.trabajar), ...(c.ejercicios?.length ? { ejercicios: c.ejercicios } : {}) };
+  const clase = { titulo: txt(c.titulo), trabajar: txt(c.trabajar), ...(txt(c.objetivo) ? { objetivo: txt(c.objetivo) } : {}), ...(txt(c.lograr) ? { lograr: txt(c.lograr) } : {}), ...(c.ejercicios?.length ? { ejercicios: c.ejercicios } : {}) };
   if (!clase.titulo) throw new Error("Poné un título a la clase.");
   return i == null ? [...clases, clase] : clases.map((x, n) => (n === i ? clase : x));
 }
 export const sinClasePrevista = (clases, i) => clases.filter((_, n) => n !== i);
 /** Lo que queda escrito en la semana cuando la clase se da: el título y el detalle. */
-export const textoDeClasePrevista = (c) => [txt(c.titulo), txt(c.trabajar)].filter(Boolean).join("\n");
+export const textoDeClasePrevista = (c) => [txt(c.titulo), txt(c.trabajar), txt(c.objetivo) && `Objetivo: ${txt(c.objetivo)}`, txt(c.lograr) && `Qué queremos lograr: ${txt(c.lograr)}`].filter(Boolean).join("\n");
 export const avancePlan = (p) => {
   const obj = p?.objetivos || [];
   return obj.length ? obj.filter((o) => o.hecho).length / obj.length : 0;

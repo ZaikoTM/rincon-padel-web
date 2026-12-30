@@ -48,12 +48,12 @@ export function yaVistos(semanas, previstas = []) {
 }
 
 /** Los ejercicios de un tipo, del que más conviene al que menos. Nunca mezcla niños con adultos. Si no alcanzan los alumnos, no se propone; si sobran, va más abajo. `variar`: que no se repita el golpe en la misma clase. */
-export function candidatos(biblioteca, tipo, { publico = "", nivel = "", cuantos = 0, golpes = [], repaso = null, vistos = new Set() } = {}, ya = [], variar = true) {
+export function candidatos(biblioteca, tipo, { publico = "", nivel = "", cuantos = 0, golpes = [], repaso = null, vistos = new Set(), extra = () => 0 } = {}, ya = [], variar = true) {
   const n = DIFICULTAD.indexOf(nivel), usados = ya.map((e) => e.golpe).filter(Boolean);
   const puntos = (e) => {
     const lejos = n < 0 || !e.nivel ? 0 : Math.abs(DIFICULTAD.indexOf(e.nivel) - n);
     const flojo = repaso?.ejercicios.some((x) => x.ejercicio.id === e.id), golpeFlojo = repaso?.golpes.some((g) => g.golpe === e.golpe);
-    return (golpes.includes(e.golpe) ? 50 : 0) + (flojo ? 40 : vistos.has(e.id) ? -25 : 0) + (golpeFlojo ? 12 : 0) + (e.favorito ? 10 : 0) - lejos * 22 - (sobran(e, cuantos) ? 45 : 0) - (variar && usados.includes(e.golpe) ? 30 : 0);
+    return (golpes.includes(e.golpe) ? 50 : 0) + (flojo ? 40 : vistos.has(e.id) ? -25 : 0) + (golpeFlojo ? 12 : 0) + (e.favorito ? 10 : 0) - lejos * 22 - (sobran(e, cuantos) ? 45 : 0) - (variar && usados.includes(e.golpe) ? 30 : 0) + extra(e);
   };
   return biblioteca.filter((e) => tipoDe(e) === tipo && alcanzan(e, cuantos) && (!publico || !e.publico || e.publico === publico) && !ya.some((x) => x.id === e.id))
     .map((e) => [e, puntos(e)]).sort((a, b) => b[1] - a[1] || a[0].nombre.localeCompare(b[0].nombre, "es")).map(([e]) => e);
@@ -72,10 +72,10 @@ export function motivo(e, { golpes = [], nivel = "", cuantos = 0, repaso = null,
   return sobran(e, cuantos) ? "Se turnan" : "";
 }
 
-/** Una clase completa: entrada en calor, golpes, jugadas y juegos. `evitar`: los de la propuesta anterior, para que salga otra. */
+/** Una clase completa: entrada en calor, golpes, jugadas y juegos. `pedido.armado`: otro reparto de minutos; `pedido.extra`: puntos de más o de menos para un ejercicio. `evitar`: los de la propuesta anterior, para que salga otra. */
 export function armarClase(biblioteca, minutos, pedido = {}, evitar = []) {
   const ya = [];
-  return (ARMADO[minutos] || ARMADO[60]).flatMap(([tipo, min]) => {
+  return (pedido.armado?.[minutos] || ARMADO[minutos] || ARMADO[60]).flatMap(([tipo, min]) => {
     const lista = candidatos(biblioteca, tipo, pedido, ya), e = lista.find((x) => !evitar.includes(x.id)) || lista[0];
     if (!e) return [];
     ya.push(e);

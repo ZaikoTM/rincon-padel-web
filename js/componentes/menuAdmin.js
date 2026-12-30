@@ -15,6 +15,7 @@ const I = {
   clases: ICONOS.clases,
   cobros: svg('<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>'),
   alumnos: svg('<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.3.1 4 1.5 4.5 4.4"/>'),
+  plan: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="m13.8 17 2.2 2.2 4.2-4.6"/>'),
   armar: svg('<path d="M4 6h9M4 12h9M4 18h6"/><path d="M17.5 4.5v6M14.5 7.5h6"/><path d="m14.5 17.5 2 2 4-4.5"/>'),
   ejercicios: svg('<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.8h6V4"/><path d="m8.3 10 1.2 1.2 2-2.2M8.3 15.5l1.2 1.2 2-2.2M13.8 10.5h2.4M13.8 16h2.4"/>'),
   videos: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.2 9.2 5 2.8-5 2.8z"/>'),
@@ -54,6 +55,7 @@ export const GRUPOS = [
     { tab: "clases", texto: "Clases", ayuda: "Clases programadas", claves: "profesor" },
     { tab: "alumnos", texto: "Alumnos", ayuda: "Fichas, grupos y planes", claves: "niños escuela" },
     { tab: "armar", texto: "Armar clase", ayuda: "Te propone la clase y guarda las tuyas", claves: "planificar mis clases guardadas repasar flojo proponer" },
+    { tab: "plan", texto: "Armar plan", ayuda: "Planes de 4 y 8 clases, según edad y nivel", claves: "planificar modelo objetivos programa mes" },
     { tab: "ejercicios", texto: "Ejercicios", ayuda: "Entrada en calor, golpes, jugadas y juegos", claves: "calentamiento biblioteca planificar cómo hacerlo táctica" },
     { tab: "videos", texto: "Videos", ayuda: "Entrenadores explicando cada golpe", claves: "aprender ovide pratto brea youtube" },
     { tab: "cobros", texto: "Cobro de clases", ayuda: "Lo cobrado y lo que falta, por alumno", claves: "pack plata" },
@@ -124,6 +126,9 @@ export function montarMenuAdmin(nodo, alElegir, alHacer) {
   return {
     marcar(tab) {
       nodo.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", x.dataset.tab === tab));
+      // En una tablet acostada el menú no entra entero: se acomoda para que se vea la sección abierta.
+      const activo = nodo.querySelector(".pm-item[aria-selected='true']");
+      if (activo?.offsetHeight && nodo.scrollHeight > nodo.clientHeight) nodo.scrollTop += activo.getBoundingClientRect().top - nodo.getBoundingClientRect().top - nodo.clientHeight / 2;
       const i = todos.find((x) => x.tab === tab);
       const fueraDeRapidos = !RAPIDOS.includes(tab);
       mas.classList.toggle("pm-mas--activo", fueraDeRapidos);

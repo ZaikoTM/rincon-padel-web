@@ -358,6 +358,8 @@ function formClasePrevista(plan, i, alGuardar) {
     titulo: i == null ? "Próxima clase" : "Editar clase",
     contenido: `<form class="form" id="f-prevista">
       <div class="campo"><label>Título</label><input name="titulo" required autocomplete="off" placeholder="Ej. Clase 3: revés y rulo" value="${escapar(c.titulo || "")}"></div>
+      <div class="campo"><label>Objetivo <small class="texto-suave">(opcional)</small></label><input name="objetivo" autocomplete="off" value="${escapar(c.objetivo || "")}"></div>
+      <div class="campo"><label>Qué queremos lograr <small class="texto-suave">(opcional)</small></label><input name="lograr" autocomplete="off" value="${escapar(c.lograr || "")}"></div>
       <div class="campo"><label>Ejercicios</label><div id="fp-ejercicios" class="ej-elegir"></div></div>
       <div class="campo"><label>Qué vamos a hacer</label><textarea name="trabajar" rows="10" placeholder="Entrada en calor, bloques y cierre">${escapar(c.trabajar || "")}</textarea></div>
       <button class="btn btn--primario btn--bloque" type="submit">Guardar clase</button>
@@ -381,6 +383,7 @@ function bloquePrevistas(plan) {
   return `<div class="al-previstas">
     <div class="al-previstas__tit"><h4>🎾 Próximas clases <small class="texto-suave">(sin fecha)</small></h4><span class="al-previstas__acc"><button type="button" class="enlace-suave" data-armar>Armar clase</button><button type="button" class="enlace-suave" data-prevista-nueva>+ Clase</button></span></div>
     ${clases.map((c, i) => `<details class="al-prevista"${i ? "" : " open"}><summary>${escapar(c.titulo)}</summary>
+      ${c.objetivo || c.lograr ? `<div class="pl-metas">${c.objetivo ? `<p><b>Objetivo</b>${escapar(c.objetivo)}</p>` : ""}${c.lograr ? `<p><b>Qué queremos lograr</b>${escapar(c.lograr)}</p>` : ""}</div>` : ""}
       ${filasEjercicios(c, st.ejercicios)}
       ${c.trabajar ? (filasEjercicios(c, st.ejercicios) ? `<details class="ej-escrito"><summary>Ver la clase escrita</summary><p>${escapar(c.trabajar)}</p></details>` : `<p>${escapar(c.trabajar)}</p>`) : ""}
       <div class="al-plan-act__acc"><button type="button" class="enlace-suave" data-prevista-dada="${i}">Ya la dimos</button><button type="button" class="enlace-suave" data-prevista-editar="${i}">Editar</button>${filasEjercicios(c, st.ejercicios) ? `<button type="button" class="enlace-suave" data-prevista-mia="${i}">Guardar en Mis clases</button>` : ""}<button type="button" class="enlace-suave" data-prevista-borrar="${i}">Borrar</button></div></details>`).join("")
@@ -520,7 +523,7 @@ async function ficha(dueno) {
 
       <div class="al-grid">
         <div class="tarjeta al-bloque">
-          <div class="al-bloque__tit"><h3>📋 Plan de trabajo</h3><button class="btn btn--primario btn--chico" id="al-plan-nuevo">+ Plan</button></div>
+          <div class="al-bloque__tit"><h3>📋 Plan de trabajo</h3><span class="al-previstas__acc"><button class="btn btn--primario btn--chico" data-armar-plan>Armar plan</button><button class="enlace-suave" id="al-plan-nuevo">+ En blanco</button></span></div>
           ${activo ? `<div class="al-plan-act">
               <div class="al-plan-act__cab"><strong>${escapar(activo.titulo)}</strong><span class="texto-suave">${fechaLarga(activo.desde)}${activo.hasta ? " → " + fechaLarga(activo.hasta) : ""}</span></div>
               ${activo.objetivo ? `<p class="al-plan-act__obj">${escapar(activo.objetivo)}</p>` : ""}
@@ -625,6 +628,7 @@ async function ficha(dueno) {
       return volverAFicha();
     }
     if (d.borrarPlan && (await confirmar("¿Borrar este plan? Las semanas cargadas no se borran.", { si: "Borrar", peligro: true }))) { await A.borrarPlan(d.borrarPlan); return volverAFicha(); }
+    if ("armarPlan" in d) { location.hash = `#plan?${alumno ? "alumno=" + alumno.id : "grupo=" + grupo.id}`; return; }
     if ("armar" in d) { location.hash = `#armar?${alumno ? "alumno=" + alumno.id : "grupo=" + grupo.id}`; return; }
     if (d.previstaMia || d.semMia) return conBoton(b, async () => {
       const c = d.semMia ? semanas.find((s) => s.id === d.semMia) : A.clasesPrevistas(activo)[Number(d.previstaMia)];

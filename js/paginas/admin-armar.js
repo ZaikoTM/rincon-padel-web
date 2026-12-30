@@ -2,15 +2,16 @@
  * RINCÓN PÁDEL — paginas/admin-armar.js
  * Panel → Armar clase (solo admin): propone una clase según el alumno, los minutos y qué trabajar; y guarda las que se repiten.
  */
-import { $, cargando, conBoton, confirmar, escapar, modal, toast } from "../ui.js";
+import { $, cargando, conBoton, confirmar, escapar, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
 import * as A from "../servicios/alumnos.js";
 import { DIFICULTAD, PUBLICOS, TIPOS, paraQuien, personas, svgCancha, tipoDe } from "../padel/ejercicios.js";
-import { MINUTOS, armarClase, candidatos, hayQueRepasar, motivo, nivelDe, publicoDe, repasar, tituloClase, totalMin, yaVistos } from "../padel/armarClase.js";
+import { MINUTOS, armarClase, hayQueRepasar, motivo, nivelDe, publicoDe, repasar, tituloClase, totalMin, yaVistos } from "../padel/armarClase.js";
 import { listarEjercicios } from "../servicios/ejercicios.js";
 import { listarVideos, videosDeEjercicio } from "../servicios/videosProfes.js";
 import { borrarClase, guardarClase, listarClasesGuardadas } from "../servicios/clasesGuardadas.js";
-import { mosaicoEjercicio, verEjercicio } from "../componentes/ejercicio.js";
+import { verEjercicio } from "../componentes/ejercicio.js";
+import { elegirEjercicio } from "../componentes/elegirEjercicio.js";
 import { verVideo } from "../componentes/videosProfes.js";
 import { bloqueRepaso } from "../componentes/repaso.js";
 import { hoyAR } from "../padel/tiempo.js";
@@ -114,25 +115,7 @@ const vistaMias = () => (st.mias.length ? `<div class="mos ar-mias">${st.mias.ma
     <div class="ar-mia__acc"><button type="button" class="btn btn--primario btn--chico" data-usar="${c.id}">Usar</button><button type="button" class="enlace-suave" data-borrar="${c.id}">Borrar</button></div></article>`;
 }).join("")}</div>` : `<div class="tarjeta vacio al-vacio"><strong>Todavía no guardaste ninguna clase</strong><span class="texto-suave">Armá una y tocá "Guardar en Mis clases". También podés guardar una que ya diste desde la ficha del alumno.</span></div>`);
 
-/** Elegir un ejercicio en mosaicos, con lo que más conviene primero. */
-function elegir(tipo, titulo, alElegir) {
-  const ya = st.lista.map((x) => ejercicio(x.id)).filter(Boolean), p = pedido();
-  const m = modal({ titulo, contenido: `<div id="ar-elegir"></div>` });
-  m.nodo.closest("dialog").classList.add("modal--ancho");
-  const caja = m.nodo.querySelector("#ar-elegir");
-  const dibujar = () => {
-    const lista = candidatos(st.ejercicios, tipo, p, ya, false);
-    caja.innerHTML = `<div class="mos-golpes"><div class="chips">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" class="chip-btn" data-tipo="${k}" aria-pressed="${k === tipo}">${t.nombre}</button>`).join("")}</div></div>
-      <p class="texto-suave ar-nota">Primero, los que más le convienen.</p>
-      ${lista.length ? `<div class="mos">${lista.map((e) => mosaicoEjercicio(e, [e.nivel, motivo(e, p) || (e.golpe ? nombreGolpe(e.golpe) : "")].filter(Boolean).join(" · "))).join("")}</div>` : `<p class="texto-suave">No hay más ejercicios de este tipo.</p>`}`;
-  };
-  caja.onclick = (e) => {
-    const b = e.target.closest("button");
-    if (b?.dataset.tipo) { tipo = b.dataset.tipo; return dibujar(); }
-    if (b?.dataset.ejercicio) { m.cerrar(); alElegir(b.dataset.ejercicio, tipo); pintar(); }
-  };
-  dibujar();
-}
+const elegir = (tipo, titulo, alElegir) => elegirEjercicio({ ejercicios: st.ejercicios, tipo, titulo, pedido: pedido(), ya: st.lista.map((x) => ejercicio(x.id)).filter(Boolean), nombreGolpe, alElegir: (id, t) => { alElegir(id, t); pintar(); } });
 
 async function refrescarEjercicios() {
   [st.ejercicios, st.videos] = await Promise.all([listarEjercicios(), listarVideos()]);
