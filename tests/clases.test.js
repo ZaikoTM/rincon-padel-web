@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { proximosDias, partesClase, nombreConTipo, tiposDeClase, precioDelTipo, cambiosDeHorarios } from "../js/padel/clases.js";
+import { datosTicket, textoTicket } from "../js/padel/ticket.js";
+import { porFranja } from "../js/padel/franjas.js";
+import { aISO } from "../js/padel/tiempo.js";
+
+const REGLAS = { primerInicio: "08:00", ultimoInicio: "00:30", pasoMinutos: 30 };
+const PRECIOS = [
+  { grupo: "adultos", nombre: "Individual", precio: 15000, unidad: "por clase" }, { grupo: "adultos", nombre: "2 personas", precio: 12000, unidad: "c/u por clase" },
+  { grupo: "adultos", nombre: "3 personas", precio: 8000, unidad: "c/u por clase" }, { grupo: "ninos", nombre: "Clase", precio: 7500, unidad: "por clase" }, { grupo: "ninos", nombre: "Pack mensual", precio: 50000, unidad: "por mes" }];
+const LUNES = "2027-01-04";
+const horario = (dia_semana, hora, duracion_min = 60) => ({ profesor_id: "p", dia_semana, hora: hora + ":00", duracion_min, activo: true });
+const clase = (h, m, x = {}) => ({ id: "r" + h, tipo: "clase", profesor_id: "p", estado: "confirmada", inicio: aISO(LUNES, h), fin: aISO(LUNES, m), ...x });
+const dias = (horarios, reservas = [], ahora = aISO(LUNES, 540)) => proximosDias({ profeId: "p", horarios, datos: { reservas }, desde: LUNES, cantidad: 8, reglas: REGLAS, ahora });
+
+test("clases: libres, ocupadas por un turno, pasadas y ya dadas en otro horario", () => {
+  const { aPedido, dias: ds } = dias([horario(1, "09:00"), horario(1, "18:00"), horario(1, "19:00")], [{ id: "t", tipo: "turno", estado: "confirmada", inicio: aISO(LUNES, 1110), fin: aISO(LUNES, 1200) }, clase(600, 660)]);
+  assert.equal(aPedido, false);
+  assert.deepEqual(ds[0].clases.map((c) => [c.inicio, c.libre]), [[1080, false], [1140, false]]); // el de las 9 ya empezó
+  assert.deepEqual(ds[0].agendadas, [{ inicio: 600, fin: 660 }]);
+  assert.equal(ds[1].clases.length, 0);
+  assert.deepEqual([ds[7].fecha, ds[7].libres], ["2027-01-11", 3]);
+});
+test("clases: una reservada en un horario de la semana sale ocupada una sola vez", () => {
+  const d = dias([horario(1, "18:00")], [clase(1080, 1140)]).dias[0];
+  assert.deepEqual([d.libres, d.clases.length, d.agendadas.length], [0, 1, 0]);
+  assert.deepEqual(porFranja(d.clases)[0].ocupado, ["Ocupado de 18:00 a 19:00"]);
+});
+test("clases: una cancelada no ocupa", () => assert.equal(dias([horario(1, "18:00")], [clase(1080, 1140, { estado: "cancelada" })]).dias[0].libres, 1));
+test("clases: sin horarios semanales se ofrecen los huecos de la cancha, a pedido", () => {
+  const { aPedido, dias: ds } = dias([], [clase(600, 660)]);
+  assert.equal(aPedido, true);
+  assert.deepEqual(ds[0].clases.slice(0, 2).map((c) => c.inicio), [660, 720]); // a las 9 en punto ya no entra la de las 9; 9:30 pisa la de las 10
+  assert.ok(ds[0].clases.every((c) => c.libre && c.inicio <= 1260));
+});
+test("tipos: con precio, sin el pack, y el nombre guardado se separa bien", () => {
+  assert.deepEqual(tiposDeClase(PRECIOS).map((t) => [t.nombre, t.precio, t.cadaUno]), [["Individual", 15000, false], ["2 personas", 12000, true], ["3 o más personas", 8000, true], ["Niños", 7500, false]]);
+  for (const t of tiposDeClase(PRECIOS)) {
+    const p = partesClase(`Clase Profe Augusto · ${nombreConTipo("Pérez Juan", t.nombre)}`);
+    assert.deepEqual(p, { profe: "Profe Augusto", alumno: "Pérez Juan", tipo: t.nombre });
+    assert.equal(precioDelTipo(PRECIOS, p.tipo).precio, t.precio);
+  }
+});
+test("nombre: las cargadas por el club, los grupos de niños y los nombres sueltos", () => {
+  assert.deepEqual(partesClase("Clase Profe Augusto · Niños principiantes"), { profe: "Profe Augusto", alumno: "Niños principiantes", tipo: "" });
+  assert.deepEqual(partesClase("Clase Profe Augusto"), { profe: "Profe Augusto", alumno: "", tipo: "" });
+  assert.deepEqual(partesClase("Pérez Juan"), { profe: "", alumno: "Pérez Juan", tipo: "" });
+});
+test("ticket de clase: sin seña ni cancha, se paga al profe", () => {
+  const r = { ...clase(1080, 1140), duracion_min: 60, precio_total: 0, sena: 0, nombre: "Clase Profe Augusto · Pérez Juan · 2 personas", valor: { precio: 12000, cadaUno: true } };
+  const t = datosTicket(r);
+  assert.deepEqual([t.desde, t.hasta, t.profe, t.quien, t.nombre], ["18:00", "19:00", "Augusto", "Alumno", "Pérez Juan"]);
+  assert.deepEqual(t.precios, [["Clase", "2 personas"], ["Se paga al profe", "$12.000 c/u"]]);
+  assert.deepEqual(datosTicket({ ...r, nombre: "Clase Profe Augusto", valor: null }).precios, [["Se paga", "Al profe"]]);
+  assert.doesNotMatch(textoTicket(r, { direccion: "x", ciudad: "y" }), /seña|cancha en/i);
+});
+test("planilla semanal: solo agrega y quita lo que cambió", () => {
+  const guardados = [horario(1, "18:00"), horario(3, "18:30")];
+  const c = cambiosDeHorarios(guardados, new Set(["1-1080", "5-1200"]));
+  assert.deepEqual(c, { quitar: [guardados[1]], agregar: [{ dia_semana: 5, inicio: 1200 }] });
+});
+test("ticket sin nombre (visto por otra persona): sale igual, con el horario", () => {
+  const t = datosTicket({ ...clase(1080, 1140), duracion_min: 60, nombre: null });
+  assert.deepEqual([t.desde, t.profe, t.nombre, t.precios], ["18:00", "", "", [["Se paga", "Al profe"]]]);
+});

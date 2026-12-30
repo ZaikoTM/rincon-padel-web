@@ -625,10 +625,6 @@ body.con-portada .header { background: rgba(8, 8, 8, 0.55); }
 .modal__cuerpo { flex: 1 1 auto; min-height: 0; }
 .carga-clases__pie { z-index: 3; bottom: -18px; padding-bottom: 18px; }
 .horario--pisa { opacity: 0.35; }
-.f-horario { display: grid; gap: 8px; align-items: end; grid-template-columns: 1.3fr 1fr 1fr auto; }
-.f-horario .campo { min-width: 0; }
-.f-horario input, .f-horario select { min-width: 0; width: 100%; }
-@media (max-width: 560px) { .f-horario { grid-template-columns: 1fr 1fr; } .f-horario button { grid-column: 1 / -1; } }
 /* Feed de Instagram con foto y texto */
 .ig-post {
   flex: 0 0 min(78%, 270px); scroll-snap-align: start; display: grid; grid-template-rows: auto 1fr auto; gap: 8px;
@@ -2817,3 +2813,73 @@ main.contenedor > p, main.contenedor > section > p, .faq__resp p { max-width: 80
 /* Página no encontrada */
 [data-peloteo] { min-height: 210px; margin-bottom: 14px; }
 [data-peloteo] .peloteo { background: none; }
+
+/* ============================================================
+   rp-v80 — Clases: calendario arriba, ticket de clase y panel
+   ============================================================ */
+.cl-calendario { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 14px 0 18px; }
+.cl-calendario h3 { margin: 4px 0 0; }
+.cl-paso { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.cl-paso h2, .precios-clases .cl-paso h2 { margin: 0; }
+.cl-calendario .segmentado { justify-self: start; }
+.cl-nota { margin: 14px 0 0; font-size: .9rem; }
+.cl-dadas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; font-size: .9rem; color: var(--texto-suave); }
+.dia__libres { display: block; margin-top: 6px; font-size: .72rem; font-weight: 700; color: var(--texto-suave); white-space: nowrap; }
+.dia--con .dia__libres { color: var(--verde); }
+@media (min-width: 641px) { #dias-clase .dia { flex: 1 0 auto; } #horarios-clase .horarios--franjas { grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); } }
+#carrusel-clases { margin-top: 22px; }
+.cl-resumen { display: grid; gap: 2px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid rgba(91, 227, 58, .5); border-radius: 14px; background: rgba(91, 227, 58, .06); }
+.cl-resumen span { font-weight: 600; }
+.cl-resumen strong { font: 900 1.9rem/1.15 var(--fuente-titulos); color: var(--verde); }
+.cl-resumen i { font: 600 1rem var(--fuente-texto); color: var(--texto-suave); }
+.cl-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.cl-tipos legend { padding: 0; margin-bottom: 8px; font-size: .9rem; font-weight: 600; }
+.cl-tipos label { position: relative; min-width: 0; cursor: pointer; }
+.cl-tipos label:last-child:nth-of-type(odd) { grid-column: 1 / -1; }
+.cl-tipos input { position: absolute; opacity: 0; inset: 0; }
+.cl-tipos span { display: grid; gap: 2px; height: 100%; padding: 11px 12px; border: 1px solid var(--borde); border-radius: 12px; background: #121212; }
+.cl-tipos b { font: 800 .95rem var(--fuente-titulos); }
+.cl-tipos small { color: var(--texto-suave); }
+.cl-tipos input:checked + span { border-color: var(--verde); background: rgba(91, 227, 58, .1); box-shadow: inset 0 0 0 1px var(--verde); }
+.cl-tipos input:checked + span small { color: var(--verde); font-weight: 700; }
+.cl-tipos input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+.ticket p.ticket__tipo { margin-bottom: 2px; font: 700 .9rem var(--fuente-texto); color: var(--verde); }
+.ticket__par { display: flex; justify-content: space-between; gap: 14px; }
+.ticket__par p:last-child { text-align: right; min-width: 0; }
+.ticket .ticket__par p.ticket__dato { margin-top: 0; }
+.ticket__par + .ticket__dato { margin-top: 10px !important; }
+
+/* Panel → Clases */
+[data-de][hidden] { display: none; }
+.cl-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; }
+.cl-stats .stat { padding: 12px; font-size: .84rem; color: var(--texto-suave); text-decoration: none; }
+.cl-stats .stat__valor { font-size: clamp(1.15rem, 5.4vw, 1.7rem); }
+.cl-dia__tit { margin: 16px 0 10px; }
+.cl-dia__sub { margin: 20px 0 10px; font-size: .95rem; }
+#cl-dia > .horarios { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.cl-clase { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; padding: 14px; border: 1px solid var(--borde); border-left: 3px solid #ffd76a; border-radius: 14px; background: var(--superficie); }
+.cl-clase__hora { display: grid; align-content: start; min-width: 74px; }
+.cl-clase__hora strong { font: 900 1.45rem/1.1 var(--fuente-titulos); color: var(--verde); }
+.cl-clase__hora span { font-size: .88rem; color: var(--texto-suave); }
+.cl-clase h4 { margin: 0 0 3px; font-size: 1.05rem; overflow-wrap: anywhere; }
+.cl-clase p { margin: 0 0 6px; font-size: .88rem; color: var(--texto-suave); }
+.cl-clase__acciones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (min-width: 1000px) { .cl-clase { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; } .cl-clase__acciones { grid-column: auto; justify-content: flex-end; max-width: 26rem; } }
+@media (max-width: 640px) { .cl-clase__acciones .btn { flex: 1 1 auto; } }
+.cl-semana { display: grid; gap: 8px; margin: 0; }
+.cl-semana div { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); align-items: center; gap: 8px; }
+.cl-semana dt { font-weight: 700; }
+.cl-semana dd { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.cl-planilla table { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+.cl-planilla th { padding: 0; font: 700 .78rem var(--fuente-texto); color: var(--texto-suave); }
+.cl-planilla thead th:first-child { width: 2.9rem; }
+.cl-planilla thead th { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: var(--superficie); box-shadow: 0 -18px 0 2px var(--superficie); color: var(--texto); }
+.cl-planilla td { padding: 0; }
+.cl-planilla td button { display: block; width: 100%; height: 36px; padding: 0; border: 1px solid var(--borde); border-radius: 8px; background: #121212; color: #0a0a0a; font: 900 .85rem var(--fuente-titulos); cursor: pointer; }
+.cl-planilla td button[aria-pressed="true"] { background: var(--degradado-verde); border-color: transparent; }
+.cl-planilla td button:hover { border-color: var(--verde); }
+.cl-planilla button:focus-visible { outline: 2px solid #fff; }
+.precios-clases .cl-paso { margin-bottom: 12px; }
+.ticket__precios dd { white-space: nowrap; }
+@media (max-width: 359px) { .ticket__sello { right: 8px; padding: 3px 5px; font-size: .58rem; } .ticket__precios div:last-child dd { font-size: 1.2rem; } }
+@media (min-width: 900px) { #carrusel-clases .carrusel__slide--fija img { object-position: 50% 18%; } }

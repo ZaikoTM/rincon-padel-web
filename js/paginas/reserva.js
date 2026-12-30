@@ -4,6 +4,9 @@
  */
 import { htmlTicket, conectarTicket } from "../componentes/ticketTurno.js";
 import { htmlPeloteo } from "../componentes/pelota.js";
+import { precioDelTipo, partesClase, nombreConTipo } from "../padel/clases.js";
+import { listarProfes } from "../servicios/clases.js";
+import { listarPreciosClases } from "../servicios/preciosClases.js";
 import { sonarConfirmacion, htmlBotonSonido, conectarBotonSonido } from "../sonidos.js";
 import { linkGoogleCalendar } from "../calendario.js";
 import { CLUB } from "../config.js";
@@ -38,6 +41,36 @@ function detalle(r) {
     </div>`;
 }
 
+/** Clase reservada: sin seña, solo el ticket. */
+async function pintarClase(r) {
+  const c = partesClase(r.nombre);
+  const [precios, profes] = await Promise.all([listarPreciosClases().catch(() => []), listarProfes().catch(() => [])]);
+  r.valor = precioDelTipo(precios, c.tipo);
+  const profe = profes.find((p) => p.id === r.profesor_id || p.nombre === c.profe);
+  const agenda = linkGoogleCalendar({
+    titulo: `Clase de pádel${c.profe ? ` con ${c.profe}` : ""}`, inicio: r.inicio, fin: r.fin,
+    detalle: "La clase se paga directamente al profe.", lugar: `Rincón Pádel, ${CLUB.direccion}, ${CLUB.ciudad}`,
+  });
+  const aviso = encodeURIComponent(`Hola ${c.profe || ""}! Reservé una clase en Rincón Pádel: ${fechaHoraTexto(r.inicio, r.fin)}.${c.alumno ? ` Soy ${nombreConTipo(c.alumno, c.tipo)}.` : ""}`);
+  cont.innerHTML =
+    `<h1 class="ticket-titulo">¡Clase reservada!</h1><p class="texto-suave centrado">Guardá el ticket y avisale al profe.</p>` +
+    htmlTicket(r) +
+    `<div class="ticket-otros">
+      ${profe?.whatsapp ? `<a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(profe.whatsapp)}?text=${aviso}" target="_blank" rel="noopener">Avisar al profe</a>` : ""}
+      <a class="btn btn--fantasma btn--chico" href="${escapar(agenda)}" target="_blank" rel="noopener">📅 Agregar a Google Calendar</a>
+      <a class="btn btn--fantasma btn--chico" href="clases.html">Reservar otra</a>
+      ${htmlBotonSonido()}
+    </div>`;
+  conectarTicket(r);
+  sonarUnaVez(r.id);
+}
+
+/** Sonido solo la primera vez que se ve la confirmación de esta reserva. */
+function sonarUnaVez(reservaId) {
+  const clave = "rp-sono-" + reservaId;
+  if (!sessionStorage.getItem(clave)) { sessionStorage.setItem(clave, "1"); sonarConfirmacion(); }
+}
+
 async function pintar() {
   if (!id) {
     cont.innerHTML = cabecera("🤔", "No encontramos la reserva", "Volvé a la página de turnos.") + `<a class="btn btn--primario btn--bloque" href="turnos.html">Ver turnos</a>`;
@@ -49,6 +82,8 @@ async function pintar() {
     cont.innerHTML = cabecera("🤔", "No encontramos la reserva") + `<a class="btn btn--primario btn--bloque" href="turnos.html">Ver turnos</a>`;
     return;
   }
+
+  if (r.tipo === "clase" && ["confirmada", "jugada"].includes(r.estado)) return pintarClase(r);
 
   if (r.estado === "confirmada" || r.estado === "jugada") {
     const agenda = linkGoogleCalendar({
@@ -67,9 +102,7 @@ async function pintar() {
         ${htmlBotonSonido()}
       </div>`;
     conectarTicket(r);
-    // Sonido solo la primera vez que se ve la confirmación de esta reserva.
-    const clave = "rp-sono-" + r.id;
-    if (!sessionStorage.getItem(clave)) { sessionStorage.setItem(clave, "1"); sonarConfirmacion(); }
+    sonarUnaVez(r.id);
     return;
   }
 

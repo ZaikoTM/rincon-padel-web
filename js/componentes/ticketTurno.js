@@ -6,22 +6,24 @@ import { $, escapar, conBoton } from "../ui.js";
 
 const ciudad = () => CLUB.ciudad.split(",")[0];
 
-export function htmlTicket(r) {
+/** `celular`: a quién va el botón de WhatsApp (sin eso, se elige el contacto). */
+export function htmlTicket(r, { celular = "" } = {}) {
   const t = datosTicket(r);
-  return `<div class="ticket-ranura"><article class="ticket" aria-label="Ticket del turno">
+  return `<div class="ticket-ranura"><article class="ticket" aria-label="Ticket ${t.clase ? "de la clase" : "del turno"}">
       <header class="ticket__cab"><img src="assets/logo-chico.webp" alt="" width="52" height="52"><strong>Rincón <span class="texto-neon">Pádel</span></strong></header>
+      ${t.clase ? `<p class="ticket__tipo">Clase de pádel</p>` : ""}
       <p class="ticket__dia">${escapar(t.dia)}</p>
       <div class="ticket__horas"><p><small>Empieza</small>${t.desde}</p><i aria-hidden="true"></i><p><small>Termina</small>${t.hasta}</p></div>
-      <p class="ticket__dato"><small>Duración</small>${t.duracion}</p>
+      ${t.profe ? `<div class="ticket__par"><p class="ticket__dato"><small>Duración</small>${t.duracion}</p><p class="ticket__dato"><small>Profe</small>${escapar(t.profe)}</p></div>` : `<p class="ticket__dato"><small>Duración</small>${t.duracion}</p>`}
       ${t.nombre ? `<p class="ticket__dato"><small>${t.quien}</small>${escapar(t.nombre)}</p>` : ""}
-      <span class="ticket__sello" aria-label="Turno confirmado">Confirmado</span>
+      <span class="ticket__sello" aria-label="Confirmado">Confirmado</span>
       <div class="ticket__corte" aria-hidden="true"></div>
-      <dl class="ticket__precios">${t.precios.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      <dl class="ticket__precios">${t.precios.map(([k, v]) => `<div><dt>${escapar(k)}</dt><dd>${escapar(v)}</dd></div>`).join("")}</dl>
       <p class="ticket__lugar">${escapar(CLUB.direccion)}, ${escapar(ciudad())}</p>
     </article></div>
     <div class="ticket-acciones">
       <button class="btn btn--primario btn--bloque" type="button" id="tk-compartir">Compartir ticket</button>
-      <a class="btn btn--wsp" id="tk-wsp" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(textoTicket(r, CLUB))}">WhatsApp</a>
+      <a class="btn btn--wsp" id="tk-wsp" target="_blank" rel="noopener" href="https://wa.me/${celular}?text=${encodeURIComponent(textoTicket(r, CLUB))}">WhatsApp</a>
       <button class="btn btn--fantasma" type="button" id="tk-bajar">Descargar</button>
     </div>`;
 }
@@ -31,7 +33,7 @@ export function conectarTicket(r) {
   let lienzo = null;
   const armar = async () => (lienzo ||= await dibujarTicket(r));
   armar().catch(() => {});
-  const archivo = `turno-rincon-padel-${r.inicio.slice(0, 10)}.png`;
+  const archivo = `${r.tipo === "clase" ? "clase" : "turno"}-rincon-padel-${r.inicio.slice(0, 10)}.png`;
   $("#tk-compartir").onclick = (e) => conBoton(e.currentTarget, async () => compartirLienzo(await armar(), archivo, textoTicket(r, CLUB)));
   $("#tk-bajar").onclick = (e) => conBoton(e.currentTarget, async () => descargarLienzo(await armar(), archivo));
 }
@@ -75,6 +77,7 @@ export async function dibujarTicket(r) {
   if (logo) g.drawImage(logo, izq, Y + 52, 132, 132);
   texto("RINCÓN", izq + 160, Y + 112, 900, 50, "#fff");
   texto("PÁDEL", izq + 160, Y + 166, 900, 50, VERDE);
+  if (t.clase) texto("Clase de pádel", izq, Y + 232, 700, 30, VERDE);
   texto(t.dia, izq, Y + 290, 800, 54, "#fff", "left", der - izq);
   // Las dos horas del mismo tamaño: la de inicio en verde y la de fin en blanco.
   const tituloChico = (s, x, y, lado) => texto(s, x, y, 700, 30, "#a8b3a4", lado);
@@ -87,6 +90,7 @@ export async function dibujarTicket(r) {
   g.save(); g.translate(medio, Y + 446); g.strokeStyle = VERDE; g.lineWidth = 7; g.lineCap = g.lineJoin = "round"; g.beginPath();
   g.moveTo(-20, 0); g.lineTo(20, 0); g.moveTo(4, -17); g.lineTo(21, 0); g.lineTo(4, 17); g.stroke(); g.restore();
   tituloChico("Duración", izq, Y + 578); texto(t.duracion, izq, Y + 634, 800, 52, "#fff");
+  if (t.profe) { tituloChico("Profe", der, Y + 578, "right"); texto(t.profe, der, Y + 634, 800, 52, "#fff", "right", 480); }
   if (t.nombre) { tituloChico(t.quien, izq, Y + 706); texto(t.nombre, izq, Y + 762, 800, 48, "#fff", "left", der - izq); }
 
   // Sello

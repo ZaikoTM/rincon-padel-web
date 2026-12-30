@@ -6,7 +6,7 @@
  * - Supabase / Mercado Pago: nunca se cachean acá (los datos del panel los guarda js/offline/).
  * Cambiar VERSION en cada publicación.
  */
-const VERSION = "rp-v79";
+const VERSION = "rp-v80";
 const ESPERA = 2500; // más que esto y se usa la copia
 
 /* Todo lo que necesita el panel. Se baja entero al instalar: si falta algo, no se instala y sigue la versión anterior. */
@@ -59,6 +59,7 @@ const PANEL = [
   "/js/componentes/recortarFoto.js",
   "/js/componentes/sinTorneos.js",
   "/js/componentes/tarjetaTorneo.js",
+  "/js/componentes/ticketTurno.js",
   "/js/componentes/ventanaFlyer.js",
   "/js/config.js",
   "/js/datos/demo.js",
@@ -73,6 +74,7 @@ const PANEL = [
   "/js/padel/albumes.js",
   "/js/padel/cancelaciones.js",
   "/js/padel/categorias.js",
+  "/js/padel/clases.js",
   "/js/padel/clientes.js",
   "/js/padel/cobrosClases.js",
   "/js/padel/cobrosFijos.js",
@@ -83,17 +85,20 @@ const PANEL = [
   "/js/padel/flyerTurnos.js",
   "/js/padel/llaves.js",
   "/js/padel/mensajes.js",
+  "/js/padel/misTickets.js",
   "/js/padel/ocupacion.js",
   "/js/padel/pagos.js",
   "/js/padel/periodos.js",
   "/js/padel/ranking.js",
   "/js/padel/resultados.js",
+  "/js/padel/ticket.js",
   "/js/padel/tiempo.js",
   "/js/padel/vigencia.js",
   "/js/padel/zonas.js",
   "/js/paginas/admin-alumnos.js",
   "/js/paginas/admin-caja.js",
   "/js/paginas/admin-cancelaciones.js",
+  "/js/paginas/admin-clases.js",
   "/js/paginas/admin-clientes.js",
   "/js/paginas/admin-cobros.js",
   "/js/paginas/admin-consultas.js",

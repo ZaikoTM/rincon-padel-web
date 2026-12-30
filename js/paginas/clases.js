@@ -1,9 +1,12 @@
 /** Clases: profe con foto y contacto, calendario de días y horarios para reservar (como Turnos). */
-import { HTML_EXITO } from "../animaciones.js";
 import { montarLayout } from "../nav.js";
-import { listarProfes, listarHorariosClase, clasesDelDia, reservarClase, agendaDelProfe } from "../servicios/clases.js";
+import { listarProfes, listarHorariosClase, reservarClase, diasDelProfe } from "../servicios/clases.js";
+import { tiposDeClase, nombreConTipo } from "../padel/clases.js";
+import { porFranja } from "../padel/franjas.js";
+import { franjaHtml } from "../componentes/franja.js";
+import { htmlPeloteo } from "../componentes/pelota.js";
 import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible } from "../auth.js";
-import { hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, formatoPesos, diaSemana } from "../padel/tiempo.js";
+import { hoyAR, partesDia, etiquetaDia, minutosAHora, formatoPesos } from "../padel/tiempo.js";
 import { centrarEnTira } from "../atras.js";
 import { $, escapar, modal, conBoton, cargando, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
@@ -24,13 +27,14 @@ $("#compartir-flyer-clases")?.addEventListener("click", async (e) => {
   } finally { b.disabled = false; }
 });
 const DIAS_VISIBLES = 14;
-const estado = { esAdmin: false, profes: [], horarios: [], profe: null, fecha: hoyAR(), agenda: {}, precios: [] };
-const agendadas = (f) => (estado.agenda[f] || []).filter((c) => f !== hoyAR() || c.fin > minutosAhora());
-const minutosAhora = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Argentina/Buenos_Aires" })); return d.getHours() * 60 + d.getMinutes(); };
+const estado = { esAdmin: false, profes: [], horarios: [], profe: null, fecha: hoyAR(), dias: [], aPedido: false, precios: [] };
+const elDia = () => estado.dias.find((d) => d.fecha === estado.fecha);
+
+let preciosListos = null;
 
 (async function iniciar() {
-  cargando($("#profes"));
-  pintarPrecios();
+  $("#horarios-clase").innerHTML = htmlPeloteo("Buscando clases libres…");
+  preciosListos = pintarPrecios();
   try {
     [estado.profes, estado.horarios] = await Promise.all([listarProfes(), listarHorariosClase()]);
     if (!estado.profes.length) {
@@ -38,24 +42,40 @@ const minutosAhora = () => { const d = new Date(new Date().toLocaleString("en-US
       $("#calendario-clases").classList.add("oculto");
       return;
     }
-    estado.profe = estado.profes[0];
-    await cargarAgenda();
-    // Arrancar en el primer día que el profe da clases
-    const tieneClase = (f) => estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(f));
-    for (let i = 0; i < DIAS_VISIBLES; i++) {
-      const f = sumarDias(hoyAR(), i);
-      if ((tieneClase(f) && (await clasesDelDia(estado.profe.id, f, estado.horarios)).some((c) => c.libre)) || agendadas(f).length) { estado.fecha = f; break; }
-    }
-    pintarProfes();
-    pintarDias();
-    pintarHorarios();
+    // Arranca con un profe que ya tenga horarios cargados, si hay.
+    estado.profe = estado.profes.find((p) => estado.horarios.some((h) => h.profesor_id === p.id)) || estado.profes[0];
+    await abrirProfe();
   } catch (e) {
-    cartelError($("#profes"), e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
+    $("#horarios-clase").innerHTML = "";
+    cartelError($("#horarios-clase"), e, { titulo: "No pudimos cargar los horarios", reintentar: () => location.reload() });
   }
 })();
 
-async function cargarAgenda() {
-  estado.agenda = await agendaDelProfe(estado.profe.id, DIAS_VISIBLES).catch(() => ({}));
+/** Trae los próximos días del profe elegido y abre el primero con lugar. */
+async function abrirProfe() {
+  await traerDias();
+  estado.fecha = (estado.dias.find((d) => d.libres) || estado.dias.find((d) => d.agendadas.length) || estado.dias[0]).fecha;
+  pintarProfes();
+  pintarElegirProfe();
+  pintarDias();
+  pintarHorarios();
+}
+async function traerDias() {
+  const { dias, aPedido } = await diasDelProfe(estado.profe.id, DIAS_VISIBLES, estado.horarios);
+  Object.assign(estado, { dias, aPedido });
+}
+
+function pintarElegirProfe() {
+  const cont = $("#elegir-profe");
+  cont.classList.toggle("oculto", estado.profes.length < 2);
+  cont.innerHTML = estado.profes.map((p) => `<button type="button" data-id="${p.id}" aria-pressed="${p.id === estado.profe.id}">${escapar(p.nombre)}</button>`).join("");
+  cont.onclick = (e) => {
+    const b = e.target.closest("[data-id]");
+    if (!b || b.dataset.id === estado.profe.id) return;
+    estado.profe = estado.profes.find((p) => p.id === b.dataset.id);
+    $("#horarios-clase").innerHTML = htmlPeloteo("Buscando clases libres…");
+    abrirProfe().catch((err) => cartelError($("#horarios-clase"), err, { titulo: "No pudimos cargar los horarios", reintentar: () => location.reload() }));
+  };
 }
 
 function avatar(p) {
@@ -103,119 +123,103 @@ function pintarProfes() {
   cont.innerHTML = estado.profes
     .map((p) => {
       const msg = encodeURIComponent(`Hola ${p.nombre}! Te escribo desde la web de Rincón Pádel por clases.`);
-      const sel = estado.profes.length > 1 && p.id === estado.profe.id;
-      return `<article class="tarjeta profe ${sel ? "profe--elegido" : ""}" ${estado.profes.length > 1 ? `data-profe="${p.id}" role="button" tabindex="0"` : ""}>
+      return `<article class="tarjeta profe">
         ${avatar(p)}
         <div class="profe__cuerpo">
           <h2 style="margin:0">${escapar(p.nombre)}</h2>
           ${p.descripcion ? `<p class="texto-suave" style="margin:0">${escapar(p.descripcion)}</p>` : ""}
-          <div class="chips">
-            ${p.precio_clase && !estado.precios.length ? `<span class="chip">${formatoPesos(p.precio_clase)} por clase</span>` : ""}
-            <span class="chip">Se paga al profe</span>
-          </div>
+          ${p.precio_clase && !estado.precios.length ? `<div class="chips"><span class="chip">${formatoPesos(p.precio_clase)} por clase</span></div>` : ""}
           ${p.whatsapp ? `<div><a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(p.whatsapp)}?text=${msg}" target="_blank" rel="noopener">WhatsApp · ${celularLegible(p.whatsapp)}</a></div>` : ""}
         </div>
       </article>`;
     })
     .join("");
-  cont.onclick = async (e) => {
-    const a = e.target.closest("[data-profe]");
-    if (!a || e.target.closest("a, .profe__cambiar")) return;
-    estado.profe = estado.profes.find((p) => p.id === a.dataset.profe);
-    await cargarAgenda();
-    pintarProfes();
-    pintarDias();
-    pintarHorarios();
-  };
 }
 
 function pintarDias() {
-  const hoy = hoyAR();
   const cont = $("#dias-clase");
-  const tiene = (f) => estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(f)) || agendadas(f).length > 0;
-  cont.innerHTML = Array.from({ length: DIAS_VISIBLES }, (_, i) => {
-    const f = sumarDias(hoy, i);
-    const p = partesDia(f);
+  cont.innerHTML = estado.dias.map((d, i) => {
+    const p = partesDia(d.fecha);
     const nombre = i === 0 ? "Hoy" : i === 1 ? "Mañana" : p.corto;
-    return `<button class="dia ${tiene(f) ? "dia--con-clase" : "dia--sin-clase"}" data-fecha="${f}" aria-pressed="${f === estado.fecha}">${nombre}<strong>${p.numero}</strong>${p.mes}</button>`;
+    const estadoDia = d.libres ? `${d.libres} libre${d.libres > 1 ? "s" : ""}` : d.clases.length || d.agendadas.length ? "Completo" : "Sin clases";
+    return `<button type="button" class="dia ${d.libres ? "dia--con" : "dia--sin-clase"}" data-fecha="${d.fecha}" aria-pressed="${d.fecha === estado.fecha}">${nombre}<strong>${p.numero}</strong>${p.mes}<span class="dia__libres">${estadoDia}</span></button>`;
   }).join("");
   cont.onclick = (e) => {
     const b = e.target.closest("[data-fecha]");
-    if (!b) return;
-    estado.fecha = b.dataset.fecha;
-    cont.querySelectorAll(".dia").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    pintarHorarios();
+    if (b) elegirDia(b.dataset.fecha);
   };
   centrarEnTira(cont.querySelector('[aria-pressed="true"]'));
 }
 
-async function pintarHorarios() {
+function elegirDia(fecha) {
+  estado.fecha = fecha;
+  $("#dias-clase").querySelectorAll(".dia").forEach((x) => x.setAttribute("aria-pressed", x.dataset.fecha === fecha));
+  centrarEnTira($("#dias-clase").querySelector('[aria-pressed="true"]'));
+  pintarHorarios();
+}
+
+function pintarHorarios() {
   const cont = $("#horarios-clase");
+  const { clases, agendadas, libres } = elDia();
   $("#titulo-dia-clase").textContent = etiquetaDia(estado.fecha, true);
-  cargando(cont, "Buscando horarios…");
-  try {
-    const clases = await clasesDelDia(estado.profe.id, estado.fecha, estado.horarios);
-    // Clases ya agendadas que no coinciden con un horario reservable (cargadas por el admin o clases fijas).
-    const yaAgendadas = agendadas(estado.fecha).filter((c) => !clases.some((x) => x.inicio === c.inicio));
-    const htmlAgendadas = yaAgendadas.length ? `<div class="clases-agendadas">
-        <p class="clases-agendadas__tit">Clases de ${escapar(estado.profe.nombre)} este día</p>
-        <div class="horarios">${yaAgendadas.map((c) => `<div class="horario horario--clase">${minutosAHora(c.inicio)}<small>Clase · a ${minutosAHora(c.fin)}</small></div>`).join("")}</div>
-        <p class="texto-suave" style="font-size:.85rem;margin:8px 0 0">¿Querés sumarte o buscar otro horario? Escribile al profe por WhatsApp.</p>
-      </div>` : "";
-    if (!clases.length && yaAgendadas.length) {
-      cont.innerHTML = htmlAgendadas;
-      return;
-    }
-    if (!clases.length) {
-      const tenia = estado.horarios.some((h) => h.profesor_id === estado.profe.id && Number(h.dia_semana) === diaSemana(estado.fecha));
-      cont.innerHTML = tenia ? `<div class="vacio">Las clases de este día ya pasaron. Elegí otro día marcado con <span class="texto-verde">●</span>.</div>` : `<div class="vacio">${escapar(estado.profe.nombre)} no tiene clases este día. Elegí un día marcado con <span class="texto-verde">●</span> o escribile por WhatsApp para coordinar otro horario.</div>`;
-      return;
-    }
-    const libres = clases.filter((c) => c.libre).length;
-    cont.innerHTML = htmlAgendadas + `<p class="texto-suave" style="margin-top:${htmlAgendadas ? "16px" : "0"}">${libres ? `${libres} clase${libres > 1 ? "s" : ""} libre${libres > 1 ? "s" : ""}` : "Todas las clases de este día están ocupadas"}</p>
-      <div class="horarios">${clases
-        .map((c, i) =>
-          c.libre
-            ? `<button class="horario horario--libre" data-i="${i}">${minutosAHora(c.inicio)}<small>${c.fin - c.inicio} min</small></button>`
-            : `<div class="horario">${minutosAHora(c.inicio)}<small>ocupado</small></div>`
-        )
-        .join("")}</div>`;
-    cont.onclick = (e) => {
-      const b = e.target.closest("[data-i]");
-      if (b) abrirReserva(estado.profe, clases[Number(b.dataset.i)]);
-    };
-  } catch (e) {
-    cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
+  const partes = [];
+  if (libres) {
+    partes.push(`<div class="horarios horarios--franjas">${porFranja(clases).map((f) => franjaHtml(f, (c) => c.libre
+      ? `<button type="button" class="horario horario--libre" data-ini="${c.inicio}">${minutosAHora(c.inicio)}<small>a ${minutosAHora(c.fin)}</small></button>`
+      : `<div class="horario" aria-label="${minutosAHora(c.inicio)} ocupado">${minutosAHora(c.inicio)}<small>ocupado</small></div>`)).join("")}</div>`);
+    if (estado.aPedido) partes.push(`<p class="texto-suave cl-nota">En estos horarios la cancha está libre. Elegí uno y se lo pedís a ${escapar(estado.profe.nombre)} por WhatsApp.</p>`);
+  } else {
+    const otro = estado.dias.find((d) => d.libres && d.fecha > estado.fecha) || estado.dias.find((d) => d.libres);
+    partes.push(`<div class="vacio"><p style="margin:0 0 12px">${clases.length || agendadas.length ? "No quedan clases libres este día." : `${escapar(estado.profe.nombre)} no da clases este día.`}</p>
+      ${otro ? `<button type="button" class="btn btn--primario" data-ir="${otro.fecha}">Ver ${escapar(etiquetaDia(otro.fecha, true).toLowerCase())}</button>` : "Escribile por WhatsApp para coordinar otro horario."}</div>`);
   }
+  if (agendadas.length) partes.push(`<p class="cl-dadas"><strong>Clases ya reservadas:</strong> ${agendadas.map((c) => `<span class="chip">${minutosAHora(c.inicio)} a ${minutosAHora(c.fin)}</span>`).join(" ")}</p>`);
+  cont.innerHTML = partes.join("");
+  cont.onclick = (e) => {
+    const ir = e.target.closest("[data-ir]");
+    if (ir) return elegirDia(ir.dataset.ir);
+    const b = e.target.closest("[data-ini]");
+    if (b) abrirReserva(estado.profe, clases.find((c) => c.inicio === Number(b.dataset.ini)));
+  };
 }
 
 async function abrirReserva(profe, clase) {
-  const perfil = await obtenerPerfil().catch(() => null);
+  const [perfil] = await Promise.all([obtenerPerfil().catch(() => null), preciosListos]);
+  const tipos = tiposDeClase(estado.precios);
+  const pedir = estado.aPedido;
   const m = modal({
     titulo: `Clase con ${profe.nombre}`,
-    contenido: `<div class="tarjeta tarjeta--destacada" style="margin-bottom:14px">
-        <div style="font:800 1.2rem var(--fuente-titulos)">${escapar(etiquetaDia(clase.fecha, true))}</div>
-        <div class="texto-verde" style="font:800 1.5rem var(--fuente-titulos)">${minutosAHora(clase.inicio)} – ${minutosAHora(clase.fin)}</div>
-        <div class="texto-suave">${resumenPrecio(profe)}se paga directamente al profe</div>
-      </div>
+    contenido: `<div class="cl-resumen"><span>${escapar(etiquetaDia(clase.fecha, true))}</span><strong>${minutosAHora(clase.inicio)} <i>a</i> ${minutosAHora(clase.fin)}</strong></div>
       <form class="form" id="f-clase">
-        <div class="campo"><label>Apellido y nombre</label><input name="nombre" required placeholder="Ej. Pérez Juan" value="${escapar(perfil ? `${perfil.apellido || ""} ${perfil.nombre}`.trim() : "")}"></div>
-        <div class="campo"><label>Celular (WhatsApp)</label><input name="celular" type="tel" required placeholder="3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
-        <button class="btn btn--primario btn--bloque" type="submit">Reservar clase</button>
+        ${tipos.length ? `<fieldset class="cl-tipos"><legend>¿Cuántos van a la clase?</legend>${tipos.map((t, i) => `<label><input type="radio" name="tipo" value="${escapar(t.nombre)}" ${i ? "" : "checked"}><span><b>${escapar(t.nombre)}</b><small>${formatoPesos(t.precio)}${t.cadaUno ? " c/u" : ""}</small></span></label>`).join("")}</fieldset>` : ""}
+        <div class="campo"><label for="cl-nombre">Apellido y nombre</label><input id="cl-nombre" name="nombre" required maxlength="50" autocomplete="name" placeholder="Ej. Pérez Juan" value="${escapar(perfil ? `${perfil.apellido || ""} ${perfil.nombre}`.trim() : "")}"></div>
+        <div class="campo"><label for="cl-cel">WhatsApp</label><input id="cl-cel" name="celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="3455454907" value="${escapar(perfil ? celularLegible(perfil.celular) : "")}"></div>
+        <button class="btn ${pedir ? "btn--wsp" : "btn--primario"} btn--bloque btn--grande" type="submit">${pedir ? "Pedir por WhatsApp" : "Reservar clase"}</button>
+        <p class="texto-suave centrado" style="font-size:.88rem;margin:0">${pedir ? "El profe te confirma por WhatsApp." : "Sin seña. La clase se le paga al profe."}</p>
       </form>`,
   });
   const f = m.nodo.querySelector("#f-clase");
   f.onsubmit = (e) => {
     e.preventDefault();
-    if (!nombreCompletoValido(f.nombre.value)) { f.nombre.focus(); return toast("Poné tu apellido y nombre.", "error"); }
+    const nombre = f.nombre.value.trim();
+    if (!nombreCompletoValido(nombre)) { f.nombre.focus(); return toast("Poné tu apellido y nombre.", "error"); }
     const cel = normalizarCelular(f.celular.value);
-    if (!cel) { f.celular.focus(); return toast("Revisá el celular (ej. 3455454907).", "error"); }
+    if (!cel) { f.celular.focus(); return toast("Revisá el WhatsApp (ej. 3455454907).", "error"); }
+    const conTipo = nombreConTipo(nombre, tipos.length ? f.tipo.value : "");
+    if (pedir) {
+      const msg = `Hola ${profe.nombre}! Quiero una clase en Rincón Pádel el ${etiquetaDia(clase.fecha, true).toLowerCase()} de ${minutosAHora(clase.inicio)} a ${minutosAHora(clase.fin)}. ¿Podés? Soy ${conTipo}. Mi WhatsApp: ${celularLegible(cel)}.`;
+      open(`https://wa.me/${profe.whatsapp || ""}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+      return m.cerrar();
+    }
     conBoton(e.submitter, async () => {
-      await reservarClase({ profe, fecha: clase.fecha, inicio: clase.inicio, fin: clase.fin, nombre: f.nombre.value.trim(), celular: cel, perfilId: perfil?.id });
-      const msg = encodeURIComponent(`Hola ${profe.nombre}! Reservé una clase en Rincón Pádel el ${etiquetaDia(clase.fecha, true)} a las ${minutosAHora(clase.inicio)}. Soy ${f.nombre.value.trim()}.`);
-      m.nodo.innerHTML = `<div class="centrado">${HTML_EXITO}<h3>¡Clase reservada!</h3><p class="texto-suave">La cancha queda reservada para tu clase. Avisale al profe para coordinar.</p>
-        ${profe.whatsapp ? `<a class="btn btn--wsp btn--bloque" href="https://wa.me/${escapar(profe.whatsapp)}?text=${msg}" target="_blank" rel="noopener">Avisar por WhatsApp</a>` : ""}</div>`;
-      pintarHorarios();
+      try {
+        const r = await reservarClase({ profe, fecha: clase.fecha, inicio: clase.inicio, fin: clase.fin, nombre: conTipo, celular: cel, perfilId: perfil?.id });
+        location.href = `reserva.html?id=${r.id}`;
+      } catch (err) {
+        // Si justo lo tomó otra persona, la grilla de atrás queda al día.
+        traerDias().then(() => { pintarDias(); pintarHorarios(); }).catch(() => {});
+        throw err;
+      }
     });
   };
 }
@@ -261,13 +265,4 @@ async function pintarPrecios() {
   }).join("");
   sec.classList.remove("oculto");
   if (estado.profes.length) pintarProfes();
-}
-
-function resumenPrecio(profe) {
-  const adultos = estado.precios.filter((p) => p.grupo === "adultos");
-  if (adultos.length) {
-    const max = Math.max(...adultos.map((p) => p.precio)), min = Math.min(...adultos.map((p) => p.precio));
-    return `${min === max ? formatoPesos(max) : `Adultos ${formatoPesos(min)} a ${formatoPesos(max)} por persona`} · `;
-  }
-  return profe.precio_clase ? `${formatoPesos(profe.precio_clase)} · ` : "";
 }

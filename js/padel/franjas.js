@@ -6,7 +6,7 @@ const FRANJAS = [
   { id: "tarde", nombre: "Tarde", hasta: 20 * 60 },
   { id: "noche", nombre: "Noche", hasta: Infinity }, // incluye los inicios después de medianoche (1440, 1470…)
 ];
-const PASO = 30;
+const PASO = 30; // en Clases cada horario dice cuánto ocupa
 const motivo = (h) => (h.evento ? (h.evento.torneo ? "Torneo" : "Evento") : h.clase ? "Clase" : "Ocupado");
 
 /** [{ id, nombre, horarios, libres, ocupado: ["Ocupado de 21:00 a 23:30", …] }], sin las franjas vacías. */
@@ -19,8 +19,8 @@ export function porFranja(horarios) {
     for (const h of propios) {
       if (h.libre) continue;
       const m = motivo(h), ultimo = tramos.at(-1);
-      if (ultimo && ultimo.m === m && ultimo.hasta === h.inicio) ultimo.hasta += PASO;
-      else tramos.push({ m, desde: h.inicio, hasta: h.inicio + PASO });
+      if (ultimo && ultimo.m === m && ultimo.hasta === h.inicio) ultimo.hasta += h.ocupa || PASO;
+      else tramos.push({ m, desde: h.inicio, hasta: h.inicio + (h.ocupa || PASO) });
     }
     return { id, nombre, horarios: propios, libres: propios.filter((h) => h.libre).length, ocupado: tramos.map((t) => `${t.m} de ${minutosAHora(t.desde)} a ${minutosAHora(t.hasta)}`) };
   }).filter((f) => f.horarios.length);

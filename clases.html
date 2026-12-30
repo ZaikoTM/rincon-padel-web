@@ -34,8 +34,22 @@
   <main class="contenedor" id="contenido">
 
     <h1>Clases de pádel en Villaguay</h1>
-    <p class="texto-suave">Elegí profe y horario. La clase se reserva al instante y <strong>se paga directamente al profesor</strong>, no por la web.</p>
-    <div class="aviso" style="margin-bottom:14px">¿Consultas sobre clases? Escribile al <strong>Profe Augusto</strong>: <a class="btn btn--wsp btn--chico" href="https://wa.me/5493455454907?text=Hola%20Profe%20Augusto!%20Quiero%20consultar%20por%20clases%20en%20Rinc%C3%B3n%20P%C3%A1del." target="_blank" rel="noopener">WhatsApp · 345 545-4907</a> <button type="button" class="btn btn--secundario btn--chico" id="compartir-flyer-clases">📲 Compartir flyer</button></div>
+    <p class="texto-suave" id="bajada-clases">Sin seña: <strong>la clase se le paga directamente al profe</strong>.</p>
+    <div class="tarjeta cl-calendario" id="calendario-clases">
+      <div class="cl-paso"><h2>Elegí día y horario</h2><button type="button" class="btn btn--secundario btn--chico" id="compartir-dia-clases" hidden>📲 Compartir este día</button></div>
+      <div class="segmentado oculto" id="elegir-profe" role="group" aria-label="Profe"></div>
+      <div class="dias" id="dias-clase" role="group" aria-label="Día"></div>
+      <h3 id="titulo-dia-clase"></h3>
+      <div id="horarios-clase" aria-live="polite"></div>
+    </div>
+
+    <div id="profes" class="lista"></div>
+
+    <section class="precios-clases oculto" id="precios-clases" aria-labelledby="tit-precios-clases">
+      <div class="cl-paso"><h2 id="tit-precios-clases">Precios de las clases</h2><button type="button" class="btn btn--secundario btn--chico" id="compartir-flyer-clases">📲 Compartir flyer</button></div>
+      <div class="precios-clases__grupos" id="precios-clases-lista"></div>
+    </section>
+
     <div class="carrusel" id="carrusel-clases" role="region" aria-roledescription="carrusel" aria-label="Fotos de las clases">
       <div class="carrusel__pista" tabindex="0">
         <figure class="carrusel__slide carrusel__slide--fija" aria-roledescription="foto">
@@ -46,24 +60,6 @@
       <button class="carrusel__flecha carrusel__flecha--ant" type="button" aria-label="Foto anterior" hidden>‹</button>
       <button class="carrusel__flecha carrusel__flecha--sig" type="button" aria-label="Foto siguiente" hidden>›</button>
       <div class="carrusel__puntos" role="group" aria-label="Elegir foto"></div>
-    </div>
-    <div id="profes" class="lista"></div>
-
-    <section class="precios-clases oculto" id="precios-clases" aria-labelledby="tit-precios-clases">
-      <h2 id="tit-precios-clases">Precios de las clases</h2>
-      <div class="precios-clases__grupos" id="precios-clases-lista"></div>
-      <p class="texto-suave" style="font-size:.85rem;margin:8px 0 0">Las clases se pagan directamente al profe.</p>
-    </section>
-
-    <div class="tarjeta" id="calendario-clases" style="display:grid;gap:16px;margin-top:16px">
-      <div class="dias" id="dias-clase" role="group" aria-label="Día"></div>
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between">
-        <h2 id="titulo-dia-clase" style="margin:0"></h2>
-        <button type="button" class="btn btn--primario btn--chico" id="compartir-dia-clases" hidden>📲 Compartir este día</button>
-        <div class="leyenda"><span><i class="ley-libre"></i>Libre</span><span><i class="ley-ocupado"></i>Ocupado</span></div>
-      </div>
-      <div id="horarios-clase"></div>
-      <p class="texto-suave" style="font-size:.85rem;margin:0">Las clases usan la cancha: si hay un turno reservado en ese horario, la clase aparece ocupada (y al revés).</p>
     </div>
 
     <section class="seccion" id="preguntas-clases">

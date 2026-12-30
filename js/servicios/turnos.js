@@ -4,6 +4,7 @@
  */
 import { repo, servidor } from "../datos/index.js";
 import { TURNOS } from "../config.js";
+import { conMiNombre, guardarMiTicket } from "../padel/misTickets.js";
 import { aISO, hoyAR, minutosDesde, horaAMinutos, diaSemana, etiquetaDia, minutosAHora } from "../padel/tiempo.js";
 import { calcularHorarios, ocupadosDelDia, seSuperponen, ocurrenciaFijo, reservaActiva } from "../padel/disponibilidad.js";
 
@@ -126,7 +127,7 @@ export async function opcionesDelDia(fecha) {
 
 /** El jugador inicia una reserva → devuelve { reserva, urlPago } */
 export async function reservar({ fecha, inicio, duracion, nombre, celular, perfilId }) {
-  return servidor.crearReserva({
+  const r = await servidor.crearReserva({
     inicio: aISO(fecha, inicio),
     fin: aISO(fecha, inicio + duracion),
     duracion_min: duracion,
@@ -134,9 +135,11 @@ export async function reservar({ fecha, inicio, duracion, nombre, celular, perfi
     celular,
     perfil_id: perfilId || null,
   });
+  guardarMiTicket(r.reserva?.id, nombre);
+  return r;
 }
 
-export const obtenerReserva = (id) => servidor.obtenerReservaPublica(id);
+export const obtenerReserva = async (id) => conMiNombre(await servidor.obtenerReservaPublica(id));
 export const confirmarPagoDemo = (id) => servidor.confirmarPagoDemo(id);
 
 export async function misReservas(perfil) {

@@ -308,12 +308,12 @@ async function pintarReservas(perfil) {
         <div class="item">
           <div class="item__principal">
             <span class="item__titulo">${escapar(fechaHoraTexto(r.inicio, r.fin))}</span>
-            <span class="item__sub">${duracionTexto(r.duracion_min)} · Seña ${formatoPesos(r.sena)} ${r.sena_pagada ? "pagada" : ""} · Resto ${formatoPesos(r.precio_total - (r.sena_pagada ? r.sena : 0))}</span>
+            <span class="item__sub">${r.tipo === "clase" ? `${escapar(r.nombre)} · Se paga al profe` : `${duracionTexto(r.duracion_min)} · Seña ${formatoPesos(r.sena)} ${r.sena_pagada ? "pagada" : ""} · Resto ${formatoPesos(r.precio_total - (r.sena_pagada ? r.sena : 0))}`}</span>
           </div>
           <div class="item__acciones">
             <span class="estado estado--${r.estado}">${ESTADOS[r.estado] || r.estado}</span>
             ${r.estado === "pendiente_pago" ? `<a class="btn btn--primario btn--chico" href="reserva.html?id=${r.id}">Pagar</a>` : ""}
-            ${r.estado === "confirmada" && (r.tipo || "turno") === "turno" ? `<a class="btn btn--secundario btn--chico" href="reserva.html?id=${r.id}">Ver ticket</a>` : ""}
+            ${r.estado === "confirmada" && ["turno", "clase"].includes(r.tipo || "turno") ? `<a class="btn btn--secundario btn--chico" href="reserva.html?id=${r.id}">Ver ticket</a>` : ""}
             ${futura && puedeCancelar(r) && (r.tipo || "turno") === "turno" ? `<button class="btn btn--secundario btn--chico" data-mover="${r.id}">Cambiar horario</button>` : ""}
             ${futura && puedeCancelar(r) ? `<button class="btn btn--fantasma btn--chico" data-cancelar="${r.id}">Cancelar</button>` : ""}
             ${futura && r.estado === "confirmada" && (r.tipo || "turno") === "turno" ? `<a class="btn btn--fantasma btn--chico" href="${linkFaltaUno(r)}">🔥 Me falta uno</a>` : ""}
