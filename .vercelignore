@@ -3,3 +3,6 @@ tests/
 supabase/
 package.json
 .github/
+herramientas/
+serve.json
+README.md

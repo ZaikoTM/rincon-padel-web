@@ -35,7 +35,7 @@ function detalle(r) {
   return `
     <div class="tarjeta tarjeta--destacada" style="display:grid;gap:6px">
       <div style="font:800 1.2rem var(--fuente-titulos)">${escapar(fechaHoraTexto(r.inicio, r.fin))}</div>
-      <div class="texto-suave">${duracionTexto(r.duracion_min)} · ${escapar(r.nombre || "")}</div>
+      <div class="texto-suave">${duracionTexto(r.duracion_min)}${r.nombre ? ` · ${escapar(r.nombre)}` : ""}</div>
       <div>Seña: <strong>${formatoPesos(r.sena)}</strong> ${r.sena_pagada ? '<span class="estado estado--ok">pagada</span>' : ""}</div>
       <div>A pagar en la cancha: <strong>${formatoPesos(saldo)}</strong></div>
     </div>`;

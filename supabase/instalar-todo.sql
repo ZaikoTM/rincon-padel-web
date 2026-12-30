@@ -276,8 +276,12 @@ $$;
 -- Datos de una reserva para la pantalla de comprobante (quien tiene el id)
 create or replace function public.reserva_publica(p_id uuid)
 returns jsonb language sql stable security definer set search_path = public as $$
-  select to_jsonb(r) - 'mp_preference_id' - 'perfil_id' - 'notas'
-  from reservas r where id = p_id;
+  select jsonb_build_object(
+    'id', r.id, 'tipo', r.tipo, 'inicio', r.inicio, 'fin', r.fin, 'duracion_min', r.duracion_min,
+    'estado', r.estado, 'precio_total', r.precio_total, 'sena', r.sena, 'sena_pagada', r.sena_pagada,
+    'vence_retencion', r.vence_retencion,
+    'nombre', case when r.perfil_id = auth.uid() or public.es_admin() then r.nombre end)
+  from reservas r where r.id = p_id;
 $$;
 
 -- ¿Choca con un turno fijo? (revisa el día y el anterior, por los turnos después de medianoche)
