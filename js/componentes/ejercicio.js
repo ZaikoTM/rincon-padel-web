@@ -3,9 +3,10 @@
  * "Cómo hacerlo" (solo Panel): ver un ejercicio, editarlo, dibujar la jugada y elegir los de una clase.
  */
 import * as E from "../servicios/ejercicios.js";
-import { DIFICULTAD, FLECHAS, PUBLICOS, PUNTOS, ejerciciosDeClase, enPalabras, espejar, idYoutube, limpiarEsquema, limpiarCierre, limpiarElegidos, paraQuien, referencias, renglones, svgCancha } from "../padel/ejercicios.js";
+import { DIFICULTAD, FLECHAS, PUBLICOS, PUNTOS, TIPOS, ejerciciosDeClase, enPalabras, espejar, idYoutube, limpiarEsquema, limpiarCierre, limpiarElegidos, paraQuien, referencias, renglones, svgCancha, tipoDe } from "../padel/ejercicios.js";
 import { conBoton, confirmar, datosFormulario, escapar, modal, toast } from "../ui.js";
 import { mensajeAmigable } from "../errores.js";
+import { filaVideo, ponerYoutube } from "./videosProfes.js";
 
 const ancho = (m) => m.nodo.closest("dialog").classList.add("modal--ancho");
 const detalle = ({ parte, min }) => [parte, min ? `${min} min` : ""].filter(Boolean).join(" · ");
@@ -24,7 +25,7 @@ const bloque = (titulo, texto, tag = "ul") => {
   return r.length ? `<section class="ej-bloque"><h4>${titulo}</h4><${tag}>${r.map((x) => `<li>${escapar(x)}</li>`).join("")}</${tag}></section>` : "";
 };
 
-export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", alCambiar }) {
+export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", videos = [], alVerVideo, alCambiar }) {
   const yt = idYoutube(ej.video_url), esquema = limpiarEsquema(ej.esquema);
   const golpe = golpes.find(([k]) => k === ej.golpe)?.[1];
   let archivo = null;
@@ -39,6 +40,7 @@ export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", alCa
           ${yt || ej.video_archivo ? `<section class="ej-bloque"><h4>Video de muestra</h4><div class="ej-video">
             ${ej.video_archivo ? `<button type="button" class="btn btn--secundario btn--chico" data-video="archivo">▶ Ver mi video</button>` : ""}
             ${yt ? `<button type="button" class="btn btn--secundario btn--chico" data-video="yt">▶ Ver video de YouTube</button>` : ""}</div></section>` : ""}
+          ${videos.length ? `<details class="vp-tema"><summary><b>Entrenadores que lo explican</b><small>${videos.length} video${videos.length === 1 ? "" : "s"}</small></summary><div class="ej-filas">${videos.map(filaVideo).join("")}</div></details>` : ""}
         </div></div>
       <div class="acciones-fila"><button type="button" class="btn btn--fantasma btn--chico" data-borrar>Borrar</button><button type="button" class="btn btn--primario btn--chico" data-editar>Editar</button></div>`,
   });
@@ -52,6 +54,7 @@ export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", alCa
   m.nodo.onclick = async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.videoprofe) return alVerVideo(b.dataset.videoprofe);
     if (b.dataset.mano) return ponerMano(b.dataset.mano);
     if ("editar" in b.dataset) { m.cerrar(); return formEjercicio(ej, { golpes, alGuardar: alCambiar }); }
     if ("borrar" in b.dataset) {
@@ -62,14 +65,7 @@ export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", alCa
       return alCambiar();
     }
     const caja = m.nodo.querySelector(".ej-video");
-    if (b.dataset.video === "yt") {
-      const f = document.createElement("iframe");
-      Object.assign(f, { src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`, title: `Video: ${ej.nombre}`, allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowFullscreen: true });
-      f.referrerPolicy = "strict-origin-when-cross-origin";
-      const a = document.createElement("a");
-      Object.assign(a, { href: `https://www.youtube.com/watch?v=${yt}`, target: "_blank", rel: "noopener", textContent: "Abrir en YouTube", className: "enlace-suave" });
-      b.replaceWith(f, a);
-    }
+    if (b.dataset.video === "yt") return ponerYoutube(b, yt, ej.nombre);
     if (b.dataset.video === "archivo") {
       try { archivo = await E.abrirVideo(ej.video_archivo); } catch (err) { console.warn("[ejercicios]", err); return toast("No se pudo abrir el video. Revisá la conexión.", "error"); }
       if (!caja.isConnected) return URL.revokeObjectURL(archivo);
@@ -90,6 +86,7 @@ export function formEjercicio(ej = {}, { golpes = [], alGuardar }) {
         <div class="campo"><label>Golpe</label><select name="golpe"><option value="">Varios</option>${golpes.map(([k, x]) => `<option value="${k}" ${k === ej.golpe ? "selected" : ""}>${escapar(x)}</option>`).join("")}</select></div></div>
       <div class="fila-2"><div class="campo"><label>Para quién</label><select name="publico"><option value="">Niños y adultos</option>${Object.entries(PUBLICOS).map(([k, x]) => `<option value="${k}" ${k === ej.publico ? "selected" : ""}>${x}</option>`).join("")}</select></div>
         <div class="campo"><label>Nivel</label><select name="nivel"><option value="">Todos</option>${DIFICULTAD.map((x) => `<option ${x === ej.nivel ? "selected" : ""}>${x}</option>`).join("")}</select></div></div>
+      <div class="campo"><label>Momento de la clase</label><select name="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}" ${k === tipoDe(ej) ? "selected" : ""}>${t.nombre}</option>`).join("")}</select></div>
       ${area("idea", "De qué se trata", "Qué es y para qué le sirve al alumno")}${area("hacer", "Qué hago yo", "Me paro del otro lado de la red")}${area("explicar", "Cómo se lo explico", "Ponete de perfil y esperala")}${area("corregir", "Qué mirar y cómo corregirlo", "Le pega muy bajo: que la busque antes")}${area("zurdo", "Qué cambia con un zurdo", "El dibujo se da vuelta solo")}
       <div class="campo"><label>Dibujo de la jugada <small class="texto-suave">(para un diestro; con un zurdo se da vuelta solo)</small></label>
         <div class="chips" id="fe-herr">${Object.entries({ ...PUNTOS, ...FLECHAS }).map(([k, x]) => `<button type="button" class="chip-btn" data-h="${k}">${x}</button>`).join("")}</div>

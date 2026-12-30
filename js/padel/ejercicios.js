@@ -21,6 +21,15 @@ export function idYoutube(url) {
 
 export const PUBLICOS = { ninos: "Niños", adultos: "Adultos" };
 export const DIFICULTAD = ["Principiante", "Intermedio", "Avanzado"];
+/** Para qué momento de la clase es cada ejercicio. */
+export const TIPOS = {
+  calor: { nombre: "Entrada en calor", icono: "🔥" }, golpes: { nombre: "Golpes", icono: "🎾" },
+  jugadas: { nombre: "Jugadas y táctica", icono: "🎯" }, juegos: { nombre: "Juegos y partidos", icono: "🏆" },
+};
+/** Si no se eligió: con un golpe va a Golpes, y si son varios, a Jugadas. */
+export const tipoDe = (e) => (TIPOS[e?.tipo] ? e.tipo : e?.golpe ? "golpes" : "jugadas");
+/** Separados por nivel, de más fácil a más difícil. */
+export const porNivel = (lista) => [...DIFICULTAD, ""].map((n) => ({ nivel: n || "Para todos los niveles", ejercicios: lista.filter((e) => (DIFICULTAD.includes(e.nivel) ? e.nivel : "") === n) })).filter((g) => g.ejercicios.length);
 /** Los que sirven para ese público y ese nivel. Uno sin público o sin nivel sirve para todos. */
 export const filtrarEjercicios = (lista, { publico, nivel } = {}) => lista.filter((e) => (!publico || !e.publico || e.publico === publico) && (!nivel || !e.nivel || e.nivel === nivel));
 export const paraQuien = (e) => [PUBLICOS[e?.publico], e?.nivel].filter(Boolean).join(" · ");

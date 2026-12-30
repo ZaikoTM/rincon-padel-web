@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { ejerciciosDeClase, espejar, filtrarEjercicios, idYoutube, limpiarCierre, limpiarElegidos, limpiarEsquema, renglones, svgCancha } from "../js/padel/ejercicios.js";
+import { ejerciciosDeClase, espejar, filtrarEjercicios, idYoutube, limpiarCierre, limpiarElegidos, limpiarEsquema, porNivel, renglones, svgCancha, tipoDe } from "../js/padel/ejercicios.js";
 import { conClasePrevista } from "../js/servicios/alumnos.js";
 
 const raiz = new URL("../", import.meta.url), leer = (r) => readFileSync(new URL(r, raiz), "utf8");
@@ -30,7 +30,7 @@ test("los ejercicios y sus videos son privados y no salen del panel", () => {
   assert.doesNotMatch(leer("js/datos/supabase.js"), /from\("ejercicios"\)\.(getPublicUrl|createSignedUrl)/);
   const usan = readdirSync(new URL("js/", raiz), { recursive: true }).map((f) => String(f).replaceAll("\\", "/"))
     .filter((f) => f.endsWith(".js") && !f.includes("vendor") && /from ["'][^"']*\/ejercicios?\.js/.test(leer(`js/${f}`)));
-  assert.deepEqual(usan.sort(), ["componentes/ejercicio.js", "paginas/admin-alumnos.js", "servicios/alumnos.js", "servicios/ejercicios.js"]);
+  assert.deepEqual(usan.sort(), ["componentes/ejercicio.js", "componentes/videosProfes.js", "paginas/admin-alumnos.js", "paginas/admin-ejercicios.js", "servicios/alumnos.js", "servicios/ejercicios.js", "servicios/videosProfes.js"]);
 });
 test("cómo salió cada ejercicio y cierre de la clase: todo opcional", () => {
   assert.deepEqual(limpiarElegidos([{ id: "a", hecho: false, puntaje: "8", nota: " Llovió " }]), [{ id: "a", parte: "", min: null, hecho: false, nota: "Llovió" }]);
@@ -46,4 +46,8 @@ test("la biblioteca se filtra por público y nivel", () => {
   const l = [{ id: 1, publico: "ninos", nivel: "Principiante" }, { id: 2, publico: "adultos", nivel: "Avanzado" }, { id: 3 }];
   assert.deepEqual(filtrarEjercicios(l, { publico: "ninos" }).map((x) => x.id), [1, 3]);
   assert.deepEqual(filtrarEjercicios(l, { publico: "", nivel: "Avanzado" }).map((x) => x.id), [2, 3]);
+});
+test("cada ejercicio cae en un momento de la clase y en su nivel", () => {
+  assert.deepEqual([{ tipo: "juegos", golpe: "volea" }, { golpe: "volea" }, {}, { tipo: "raro" }].map(tipoDe), ["juegos", "golpes", "jugadas", "jugadas"]);
+  assert.deepEqual(porNivel([{ id: 1, nivel: "Avanzado" }, { id: 2 }, { id: 3, nivel: "Principiante" }]).map((g) => [g.nivel, g.ejercicios[0].id]), [["Principiante", 3], ["Avanzado", 1], ["Para todos los niveles", 2]]);
 });

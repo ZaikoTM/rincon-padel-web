@@ -15,6 +15,8 @@ const I = {
   clases: ICONOS.clases,
   cobros: svg('<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>'),
   alumnos: svg('<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.3.1 4 1.5 4.5 4.4"/>'),
+  ejercicios: svg('<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.8h6V4"/><path d="m8.3 10 1.2 1.2 2-2.2M8.3 15.5l1.2 1.2 2-2.2M13.8 10.5h2.4M13.8 16h2.4"/>'),
+  videos: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.2 9.2 5 2.8-5 2.8z"/>'),
   torneos: ICONOS.torneos,
   club: ICONOS.club,
   jugadores: svg('<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c.8-4 3.6-6 7-6s6.2 2 7 6"/><path d="m17.5 3.5 1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" stroke-width="1.3"/>'),
@@ -50,6 +52,8 @@ export const GRUPOS = [
   { titulo: "Clases", items: [
     { tab: "clases", texto: "Clases", ayuda: "Clases programadas", claves: "profesor" },
     { tab: "alumnos", texto: "Alumnos", ayuda: "Fichas, grupos y planes", claves: "niños escuela" },
+    { tab: "ejercicios", texto: "Ejercicios", ayuda: "Entrada en calor, golpes, jugadas y juegos", claves: "calentamiento biblioteca planificar cómo hacerlo táctica" },
+    { tab: "videos", texto: "Videos", ayuda: "Entrenadores explicando cada golpe", claves: "aprender ovide pratto brea youtube" },
     { tab: "cobros", texto: "Cobro de clases", ayuda: "Lo cobrado y lo que falta, por alumno", claves: "pack plata" },
   ] },
   { titulo: "Torneos y jugadores", items: [

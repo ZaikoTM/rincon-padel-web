@@ -97,6 +97,8 @@ function abrir(tab) {
   const consultas = cargar("./admin-consultas.js", "pestañaConsultas");
   const registro = cargar("./admin-consultas.js", "pestañaRegistro");
   const alumnos = cargar("./admin-alumnos.js", "pestañaAlumnos");
+  const ejercicios = cargar("./admin-ejercicios.js", "pestañaEjercicios");
+  const videos = cargar("./admin-ejercicios.js", "pestañaVideos");
   const cobros = cargar("./admin-cobros.js", "pestañaCobros");
   const jugadores = cargar("./admin-jugadores.js", "pestañaJugadores");
   const disponibles = cargar("./admin-disponibles.js", "pestañaDisponibles");
@@ -108,7 +110,7 @@ function abrir(tab) {
   const cancelaciones = cargar("./admin-cancelaciones.js", "pestañaCancelaciones");
   const ocupacion = cargar("./admin-ocupacion.js", "pestañaOcupacion");
   const eventos = cargar("./admin-eventos.js", "pestañaEventos");
-  ({ agenda, clientes, consumos, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, cobros, jugadores, club, caja, cancelaciones, ocupacion, estadisticas, config, registro })[tab]()
+  ({ agenda, clientes, consumos, consultas, disponibles, resenas, informes, difusion, eventos, fijos, bloqueos, clases, alumnos, ejercicios, videos, cobros, jugadores, club, caja, cancelaciones, ocupacion, estadisticas, config, registro })[tab]()
     ?.catch?.((e) => { if (tabActual === tab) sinInternet(e); });
   function sinInternet(e) { cartelError(panel, e, { titulo: "No se pudo abrir esta sección", reintentar: () => abrir(tab) }); }
 }

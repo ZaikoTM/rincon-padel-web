@@ -10,7 +10,7 @@
 import { idCuentaFijo } from "../padel/consumos.js";
 
 /** Tablas que se copian enteras. En `reservas` solo desde hace DIAS_RESERVAS días. */
-export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "ejercicios", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones", "torneos", "eventos", "fijo_cobros"];
+export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "ejercicios", "videos_profes", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones", "torneos", "eventos", "fijo_cobros"];
 export const DIAS_RESERVAS = 120;
 
 /** Lo que se puede cambiar sin internet. El resto necesita conexión. */

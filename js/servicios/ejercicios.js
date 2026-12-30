@@ -5,7 +5,7 @@
  */
 import { repo, servidor } from "../datos/index.js";
 import { conCarga } from "../componentes/cargaSubida.js";
-import { idYoutube, limpiarEsquema, renglones } from "../padel/ejercicios.js";
+import { TIPOS as MOMENTOS, idYoutube, limpiarEsquema, renglones } from "../padel/ejercicios.js";
 
 const MAX_MB = 50;
 const TIPOS = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
@@ -19,7 +19,7 @@ export async function guardarEjercicio(e, video) {
   if (txt(e.video_url) && !idYoutube(e.video_url)) throw new Error("Ese enlace no es de un video de YouTube. Copialo desde el botón Compartir.");
   if (video && !TIPOS[video.type]) throw new Error("Ese video no se puede usar. Tiene que ser MP4, MOV o WEBM.");
   if (video && video.size > MAX_MB * 1024 * 1024) throw new Error(`El video pesa más de ${MAX_MB} MB. Probá con uno más corto.`);
-  const datos = { nombre: txt(e.nombre), golpe: e.golpe || null, publico: e.publico || null, nivel: e.nivel || null, video_url: txt(e.video_url) || null, esquema: limpiarEsquema(e.esquema) };
+  const datos = { nombre: txt(e.nombre), golpe: e.golpe || null, publico: e.publico || null, nivel: e.nivel || null, tipo: MOMENTOS[e.tipo] ? e.tipo : null, video_url: txt(e.video_url) || null, esquema: limpiarEsquema(e.esquema) };
   for (const k of ["idea", "hacer", "explicar", "corregir", "zurdo"]) datos[k] = renglones(e[k]).join("\n");
   const guardar = () => (e.id ? repo.actualizar("ejercicios", e.id, datos) : repo.insertar("ejercicios", datos));
   if (video == null) return guardar();

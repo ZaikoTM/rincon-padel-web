@@ -14,15 +14,16 @@ import { listarClasesFijas } from "../servicios/clases.js";
 import { motivosDeReservas } from "../servicios/cancelaciones.js";
 import { abrirMotivo, claseCancelada, escucharCancelacion } from "../componentes/motivoCancelacion.js";
 import { abrirFoto, avatarAlumno, pintarFotos } from "../componentes/fotoAlumno.js";
-import { DIFICULTAD, PUBLICOS, filtrarEjercicios, paraQuien } from "../padel/ejercicios.js";
 import { listarEjercicios } from "../servicios/ejercicios.js";
-import { bloqueCierre, elegirEjercicios, escucharCierre, filasEjercicios, formEjercicio, leerCierre, verCierre, verEjercicio } from "../componentes/ejercicio.js";
+import { listarVideos, videosDeEjercicio } from "../servicios/videosProfes.js";
+import { verVideo } from "../componentes/videosProfes.js";
+import { bloqueCierre, elegirEjercicios, escucharCierre, filasEjercicios, leerCierre, verCierre, verEjercicio } from "../componentes/ejercicio.js";
 import { claveClase } from "../padel/cobrosClases.js";
 import { abrirCobroClase, bloqueCobrosAlumno, bloqueCobrosGrupo, escucharCobros, resumenCobroClase } from "../componentes/cobroClase.js";
 
 const WSP = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3Z"/></svg>`;
 
-const st = { vista: "alumnos", buscar: "", alumnos: [], grupos: [], miembros: [], categorias: [], planes: [], semanas: [], clases: [], fijas: [], ejercicios: [], filtro: {} };
+const st = { vista: "alumnos", buscar: "", alumnos: [], grupos: [], miembros: [], categorias: [], planes: [], semanas: [], clases: [], fijas: [], ejercicios: [], videos: [] };
 let panelRef = null;
 
 const fechaLarga = (f) => new Date(f + "T12:00:00-03:00").toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" });
@@ -45,15 +46,16 @@ export async function pestañaAlumnos(panel) {
 }
 
 async function recargar() {
-  const [alumnos, grupos, miembros, categorias, planes, semanas, clases, fijas, ejercicios] = await Promise.all([
+  const [alumnos, grupos, miembros, categorias, planes, semanas, clases, fijas, ejercicios, videos] = await Promise.all([
     A.listarAlumnos(), A.listarGrupos(), A.listarMiembros(), listarCategorias().catch(() => []),
     import("../datos/index.js").then(({ repo }) => repo.listar("alumno_planes")),
     import("../datos/index.js").then(({ repo }) => repo.listar("alumno_semanas")),
     import("../datos/index.js").then(({ repo }) => repo.listar("reservas", { eq: { tipo: "clase" }, gte: { inicio: new Date(Date.now() - 864e5).toISOString() }, orden: "inicio" })),
     listarClasesFijas().catch(() => []),
     listarEjercicios().catch((e) => { console.warn("[ejercicios]", e); return []; }), // la ficha se ve igual sin ellos
+    listarVideos().catch((e) => { console.warn("[videos]", e); return []; }),
   ]);
-  Object.assign(st, { alumnos, grupos, miembros, categorias: categorias.map((c) => c.codigo), planes, semanas, fijas, ejercicios });
+  Object.assign(st, { alumnos, grupos, miembros, categorias: categorias.map((c) => c.codigo), planes, semanas, fijas, ejercicios, videos });
   const deFijas = [...alumnos.map((a) => ({ alumno_id: a.id })), ...grupos.map((g) => ({ grupo_id: g.id }))].flatMap((d) => (fijas.length ? A.semanasDeFijas(d, st) : []));
   st.clases = [...clases, ...deFijas.filter((r) => new Date(r.inicio) > new Date())].filter((r) => r.estado === "confirmada").sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
 }
@@ -86,19 +88,11 @@ function tarjeta(dueno, fila, titulo, sub, extra = "") {
   </button>`;
 }
 
-/** La biblioteca: cada ejercicio se carga una vez y se usa en las clases de cualquier alumno o grupo. */
-function listaEjercicios(q) {
-  const golpe = (e) => A.GOLPES.find(([k]) => k === e.golpe)?.[1] || "Varios golpes";
-  const chips = (k, ops) => `<div class="chips">${ops.map(([v, x]) => `<button type="button" class="chip-btn" data-filtro="${k}" data-valor="${v}" aria-pressed="${(st.filtro[k] || "") === v}">${x}</button>`).join("")}</div>`;
-  const lista = filtrarEjercicios(st.ejercicios, st.filtro).filter((e) => !q || `${e.nombre} ${golpe(e)}`.toLowerCase().includes(q));
-  return `<div class="ej-filtros">${chips("publico", [["", "Todos"], ...Object.entries(PUBLICOS)])}${chips("nivel", [["", "Todos los niveles"], ...DIFICULTAD.map((x) => [x, x])])}</div>
-    <button type="button" class="btn btn--secundario btn--chico ej-nuevo" data-ejercicio-nuevo>+ Ejercicio</button>
-    ${lista.length ? `<div class="ej-filas">${lista.map((e) => `<button type="button" class="ej-fila" data-ejercicio="${escapar(e.id)}"><span><b>${escapar(e.nombre)}</b><small>${escapar([paraQuien(e), golpe(e)].filter(Boolean).join(" · "))}${e.video_url || e.video_archivo ? " · con video" : ""}</small></span><span class="ej-fila__ir">Cómo hacerlo ›</span></button>`).join("")}</div>`
-      : `<div class="tarjeta vacio al-vacio"><strong>${st.ejercicios.length ? "No hay ejercicios con ese filtro" : "Todavía no hay ejercicios"}</strong><span class="texto-suave">Cargá qué hacés, cómo lo explicás, qué corregir, un dibujo y un video. Después lo elegís en cualquier clase.</span></div>`}`;
-}
+/** Un ejercicio desde la ficha: abre con la mano del alumno y los entrenadores que explican lo mismo. */
 function abrirEjercicio(b, alCambiar, mano) {
   const ej = st.ejercicios.find((x) => x.id === b.dataset.ejercicio);
-  if (ej) verEjercicio(ej, { sub: b.dataset.detalle, golpes: A.GOLPES, mano: mano || "diestro", alCambiar });
+  if (ej) verEjercicio(ej, { sub: b.dataset.detalle, golpes: A.GOLPES, mano: mano || "diestro", alCambiar, videos: videosDeEjercicio(ej, st.videos),
+    alVerVideo: (id) => { const v = st.videos.find((x) => x.id === id); if (v) verVideo(v, { alCambiar: recargar }); } });
 }
 
 function lista() {
@@ -124,12 +118,11 @@ function lista() {
         <div class="segmentado" id="al-vista">
           <button type="button" data-v="alumnos" aria-pressed="${st.vista === "alumnos"}">Alumnos (${st.alumnos.length})</button>
           <button type="button" data-v="grupos" aria-pressed="${st.vista === "grupos"}">Grupos (${st.grupos.length})</button>
-          <button type="button" data-v="ejercicios" aria-pressed="${st.vista === "ejercicios"}">Ejercicios (${st.ejercicios.length})</button>
         </div>
         <div class="campo" style="margin:0"><input type="search" id="al-buscar" placeholder="Buscar por nombre, celular o categoría…" value="${escapar(st.buscar)}" aria-label="Buscar alumno"></div>
       </div>
       <div class="al-lista">
-      ${st.vista === "ejercicios" ? listaEjercicios(q) : st.vista === "alumnos"
+      ${st.vista === "alumnos"
         ? (activos.map((a) => tarjeta({ alumno_id: a.id }, a, A.nombreAlumno(a), subAlumno(a))).join("") ||
             `<div class="tarjeta vacio al-vacio"><span aria-hidden="true">🎾</span><strong>${q ? "No hay alumnos con ese nombre" : "Todavía no cargaste alumnos"}</strong><span class="texto-suave">Cargá cada alumno con su nombre, celular y categoría. Después le armás un plan y anotás qué trabajan cada semana.</span></div>`) +
           (inactivos.length ? `<details class="al-inactivos"><summary>Alumnos que ya no vienen (${inactivos.length})</summary>${inactivos.map((a) => tarjeta({ alumno_id: a.id }, a, A.nombreAlumno(a), subAlumno(a))).join("")}</details>` : "")
@@ -147,12 +140,6 @@ function lista() {
   const input = $("#al-buscar");
   input.oninput = () => { st.buscar = input.value; const pos = input.selectionStart; lista(); const n = $("#al-buscar"); n.focus(); n.setSelectionRange(pos, pos); };
   panelRef.querySelector(".al-lista").onclick = (e) => {
-    const deLista = async () => { await recargar(); lista(); };
-    const chip = e.target.closest("[data-filtro]");
-    if (chip) { st.filtro[chip.dataset.filtro] = chip.dataset.valor; return lista(); }
-    if (e.target.closest("[data-ejercicio-nuevo]")) return formEjercicio({}, { golpes: A.GOLPES, alGuardar: deLista });
-    const ej = e.target.closest("[data-ejercicio]");
-    if (ej) return abrirEjercicio(ej, deLista);
     const b = e.target.closest("[data-alumno],[data-grupo]");
     if (!b) return;
     ficha(b.dataset.alumno ? { alumno_id: b.dataset.alumno } : { grupo_id: b.dataset.grupo });
