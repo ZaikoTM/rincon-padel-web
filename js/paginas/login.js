@@ -27,13 +27,17 @@ $$(".subpestanas [data-tab]").forEach((b) =>
   })
 );
 
+/** Al ingresar se ve la animación de entrada (js/cabecera.js) en la página que sigue. */
+const conEntrada = () => { try { sessionStorage.setItem("rp-entrada", "ingreso"); } catch {} };
+const entrar = (a) => { conEntrada(); location.href = a; };
+
 $("#form-ingresar").onsubmit = (e) => {
   e.preventDefault();
   const d = datosFormulario(e.target);
   conBoton(e.submitter, async () => {
     await ingresar(d.email, d.password);
     await obtenerPerfil(true);
-    location.href = destino;
+    entrar(destino);
   });
 };
 
@@ -46,7 +50,7 @@ $("#form-registro").onsubmit = (e) => {
       $("#aviso-login").innerHTML = `<div class="aviso aviso--ok" style="margin-bottom:14px">¡Listo! Te mandamos un email para confirmar la cuenta. Después ingresá.</div>`;
       return;
     }
-    location.href = destino;
+    entrar(destino);
   });
 };
 
@@ -61,10 +65,10 @@ $("#btn-olvide").onclick = (e) => {
 
 $("#btn-admin-demo").onclick = async () => {
   await entrarComoAdminDemo();
-  location.href = "admin.html";
+  entrar("admin.html");
 };
 
-$("#btn-google").onclick = (e) => conBoton(e.currentTarget, () => ingresarConGoogle(destino));
+$("#btn-google").onclick = (e) => conBoton(e.currentTarget, () => { conEntrada(); return ingresarConGoogle(destino); });
 if (!esDemo) montarBotonGoogle();
 
 /**
@@ -90,7 +94,7 @@ function montarBotonGoogle() {
         try {
           caja.setAttribute("aria-busy", "true");
           await ingresarConTokenGoogle(credential);
-          location.href = destino;
+          entrar(destino);
         } catch (err) {
           console.warn("[RinconPadel] Google", err);
           caja.removeAttribute("aria-busy");

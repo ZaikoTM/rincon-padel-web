@@ -8,6 +8,37 @@
 (function () {
   const lugar = document.getElementById("header");
   if (!lugar) return;
+
+  // Animación de entrada: al abrir la app instalada y después de iniciar sesión. Una sola vez por apertura: al cambiar de sección no vuelve.
+  // Va acá para que tape la página desde el primer instante. La web abierta en el navegador no la muestra, así nadie espera para reservar.
+  (function entrada() {
+    let mostrar = false;
+    try {
+      const enApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      mostrar = sessionStorage.getItem("rp-entrada") === "ingreso" || (enApp && !sessionStorage.getItem("rp-entrada"));
+      if (/login\.html$/.test(location.pathname) && sessionStorage.getItem("rp-entrada")) mostrar = false;
+      if (mostrar) sessionStorage.setItem("rp-entrada", "vista");
+    } catch { return; }
+    if (!mostrar) return;
+    const paleta = (l) => `<g class="en-paleta en-paleta--${l}"><ellipse cy="-26" rx="21" ry="27"/><path d="M0 1V26"/><path class="en-agujeros" d="M-8 -36h.1M0 -36h.1M8 -36h.1M-8 -26h.1M0 -26h.1M8 -26h.1M-8 -16h.1M0 -16h.1M8 -16h.1"/></g>`;
+    const bola = (i) => `<g class="en-x" style="--i:${i}"><g class="en-y"><circle r="${11 - i * 1.2}" opacity="${i ? .4 - i * .055 : 1}"/></g></g>`;
+    const e = document.createElement("div");
+    e.className = "entrada";
+    e.setAttribute("aria-hidden", "true");
+    e.innerHTML = `<svg viewBox="-200 -200 400 400"><g class="en-cancha"><path pathLength="1" d="M-190 128L-112 66H112L190 128Z"/><path pathLength="1" d="M-150 97H150M0 66V128"/><path pathLength="1" d="M0 128V88M0 66V26M0 88V26"/></g>
+      <ellipse class="en-pique en-pique--a" cx="78" cy="100" rx="24" ry="6"/><ellipse class="en-pique en-pique--b" cx="-78" cy="100" rx="24" ry="6"/>
+      <g class="en-juego"><g transform="translate(-160 34)">${paleta("izq")}</g><g transform="translate(160 34)">${paleta("der")}</g></g>${[5, 4, 3, 2, 1, 0].map(bola).join("")}
+      <circle class="en-onda" r="60"/><circle class="en-onda en-onda--b" r="60"/>
+      <path class="en-rayos" d="M0 -112V-150M79 -79L106 -106M112 0H150M79 79L106 106M0 112V150M-79 79L-106 106M-112 0H-150M-79 -79L-106 -106"/></svg>
+      <div class="en-logo"><img src="/assets/logo.webp" alt="" width="512" height="512" decoding="sync"><i></i></div><p>Villaguay, Entre Ríos</p>`;
+    document.body.prepend(e);
+    const salir = () => { if (e.classList.contains("entrada--sale")) return; e.classList.add("entrada--sale"); setTimeout(() => e.remove(), 460); };
+    const cargo = new Promise((ok) => (document.readyState === "complete" ? ok() : addEventListener("load", ok, { once: true })));
+    setTimeout(() => { cargo.then(salir); }, 2250);
+    setTimeout(salir, 3200); // con mala señal no se espera más que esto
+    e.addEventListener("click", salir); // un toque la saltea
+  })();
+
   const icono = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" >${d}</svg>`;
   const I = {
     inicio: icono('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/>'),
