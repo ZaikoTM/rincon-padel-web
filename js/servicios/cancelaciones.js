@@ -8,6 +8,7 @@ import { minutosDesde } from "../padel/tiempo.js";
 import { seSuperponen } from "../padel/disponibilidad.js";
 import { idCancelacion, idDiaLluvia, motivoDe, resumirCancelaciones } from "../padel/cancelaciones.js";
 import { borrarCobroClase, claseDeFijo, claseDeReserva, cobrosDeClase, listarTodo } from "./cobrosClases.js";
+import { borrarCobroFijo, cobroDeFijo } from "./cobrosFijos.js";
 import * as T from "./turnos.js";
 
 const TABLA = "cancelaciones";
@@ -34,14 +35,18 @@ export async function turnoDeReserva(r) {
   return { ...t, baja: baja || null, cerrado: bloqueos.some((b) => b.id === r.id), tomado: ocupados.some((o) => o.ref.id !== r.id && seSuperponen(desde, hasta, o.desde, o.hasta)) };
 }
 
-/** Lo anotado como cobro de una clase ([] si el turno no es una clase). */
+/** Lo anotado como cobro de una clase o de un turno fijo en esa fecha ([] si es una reserva: su cobro va en ella). */
 export async function cobrosDelTurno(t, fecha) {
-  if (t.ref.tipo !== "clase") return [];
+  if (t.ref.tipo !== "clase") {
+    const c = t.fijo ? await cobroDeFijo(t.ref.id, fecha) : null;
+    return c ? [{ ...c, cobrado: true }] : [];
+  }
   return cobrosDeClase(t.fijo ? claseDeFijo(t.ref, fecha, t.desde) : claseDeReserva(t.ref));
 }
 /** Una clase que no se dio no se debe ni gasta el pack. Lo ya pagado se saca solo si se pide. */
 async function sacarCobros(t, fecha, pagados) {
   const cobros = await cobrosDelTurno(t, fecha);
+  if (t.ref.tipo !== "clase") { if (pagados) for (const c of cobros) await borrarCobroFijo(c.id); return; }
   await borrarCobroClase(cobros.filter((c) => pagados || !c.cobrado || c.con_pack));
 }
 /** ¿Ya terminó? Entonces no tiene sentido cerrar su horario en la web. */

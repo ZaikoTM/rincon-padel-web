@@ -48,13 +48,14 @@ function pintar(c) {
     <div class="cj-grilla">
       <div class="tarjeta"><table class="cj-tabla"><thead><tr><th></th><th>Cobrado</th><th>Por cobrar</th></tr></thead><tbody>
         ${fila("Turnos", plural(t.cantidad, "turno", "turnos"), t)}
+        ${fila("Turnos fijos", plural(c.fijos.cantidad, "turno", "turnos"), c.fijos)}
         ${fila("Cantina y artículos", plural(c.cantina.cantidad, "cuenta", "cuentas"), c.cantina)}
         ${fila("Clases", plural(c.clases.cantidad, "cobro anotado", "cobros anotados"), c.clases)}
       </tbody><tfoot>${fila("Total", "", c)}</tfoot></table>
-      <p class="cj-nota">Las clases se ven alumno por alumno en <a href="#cobros">Cobro de clases</a> y la cantina, cuenta por cuenta en <a href="#consumos">Consumos</a>. Los turnos fijos no tienen cobro anotado y no suman.</p></div>
+      <p class="cj-nota">Las clases se ven alumno por alumno en <a href="#cobros">Cobro de clases</a> y la cantina, cuenta por cuenta en <a href="#consumos">Consumos</a>. Los turnos fijos se cobran desde la Agenda, cada semana por separado; sin cobrar cuentan desde el 29/12.</p></div>
       <div class="tarjeta"><h3>Turnos por forma de pago</h3>
         ${t.formas.length ? `<div class="lista-datos">${t.formas.map((f) => `<div><span>${f.texto}</span><b>${formatoPesos(f.monto)}</b></div>`).join("")}</div>
-        <p class="cj-nota">Son ${formatoPesos(t.senas)} de señas y ${formatoPesos(t.saldos)} de saldos. Las señas de la web entran por Mercado Pago.${t.formas.some((f) => f.id === "sin_detallar") ? " “Sin detallar” se completa desde la Agenda, tocando “Saldo cobrado”." : ""}</p>` : `<p class="cj-nota">No hay turnos cobrados en este período.</p>`}</div>
+        <p class="cj-nota">Son ${formatoPesos(t.senas)} de señas, ${formatoPesos(t.saldos)} de saldos y ${formatoPesos(c.fijos.cobrado)} de turnos fijos. Las señas de la web entran por Mercado Pago.${t.formas.some((f) => f.id === "sin_detallar") ? " “Sin detallar” se completa desde la Agenda, tocando “Saldo cobrado”." : ""}</p>` : `<p class="cj-nota">No hay turnos cobrados en este período.</p>`}</div>
       ${c.clases.formas.length ? `<div class="tarjeta"><h3>Clases por forma de pago</h3>
         <div class="lista-datos">${c.clases.formas.map((f) => `<div><span>${f.texto}</span><b>${formatoPesos(f.monto)}</b></div>`).join("")}</div></div>` : ""}
       ${c.destinos.length ? `<div class="tarjeta"><h3>A quién le transfirieron</h3>
@@ -87,7 +88,7 @@ function montarGasto(cont, c) {
         ${(gasto.todos ? filas : filas.slice(0, MAX)).map((f) => `<tr><td>${quien(f)}</td><td>${formatoPesos(f.cancha)}</td><td>${formatoPesos(f.cantina)}</td><td><b>${formatoPesos(f.total)}</b></td></tr>`).join("")}
       </tbody><tfoot><tr><td>Total</td><td>${formatoPesos(total("cancha"))}</td><td>${formatoPesos(total("cantina"))}</td><td>${formatoPesos(total("total"))}</td></tr></tfoot></table></div>
       ${filas.length > MAX && !gasto.todos ? `<button type="button" class="btn btn--fantasma btn--chico" data-gasto-todos>Ver los ${filas.length}</button>` : ""}
-      <p class="cj-nota">${turno && jugados ? `En promedio, cada turno gasta ${formatoPesos(total("total") / jugados)}. ` : ""}Es lo consumido, esté cobrado o no. En los turnos fijos la cancha va a precio de lista, porque no tienen cobro anotado.${turno ? "" : " La cantina de un turno figura a nombre de quien reservó."}</p>`
+      <p class="cj-nota">${turno && jugados ? `En promedio, cada turno gasta ${formatoPesos(total("total") / jugados)}. ` : ""}Es lo consumido, esté cobrado o no. En los turnos fijos sin cobrar, la cancha va a precio de lista.${turno ? "" : " La cantina de un turno figura a nombre de quien reservó."}</p>`
     : `<p class="cj-nota">No hubo turnos ni consumos en este período.</p>`}`;
   };
   cont.onclick = (e) => {

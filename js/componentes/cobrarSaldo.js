@@ -5,19 +5,37 @@
 import { FORMAS_PAGO, formasDelSaldo, montoSaldo, repartoSaldo } from "../padel/pagos.js";
 import { pedirDestino } from "./elegirDestino.js";
 import { actualizarReserva } from "../servicios/turnos.js";
-import { formatoPesos } from "../padel/tiempo.js";
+import { borrarCobroFijo, guardarCobroFijo } from "../servicios/cobrosFijos.js";
+import { comoTurno } from "../padel/cobrosFijos.js";
+import { etiquetaDia, formatoPesos } from "../padel/tiempo.js";
 import { conBoton, escapar, modal, toast } from "../ui.js";
 
-export function abrirCobrarSaldo(reserva, alGuardar) {
-  const saldo = montoSaldo(reserva);
+export const abrirCobrarSaldo = (reserva, alGuardar) => abrirCobro(reserva, alGuardar, {
+  titulo: reserva.saldo_cobrado ? "Forma de pago del saldo" : "Cobrar el saldo", listo: "Saldo cobrado.", quien: escapar(reserva.nombre),
+  // La columna del destino se toca solo si hace falta: anotar un cobro en efectivo no depende de ella.
+  guardar: (pagos, destino) => actualizarReserva(reserva.id, { saldo_cobrado: true, saldo_pagos: pagos, ...(destino || reserva.saldo_destino ? { saldo_destino: destino } : {}) }),
+  deshacer: () => actualizarReserva(reserva.id, { saldo_cobrado: false, saldo_pagos: null, ...(reserva.saldo_destino ? { saldo_destino: null } : {}) }),
+});
+
+/** Cobrar un turno fijo en una fecha: `t` es { fijo, fecha, desde, hasta, precio, cobro }. El importe viene de la tarifa y se puede cambiar. */
+export const abrirCobrarFijo = (t, alGuardar) => abrirCobro(t.cobro ? comoTurno(t.cobro) : { nombre: t.fijo.nombre, precio_total: t.precio }, alGuardar, {
+  titulo: t.cobro ? "Cobro del turno fijo" : "Cobrar el turno fijo", listo: "Turno cobrado.", editable: true,
+  quien: `${escapar(t.fijo.nombre)} · ${etiquetaDia(t.fecha)}`,
+  guardar: (pagos, destino, monto) => guardarCobroFijo(t, { monto, pagos, destino: destino || null }),
+  deshacer: () => borrarCobroFijo(t.cobro.id),
+});
+
+function abrirCobro(reserva, alGuardar, op) {
+  let saldo = montoSaldo(reserva);
   const corrige = !!reserva.saldo_cobrado;
   const formas = corrige ? formasDelSaldo(reserva) : [];
   const mixto = formas.length > 1;
   const reparto = mixto ? repartoSaldo(reserva) : {};
   const m = modal({
-    titulo: corrige ? "Forma de pago del saldo" : "Cobrar el saldo",
+    titulo: op.titulo,
     contenido: `<div class="cobro">
-      <p class="cobro__monto"><strong>${formatoPesos(saldo)}</strong><span>${escapar(reserva.nombre)}</span></p>
+      <p class="cobro__monto"><strong>${formatoPesos(saldo)}</strong><span>${op.quien}</span></p>
+      ${op.editable ? `<div class="campo cobro__fila cobro__importe"><label for="cobro-importe">Importe</label><input id="cobro-importe" type="number" inputmode="numeric" min="1" step="1" value="${saldo || ""}"></div>` : ""}
       <p class="cobro__pregunta" id="cobro-pregunta">¿Cómo te pagó?</p>
       <div class="cobro__formas" role="group" aria-labelledby="cobro-pregunta">
         ${FORMAS_PAGO.map((f) => `<button type="button" class="cobro__forma" data-forma="${f.id}" aria-pressed="${!mixto && formas[0] === f.id}"><span aria-hidden="true">${f.icono}</span>${f.texto}</button>`).join("")}
@@ -37,11 +55,12 @@ export function abrirCobrarSaldo(reserva, alGuardar) {
 
   const revisar = () => {
     const dif = saldo - Object.values(montos()).reduce((s, v) => s + v, 0);
-    form.querySelector(".cobro__falta").textContent = dif === 0 ? "✓ Suma justo el saldo." : dif > 0 ? `Faltan ${formatoPesos(dif)}.` : `Sobran ${formatoPesos(-dif)}.`;
-    form.querySelector("[type=submit]").disabled = dif !== 0;
+    form.querySelector(".cobro__falta").textContent = dif === 0 ? `✓ Suma justo ${op.editable ? "el importe" : "el saldo"}.` : dif > 0 ? `Faltan ${formatoPesos(dif)}.` : `Sobran ${formatoPesos(-dif)}.`;
+    form.querySelector("[type=submit]").disabled = dif !== 0 || saldo <= 0;
+    n.querySelectorAll("[data-forma]").forEach((b) => { b.disabled = op.editable && saldo <= 0; });
   };
-  const guardar = (boton, cambios, aviso) => conBoton(boton, async () => {
-    await actualizarReserva(reserva.id, cambios);
+  const guardar = (boton, hacer, aviso) => conBoton(boton, async () => {
+    await hacer();
     m.cerrar();
     toast(aviso);
     alGuardar();
@@ -51,9 +70,7 @@ export function abrirCobrarSaldo(reserva, alGuardar) {
   const cobrar = async (boton, pagos) => {
     const destino = await pedirDestino(Object.keys(pagos));
     if (destino === undefined) return;
-    // La columna se toca solo si hace falta: anotar un cobro en efectivo no depende de ella.
-    const cambia = destino || reserva.saldo_destino ? { saldo_destino: destino } : {};
-    guardar(boton, { saldo_cobrado: true, saldo_pagos: pagos, ...cambia }, corrige ? "Forma de pago guardada." : "Saldo cobrado.");
+    guardar(boton, () => op.guardar(pagos, destino, saldo), corrige ? (op.editable ? "Cobro guardado." : "Forma de pago guardada.") : op.listo);
   };
   n.querySelectorAll("[data-forma]").forEach((b) => { b.onclick = () => cobrar(b, { [b.dataset.forma]: saldo }); });
   n.querySelector("[data-mixto]").onclick = (e) => {
@@ -62,11 +79,17 @@ export function abrirCobrarSaldo(reserva, alGuardar) {
     if (!form.hidden) form.elements.efectivo.focus();
   };
   form.oninput = revisar;
+  const importe = n.querySelector("#cobro-importe");
+  if (importe) importe.oninput = () => {
+    saldo = Math.max(0, Math.round(Number(importe.value) || 0));
+    n.querySelector(".cobro__monto strong").textContent = formatoPesos(saldo);
+    revisar();
+  };
   form.onsubmit = (e) => {
     e.preventDefault();
     cobrar(e.submitter || form.querySelector("[type=submit]"), montos());
   };
   const deshacer = n.querySelector("[data-deshacer]");
-  if (deshacer) deshacer.onclick = () => guardar(deshacer, { saldo_cobrado: false, saldo_pagos: null, ...(reserva.saldo_destino ? { saldo_destino: null } : {}) }, "Listo, el saldo vuelve a figurar por cobrar.");
+  if (deshacer) deshacer.onclick = () => guardar(deshacer, op.deshacer, `Listo, el ${op.editable ? "turno" : "saldo"} vuelve a figurar por cobrar.`);
   revisar();
 }

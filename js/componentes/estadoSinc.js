@@ -5,6 +5,7 @@ import * as Sinc from "../offline/sinc.js";
 import * as T from "../servicios/turnos.js";
 import { fechasFijo, frenadaPor, dependientes } from "../offline/reglas.js";
 import { textoMotivo } from "../padel/cancelaciones.js";
+import { comoTurno } from "../padel/cobrosFijos.js";
 import { celularLegible } from "../auth.js";
 import { textoForma, textoSaldo } from "../padel/pagos.js";
 import { duracionTexto, etiquetaDia, formatoPesos, hoyAR, minutosAHora, minutosDesde, sumarDias } from "../padel/tiempo.js";
@@ -67,6 +68,7 @@ function queEs(o) {
       return `Editar ${cosa}`;
     },
     clase_cobros: () => (o.accion === "borrar" ? "Borrar un cobro de clase" : `${r.concepto === "pack" ? "Pack mensual" : "Cobro de clase"}${r.monto ? ` · ${formatoPesos(r.monto)}` : ""}${v.cobrado ? " · cobrado" : v.cobrado === false ? " · sin cobrar" : ""}`),
+    fijo_cobros: () => (o.accion === "borrar" ? "Deshacer el cobro de un turno fijo" : `Cobrar un turno fijo · ${formatoPesos(v.monto ?? r.monto)}`),
     bloqueos: () => (o.accion === "borrar" ? "Liberar un horario" : "Marcar horario ocupado"),
     turnos_fijos: () => (fechasFijo(o).repone.length ? "Vuelve el turno fijo" : "“No viene esta semana”"),
     cancelaciones: () => (o.accion === "borrar" ? "Borrar el motivo de una cancelación" : v.tipo === "dia" ? "Día de lluvia" : `Motivo: ${textoMotivo(v)}`),
@@ -89,6 +91,7 @@ function comoQuedo(o) {
     if (a.saldo_cobrado) return `en la web ya figura cobrado (${textoSaldo(a) || "sin forma de pago"})`;
   }
   if (o.tabla === "clase_cobros") return `en la web figura ${formatoPesos(a.monto || 0)}, ${a.cobrado ? "cobrado" : "sin cobrar"}`;
+  if (o.tabla === "fijo_cobros") return `en la web figura ${formatoPesos(a.monto || 0)}, ${textoSaldo(comoTurno(a)) || "sin forma de pago"}`;
   return "en la web quedó distinto";
 }
 function porQue(o) {
@@ -98,7 +101,7 @@ function porQue(o) {
     const quien = c.tipo === "fijo" ? `el turno fijo de ${c.nombre}` : c.tipo === "bloqueo" ? `“${c.nombre || "horario bloqueado"}”` : `${c.clase ? "la clase" : c.web ? "la reserva por la web" : "la reserva"} de ${c.nombre}`;
     return `Se cruza con ${quien}, de ${minutosAHora(c.desde)} a ${minutosAHora(c.hasta)}, que entró mientras no había conexión.`;
   }
-  if (o.motivo === "duplicado") return `Alguien ya anotó un cobro de esta clase: ${comoQuedo(o)}.`;
+  if (o.motivo === "duplicado") return `Alguien ya anotó un cobro de ${o.tabla === "fijo_cobros" ? "este turno" : "esta clase"}: ${comoQuedo(o)}.`;
   if (o.motivo === "borrado") return "Alguien lo borró de la web mientras no había conexión.";
   if (o.motivo === "cancelado" || o.motivo === "cambiado") return `Cambió mientras no había conexión: ${comoQuedo(o)}.`;
   return `La web no lo aceptó: ${mensajeAmigable(new Error(o.detalle || ""))}`;

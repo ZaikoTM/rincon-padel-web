@@ -104,3 +104,4 @@ Como hay una sola cancha, la página de Turnos muestra **una lista por día** (c
 - Base: `supabase/migrations/20261214120000_esquema_inicial.sql` (restricción de exclusión anti doble reserva, funciones `crear_reserva_pendiente`, `ocupacion_publica`, `cancelar_mi_reserva`, `reservar_clase`).
 - Servidor: `supabase/functions/crear-reserva`, `webhook-mercadopago`, `notificar-encargados`, `reservar-clase`.
 - Si un pago llega tarde y el horario ya se ocupó, la reserva queda como `pago_sin_turno` y se avisa a los encargados para devolver o reubicar.
+- Cobro de turnos fijos: Agenda → "Cobré el turno". Cada fecha se cobra aparte (tabla `fijo_cobros`, id = turno fijo + fecha). Suman en Caja, Estadísticas e Informes; sin cobrar cuentan como deuda desde el 29/12/2026.

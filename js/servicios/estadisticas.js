@@ -3,9 +3,11 @@
  * Números del club para el panel: ocupación, ingresos, clientes, clases y torneos.
  */
 import { repo } from "../datos/index.js";
-import { aISO, sumarDias, diaSemana, minutosDesde } from "../padel/tiempo.js";
+import { aISO, hoyAR, sumarDias, diaSemana, minutosDesde } from "../padel/tiempo.js";
 import { ocurrenciaFijo } from "../padel/disponibilidad.js";
 import { totalesPorForma } from "../padel/pagos.js";
+import { comoTurno, debeFijo, idCobroFijo } from "../padel/cobrosFijos.js";
+import { cobrosFijosEntre } from "./cobrosFijos.js";
 import { INICIO_COBROS } from "../padel/periodos.js";
 import { obtenerReglas } from "./turnos.js";
 import { cancelacionesEntre } from "./cancelaciones.js";
@@ -26,7 +28,7 @@ function diaDe(iso) {
 const claveCliente = (celular, nombre) => (celular ? "c:" + celular : "n:" + String(nombre || "").trim().toLowerCase());
 
 export async function calcularEstadisticas(desde, hasta) {
-  const [reservas, fijos, todosBloqueos, torneos, inscripciones, reglas, cancelaciones] = await Promise.all([
+  const [reservas, fijos, todosBloqueos, torneos, inscripciones, reglas, cancelaciones, cobrosFijos] = await Promise.all([
     repo.listar("reservas", { gte: { inicio: aISO(desde, 0) }, lt: { inicio: aISO(hasta, FIN_DIA) } }),
     repo.listar("turnos_fijos"),
     repo.listar("bloqueos", { lt: { inicio: aISO(hasta, FIN_DIA) }, gte: { fin: aISO(desde, 0) } }),
@@ -34,6 +36,7 @@ export async function calcularEstadisticas(desde, hasta) {
     repo.listar("inscripciones"),
     obtenerReglas(),
     cancelacionesEntre(desde, hasta).catch((e) => { console.warn("[cancelaciones]", e); return []; }),
+    cobrosFijosEntre(desde > INICIO_COBROS ? desde : INICIO_COBROS, hasta),
   ]);
   // Un horario cerrado por lluvia no es cancha usada.
   const suspendidos = new Set(cancelaciones.map((c) => c.id));
@@ -101,11 +104,16 @@ export async function calcularEstadisticas(desde, hasta) {
     if (r.saldo_cobrado) saldos += resto;
     else if (r.estado !== "ausente") pendiente += resto;
   }
-  // Turnos fijos: ingreso estimado según tarifa (se cobran en cancha).
+  // Turnos fijos: lo que pagaron cada semana o, sin cobro anotado, lo que vale según la tarifa.
+  const cobroFijo = new Map(cobrosFijos.map((c) => [c.id, c]));
+  const valeFijo = (fx, f) => Number(cobroFijo.get(idCobroFijo(fx.id, f))?.monto ?? precio(Number(fx.duracion_min)));
+  const cobradoFijos = cobrosFijos.reduce((s, c) => s + Number(c.monto), 0);
   let fijosCantidad = 0, fijosEstimado = 0;
   for (const f of dias) for (const fx of fijos) {
     if (fx.tipo === "clase" || f < INICIO_COBROS) continue;
-    if (ocurrenciaFijo(fx, f)) { fijosCantidad++; fijosEstimado += precio(Number(fx.duracion_min)); }
+    if (!ocurrenciaFijo(fx, f)) continue;
+    fijosCantidad++; fijosEstimado += valeFijo(fx, f);
+    if (f <= hoyAR() && debeFijo(f, cobroFijo.get(idCobroFijo(fx.id, f)))) pendiente += valeFijo(fx, f);
   }
 
   // Clientes frecuentes (turnos casuales; los fijos suman por semana que juegan).
@@ -119,7 +127,7 @@ export async function calcularEstadisticas(desde, hasta) {
   for (const r of turnos) if (r.estado !== "ausente") sumar(claveCliente(r.celular, r.nombre), r.nombre, r.celular, Number(r.precio_total));
   for (const f of dias) for (const fx of fijos) {
     if (fx.tipo === "clase" || !ocurrenciaFijo(fx, f)) continue;
-    sumar(claveCliente(fx.celular, fx.nombre), fx.nombre, fx.celular, precio(Number(fx.duracion_min)), true);
+    sumar(claveCliente(fx.celular, fx.nombre), fx.nombre, fx.celular, valeFijo(fx, f), true);
   }
   const frecuentes = [...clientes.values()].sort((a, b) => b.veces - a.veces || b.monto - a.monto).slice(0, 10);
 
@@ -139,7 +147,7 @@ export async function calcularEstadisticas(desde, hasta) {
     porDiaSemana: porDiaSemana.map((d) => (d.disponible ? d.ocupado / d.disponible : null)),
     mapa: mapa.map((fila) => fila.map((c) => (c.dias ? c.ocupado / c.dias : null))),
     turnos: { cantidad: turnos.length, web: turnos.filter((r) => r.canal !== "admin").length, manual: turnos.filter((r) => r.canal === "admin").length, ausentes: turnos.filter((r) => r.estado === "ausente").length, canceladas: reservas.filter((r) => r.estado === "cancelada" && r.tipo !== "clase").length },
-    ingresos: { senas, saldos, pendiente, cobrado: senas + saldos, formas: totalesPorForma(pagos), fijosCantidad, fijosEstimado, recortado: desde < INICIO_COBROS },
+    ingresos: { senas, saldos, pendiente, fijos: cobradoFijos, cobrado: senas + saldos + cobradoFijos, formas: totalesPorForma([...pagos, ...cobrosFijos.map(comoTurno)]), fijosCantidad, fijosEstimado, recortado: desde < INICIO_COBROS },
     clases: { cantidad: clases.length, horas: clases.reduce((s, r) => s + Number(r.duracion_min), 0) / 60 },
     frecuentes,
     torneos: torneosRes,

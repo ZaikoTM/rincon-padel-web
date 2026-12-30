@@ -6,7 +6,7 @@
 - **Precio:** cada ítem guarda una copia del precio y la promo. Cambiar la lista no toca lo ya anotado.
 - **División:** cada ítem se reparte entre las personas de `para` (vacío = todas). Lo que deben entre todos suma siempre lo que falta de la cuenta. Reglas en `js/padel/consumos.js`, con tests.
 - **Una cuenta por turno:** su id sale del turno (o del turno fijo y la fecha), así dos dispositivos no la duplican.
-- **Caja e Informes:** cuentan por el día del consumo, igual que los turnos. "Cuánto gastó cada uno" suma cancha y cantina; los turnos fijos van a precio de lista.
+- **Caja e Informes:** cuentan por el día del consumo, igual que los turnos. "Cuánto gastó cada uno" suma cancha y cantina; los turnos fijos van a lo que pagaron ese día o, sin cobrar, a precio de lista.
 - **Imágenes:** dibujos propios en `js/componentes/iconosCatalogo.js`; si el producto tiene `imagen_url`, se usa esa. Al subir una foto, el fondo blanco liso se saca solo; con cualquier otro fondo se marca el borde a mano (`js/componentes/contornoFoto.js`). Un PNG transparente queda como está. Las fotos que manda el club van sin fondo en `assets/cantina/` y se suman como un dibujo más.
 
 ## Quién pidió y productos a mano

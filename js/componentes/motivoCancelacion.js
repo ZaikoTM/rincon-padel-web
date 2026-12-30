@@ -29,7 +29,7 @@ export async function abrirMotivo(t, fecha, alGuardar) {
         ${MOTIVOS.map((x) => `<button type="button" class="cobro__forma${x.id === "otro" ? " cobro__forma--mixto" : ""}" data-motivo="${x.id}" aria-pressed="${x.id === st.motivo}"><span aria-hidden="true">${x.icono}</span>${nombreMotivo(x.id, clase)}</button>`).join("")}
       </div>
       <div class="campo"><label for="mc-detalle">Detalle (opcional)</label><input id="mc-detalle" name="detalle" maxlength="300" autocomplete="off" placeholder="Ej. avisó por WhatsApp a la mañana" value="${escapar(t.baja?.detalle || "")}"></div>
-      ${pagado ? `<label class="mc-check"><input type="checkbox" name="quitar" checked><span>Sacar el cobro de ${formatoPesos(pagado)}<small>Deja de contar como cobrada. Destildalo si te la pagaron y se la vas a compensar.</small></span></label>` : ""}
+      ${pagado ? `<label class="mc-check"><input type="checkbox" name="quitar" checked><span>Sacar el cobro de ${formatoPesos(pagado)}<small>${clase ? "Deja de contar como cobrada. Destildalo si te la pagaron y se la vas a compensar." : "Deja de sumar en Caja. Destildalo si te quedás con la plata y se lo vas a compensar."}</small></span></label>` : ""}
       ${sena ? `<p class="texto-suave" style="margin:0;font-size:.88rem">Pagó ${formatoPesos(sena)}, y al cancelarlo deja de sumar en Caja. Si lo pasa a otro día, usá Editar.</p>` : ""}
       ${t.tomado || (paso && !t.cerrado) ? "" : casilla(t.cerrado)}
       <button class="btn btn--primario btn--bloque btn--grande" type="submit"${st.motivo ? "" : " disabled"}>${st.motivo ? "Guardar" : "Elegí el motivo"}</button>
@@ -80,7 +80,7 @@ export const claseCancelada = (r, baja) => `<span class="ag-motivo">${motivoDe(b
 /** Suspender por lluvia los turnos del día que se elijan. `ahora`: minuto actual si el día es hoy (lo que ya empezó no viene marcado). */
 export function abrirLluvia({ fecha, turnos, ahora = null, alGuardar }) {
   const conSena = (t) => !t.fijo && t.ref.tipo !== "clase" && t.ref.sena_pagada;
-  const nota = (t) => (conSena(t) ? `Pagó ${formatoPesos(t.ref.saldo_cobrado ? t.ref.precio_total : t.ref.sena)}. Si lo pasás a otro día, usá Editar en vez de suspenderlo.` : t.fijo ? (t.ref.tipo === "clase" ? "Clase fija" : "Turno fijo") : t.ref.tipo === "clase" ? "Clase" : "Reserva");
+  const nota = (t) => (conSena(t) ? `Pagó ${formatoPesos(t.ref.saldo_cobrado ? t.ref.precio_total : t.ref.sena)}. Si lo pasás a otro día, usá Editar en vez de suspenderlo.` : t.fijo ? (t.ref.tipo === "clase" ? "Clase fija" : t.cobro ? `Turno fijo. Pagó ${formatoPesos(t.cobro.monto)}, y ese cobro queda en Caja.` : "Turno fijo") : t.ref.tipo === "clase" ? "Clase" : "Reserva");
   const m = modal({
     titulo: "Suspender por lluvia",
     contenido: `<form class="form mc">

@@ -20,7 +20,7 @@ const MS = { leer: 6000, leerSinCopia: 25000, guardar: 12000, probar: 6000, subi
 const ESPERAS = [4, 8, 15, 30, 60]; // segundos entre intentos mientras no hay conexión
 const CADA_COPIA = 5 * 60000;
 const PAGINA = 1000; // la base devuelve como mucho 1000 filas por pedido
-const PAGINADAS = new Set(["reservas", "clase_cobros", "bloqueos", "alumnos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones"]);
+const PAGINADAS = new Set(["reservas", "clase_cobros", "bloqueos", "alumnos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones", "fijo_cobros"]);
 
 const estado = { activa: false, enLinea: true, sesionVencida: false, subiendo: false, copiaDe: null, cola: [] };
 const oyentes = new Set();
@@ -348,6 +348,12 @@ async function subirNuevo(o, actual) {
     // El motivo de un turno lo pueden haber anotado desde otro dispositivo: vale el último.
     if (o.tabla === "cancelaciones" && !["motivo", "detalle"].every((k) => R.iguales(actual[k], o.valores[k]))) {
       return terminar(await pedir((corte) => web.actualizar(o.tabla, o.id, { motivo: o.valores.motivo, detalle: o.valores.detalle }, "id", corte)));
+    }
+    // Otro encargado ya había cobrado ese turno fijo, y no igual: lo decide una persona.
+    if (o.tabla === "fijo_cobros" && !["monto", "pagos", "destino"].every((k) => R.iguales(actual[k], o.valores[k]))) {
+      if (!o.forzar) return { motivo: "duplicado", actual };
+      const { monto, pagos, destino } = o.valores;
+      return terminar(await pedir((corte) => web.actualizar(o.tabla, o.id, { monto, pagos, destino: destino ?? null }, "id", corte)));
     }
     return terminar(actual);
   }

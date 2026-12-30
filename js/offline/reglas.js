@@ -10,7 +10,7 @@
 import { idCuentaFijo } from "../padel/consumos.js";
 
 /** Tablas que se copian enteras. En `reservas` solo desde hace DIAS_RESERVAS días. */
-export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones", "torneos", "eventos"];
+export const TABLAS_COPIA = ["config_club", "tarifas", "profesores", "turnos_fijos", "bloqueos", "reservas", "clase_cobros", "alumnos", "alumno_grupos", "alumno_grupo_miembros", "alumno_planes", "alumno_semanas", "precios_clases", "horarios_clase", "cantina_productos", "consumos", "consumo_items", "consumo_pagos", "cancelaciones", "torneos", "eventos", "fijo_cobros"];
 export const DIAS_RESERVAS = 120;
 
 /** Lo que se puede cambiar sin internet. El resto necesita conexión. */
@@ -19,7 +19,7 @@ export function sePuedeAnotar(accion, tabla, valores) {
   if (tabla === "torneos") return accion === "actualizar" && Object.keys(valores).join() === "estado"; // cancelar un torneo o deshacerlo
   if (tabla === "eventos") return accion === "actualizar" && Object.keys(valores).join() === "activo"; // sacarlo de Inicio o volver a mostrarlo
   if (tabla === "alumnos") return accion !== "borrar";
-  return ["reservas", "bloqueos", "clase_cobros", "consumos", "consumo_items", "consumo_pagos", "cancelaciones"].includes(tabla);
+  return ["reservas", "bloqueos", "clase_cobros", "consumos", "consumo_items", "consumo_pagos", "cancelaciones", "fijo_cobros"].includes(tabla);
 }
 
 /** Lo que la base completa sola al crear una fila (la copia local lo necesita igual). */
@@ -31,6 +31,7 @@ export const POR_DEFECTO = {
   consumos: { reserva_id: null, fijo_id: null, torneo_id: null, torneo_nombre: null, celular: null, hora: null, personas: [], paga_despues: false },
   consumo_items: { sabor: null, promo_cantidad: null, promo_precio: null, para: [] },
   consumo_pagos: { persona: null, nombre: "", destino: null },
+  fijo_cobros: { nombre: "", hora: null, duracion_min: 0, pagos: {}, destino: null },
   cancelaciones: { fijo_id: null, reserva_id: null, nombre: "", clase: false, hora: null, duracion_min: 0, detalle: "", torneo_id: null, guardado: null },
 };
 

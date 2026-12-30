@@ -25,7 +25,9 @@ import { ICONOS } from "../componentes/iconos.js";
 import { montarMenuAdmin, TABS } from "../componentes/menuAdmin.js";
 import { calcularEstadisticas, FRANJA_INICIO } from "../servicios/estadisticas.js";
 import { FORMAS_PAGO, montoSaldo, textoSaldo, totalesPorForma } from "../padel/pagos.js";
-import { abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
+import { abrirCobrarFijo, abrirCobrarSaldo } from "../componentes/cobrarSaldo.js";
+import { cobrosFijosEntre } from "../servicios/cobrosFijos.js";
+import { comoTurno, debeFijo, idCobroFijo } from "../padel/cobrosFijos.js";
 import { pedirDestino } from "../componentes/elegirDestino.js";
 import * as Consumos from "../servicios/consumos.js";
 import { abrirCuentaConsumo, nuevaEnTorneo, resumenConsumo } from "../componentes/cuentaConsumo.js";
@@ -151,11 +153,13 @@ async function pintarAgenda(silencioso = false) {
   $("#ag-lluvia").disabled = true;
   if (silencioso !== true) cargando(cont);
   try {
-    const [{ reservas, bloqueos, fijos, ocupados }, cobros, cuentas, cancelaciones] = await Promise.all([
+    const [{ reservas, bloqueos, fijos, ocupados }, cobros, cuentas, cancelaciones, cobrosFijos, reglas] = await Promise.all([
       T.agendaDia(fechaAgenda),
       Cobros.cobrosEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[cobros]", e); return []; }), // la agenda se ve igual si esto falla
       Consumos.cuentasEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[consumos]", e); return []; }),
       cancelacionesEntre(fechaAgenda, fechaAgenda).catch((e) => { console.warn("[cancelaciones]", e); return []; }),
+      cobrosFijosEntre(fechaAgenda, fechaAgenda),
+      T.obtenerReglas(),
     ]);
     if (n !== pedidoAgenda || !cont.isConnected) return;
     const items = [];
@@ -170,7 +174,13 @@ async function pintarAgenda(silencioso = false) {
     // Las eliminadas (canceladas) y vencidas no se muestran: quedan guardadas en la base como historial.
     for (const r of reservas.filter((x) => !["cancelada", "expirada"].includes(x.estado) && !(x.estado === "pendiente_pago" && x.vence_retencion && minutosHasta(x.vence_retencion) < -30))) items.push({ desde: minutosDesde(fechaAgenda, r.inicio), hasta: minutosDesde(fechaAgenda, r.fin), tipo: "reserva", ref: r });
     for (const s of suspendidos) items.push({ ...s, tipo: "suspendido", suspendido: true, tomado: ocupados.some((o) => o.ref.id !== s.id && seSuperponen(s.desde, s.hasta, o.desde, o.hasta)) });
+    // Turnos fijos de jugadores: su cobro es el de esta fecha, no el de todas las semanas.
+    for (const i of items) if ((i.tipo === "fijo" || i.fijo) && i.ref.tipo !== "clase") {
+      i.cobro = cobrosFijos.find((c) => c.id === idCobroFijo(i.ref.id, fechaAgenda)) || null;
+      i.precio = reglas.duraciones.find((d) => d.minutos === Number(i.ref.duracion_min))?.precio || 0;
+    }
     items.sort((a, b) => a.desde - b.desde);
+    const faltaFijos = items.reduce((s, i) => s + (i.tipo === "fijo" && i.ref.tipo !== "clase" && debeFijo(fechaAgenda, i.cobro) ? i.precio : 0), 0);
     const juegan = items.filter((i) => i.tipo === "fijo" || (i.tipo === "reserva" && i.ref.estado === "confirmada"));
     const ahora = fechaAgenda === T.diaDeTurno(new Date().toISOString()) ? minutosDesde(fechaAgenda, new Date().toISOString()) : null;
     $("#ag-lluvia").disabled = false;
@@ -180,9 +190,9 @@ async function pintarAgenda(silencioso = false) {
     const resumen = `<div class="stats ag-stats">
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">🎾</span><div class="stat__valor">${activas.length}</div><div class="stat__etiqueta">Reservas</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">📌</span><div class="stat__valor">${items.filter((i) => i.tipo === "fijo").length}</div><div class="stat__etiqueta">Turnos fijos</div></div>
-      <div class="stat"><span class="ag-stat-ico" aria-hidden="true">💵</span><div class="stat__valor">${formatoPesos(activas.filter((r) => !r.saldo_cobrado && r.tipo !== "clase").reduce((t, r) => t + (r.precio_total - (r.sena_pagada ? r.sena : 0)), 0))}</div><div class="stat__etiqueta">Falta cobrar</div></div>
+      <div class="stat"><span class="ag-stat-ico" aria-hidden="true">💵</span><div class="stat__valor">${formatoPesos(activas.filter((r) => !r.saldo_cobrado && r.tipo !== "clase").reduce((t, r) => t + (r.precio_total - (r.sena_pagada ? r.sena : 0)), faltaFijos))}</div><div class="stat__etiqueta">Falta cobrar</div></div>
       <div class="stat"><span class="ag-stat-ico" aria-hidden="true">🟢</span><div class="stat__valor">${calcularHorarios({ duracion: 90, ocupados }).filter((h) => h.libre).length}</div><div class="stat__etiqueta">Inicios libres (1:30 h)</div></div>
-    </div>${htmlCobradoDia(reservas.filter((r) => T.diaDeTurno(r.inicio) === fechaAgenda))}${htmlLluvia(cancelaciones)}`;
+    </div>${htmlCobradoDia(reservas.filter((r) => T.diaDeTurno(r.inicio) === fechaAgenda), cobrosFijos)}${htmlLluvia(cancelaciones)}`;
     cont.onclick = (e) => accionAgenda(e, { reservas, items, clases: new Map(), consumo: new Map() });
 
     if (!items.length) {
@@ -214,8 +224,8 @@ const ICO = {
 };
 
 /** Renglón de la Agenda con lo cobrado de los turnos del día, separado por forma de pago. */
-function htmlCobradoDia(reservas) {
-  const formas = totalesPorForma(reservas.filter((r) => r.tipo !== "clase" && ["confirmada", "jugada", "ausente"].includes(r.estado)));
+function htmlCobradoDia(reservas, cobrosFijos) {
+  const formas = totalesPorForma([...reservas.filter((r) => r.tipo !== "clase" && ["confirmada", "jugada", "ausente"].includes(r.estado)), ...cobrosFijos.map(comoTurno)]);
   if (!formas.length) return "";
   return `<p class="ag-cobrado"><strong>Cobrado ${formatoPesos(formas.reduce((s, f) => s + f.monto, 0))}</strong>${formas.map((f) => `<span>${f.texto} <b>${formatoPesos(f.monto)}</b></span>`).join("")}</p>`;
 }
@@ -241,6 +251,15 @@ function cobroAgenda(clave, clases) {
   };
 }
 
+/** Datos y botón de cobro de un turno fijo en la fecha que se está viendo. */
+function cobroFijoAgenda({ ref, cobro, precio }) {
+  if (!cobro) return {
+    datos: debeFijo(fechaAgenda, cobro) && precio ? `<span class="ag-plata ag-plata--cobrar">Cobrar ${formatoPesos(precio)}</span>` : "",
+    botones: `<button class="btn btn--primario btn--chico" data-cobro-fijo="${ref.id}">Cobré el turno</button>`,
+  };
+  return { datos: `<button type="button" class="ag-plata ag-plata--ok ag-plata--editar" data-cobro-fijo="${ref.id}" title="Cambiar el cobro">Cobrado ${formatoPesos(cobro.monto)} · ${textoSaldo(comoTurno(cobro))}${cobro.destino ? ` a ${escapar(cobro.destino)}` : ""} ${ICO.ok}</button>`, botones: "" };
+}
+
 /** Marca de los cambios que todavía no llegaron a la web. */
 const sinSubir = (x) => (x._conflicto ? `<button type="button" class="estado estado--revisar" data-revisar>⚠️ Para revisar</button>` : x._pendiente ? `<span class="estado estado--sin-subir">⏳ Sin subir</span>` : "");
 
@@ -263,6 +282,7 @@ function itemAgenda(i, clases, consumo) {
         <div class="ag-cabeza"><h3>${escapar(r.nombre)}</h3><span class="estado estado--suspendido">${r.tipo === "clase" ? "Clase cancelada" : i.fijo ? "No viene" : "Cancelado"}</span>${sinSubir(i.baja || i.ref)}</div>
         <div class="ag-datos"><span class="ag-motivo">${motivoDe(i.baja?.motivo).icono} ${escapar(textoMotivo(i.baja))}</span>
           <span>${i.tomado ? "Otra persona tomó el horario" : i.cerrado ? "Cerrado en la web" : "Libre en la web"}</span>${r.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(r.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(r.celular)}</a>` : ""}
+          ${i.cobro ? `<span class="ag-plata ag-plata--ok">Pagó ${formatoPesos(i.cobro.monto)}</span>` : ""}
           ${sena ? `<span class="ag-plata ag-plata--cobrar">Había pagado ${formatoPesos(r.saldo_cobrado ? r.precio_total : r.sena)}</span>` : ""}</div>
         <div class="ag-acciones"><button class="btn btn--secundario btn--chico" data-motivo-de="${i.id}">${i.baja ? "Cambiar motivo" : "Poner motivo"}</button>${i.tomado ? "" : `<button class="btn btn--fantasma btn--chico" data-reponer="${i.id}">${r.tipo === "clase" ? "Deshacer: sí se da" : "Deshacer: sí viene"}</button>`}</div>
       </div></article>`;
@@ -271,10 +291,10 @@ function itemAgenda(i, clases, consumo) {
   const btnCantina = `<button class="btn btn--secundario btn--chico" data-consumo="${i.ref.id}">🍺 Consumos</button>`;
   if (i.tipo === "fijo") {
     const f = i.ref;
-    const cobro = f.tipo === "clase" ? cobroAgenda(`f:${f.id}:${fechaAgenda}`, clases) : { datos: "", botones: "" };
+    const cobro = f.tipo === "clase" ? cobroAgenda(`f:${f.id}:${fechaAgenda}`, clases) : cobroFijoAgenda(i);
     return `<article class="ag-item ag-item--fijo">${hora}
       <div class="ag-cuerpo">
-        <div class="ag-cabeza"><h3>${escapar(f.nombre)}</h3><span class="estado estado--fijo">${f.tipo === "clase" ? "Clase fija" : "Fijo"}</span></div>
+        <div class="ag-cabeza"><h3>${escapar(f.nombre)}</h3><span class="estado estado--fijo">${f.tipo === "clase" ? "Clase fija" : "Fijo"}</span>${i.cobro ? sinSubir(i.cobro) : ""}</div>
         <div class="ag-datos"><span>Todos los ${DIAS_SEMANA[f.dia_semana].toLowerCase()}</span>${f.celular ? `<a class="ag-wsp" href="https://wa.me/${escapar(f.celular)}" target="_blank" rel="noopener">${ICO.wsp}${celularLegible(f.celular)}</a>` : ""}${cobro.datos}${cantina}</div>
         <div class="ag-acciones">${cobro.botones}${btnCantina}<button class="btn btn--secundario btn--chico" data-editar-fijo="${f.id}">Editar</button><button class="btn btn--fantasma btn--chico" data-liberar-fijo="${f.id}">${f.tipo === "clase" ? "Cancelar clase" : "No viene esta semana"}</button></div>
       </div></article>`;
@@ -333,6 +353,10 @@ async function accionAgenda(e, { reservas, clases, consumo, items }) {
   if (escucharCancelado(b, items.filter((i) => i.evento).map((i) => i.baja), pintarAgenda)) return;
   if (b.dataset.cancelarEvento) return conBoton(b, async () => abrirCancelarEvento(await objetivoDeBloqueo(items.find((i) => i.tipo === "bloqueo" && i.ref.id === b.dataset.cancelarEvento).ref), pintarAgenda));
   if (b.dataset.saldo) return abrirCobrarSaldo(buscar(b.dataset.saldo), pintarAgenda);
+  if (b.dataset.cobroFijo) {
+    const i = items.find((x) => x.tipo === "fijo" && x.ref.id === b.dataset.cobroFijo);
+    return abrirCobrarFijo({ ...i, fijo: i.ref, fecha: fechaAgenda }, pintarAgenda);
+  }
   if (b.dataset.cobreClase) return cobrarTodo(b, clases.get(b.dataset.cobreClase).cobros, pintarAgenda);
   if (b.dataset.ausente) {
     if (!(await confirmar("¿Marcar que no se presentó? La seña no se devuelve."))) return;
@@ -731,8 +755,8 @@ function pintarEstadisticas(e) {
       <div class="stat"><div class="stat__valor">${pct(e.ocupacion)}</div><div class="stat__etiqueta">Ocupación de la cancha</div></div>
       <div class="stat"><div class="stat__valor">${horas(e.horasOcupadas)}</div><div class="stat__etiqueta">Horas ocupadas en ${e.dias} días</div></div>
       <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.cobrado)}</div><div class="stat__etiqueta">Cobrado de turnos${e.ingresos.recortado ? ", desde el 21/12" : ""}</div></div>
-      <div class="stat"><div class="stat__valor" style="color:var(--naranja)">${formatoPesos(e.ingresos.pendiente)}</div><div class="stat__etiqueta">Saldos sin marcar</div></div>
-      <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.fijosEstimado)}</div><div class="stat__etiqueta">Turnos fijos (${e.ingresos.fijosCantidad}), estimado</div></div>
+      <div class="stat"><div class="stat__valor" style="color:var(--naranja)">${formatoPesos(e.ingresos.pendiente)}</div><div class="stat__etiqueta">Sin marcar como cobrado</div></div>
+      <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.fijosEstimado)}</div><div class="stat__etiqueta">Valor de los turnos fijos (${e.ingresos.fijosCantidad})</div></div>
     </div>
     ${sinDatos ? `<div class="aviso" style="margin-top:12px">Todavía no hay movimiento en estas fechas.</div>` : ""}
     <div class="grilla-est">
@@ -757,6 +781,7 @@ function pintarEstadisticas(e) {
           <div><span>Eliminados o cancelados</span><b>${e.turnos.canceladas}</b></div>
           <div><span>Señas cobradas</span><b>${formatoPesos(e.ingresos.senas)}</b></div>
           <div><span>Saldos cobrados en cancha</span><b>${formatoPesos(e.ingresos.saldos)}</b></div>
+          <div><span>Turnos fijos cobrados</span><b>${formatoPesos(e.ingresos.fijos)}</b></div>
           <div><span>Clases dadas (se pagan al profe)</span><b>${e.clases.cantidad} · ${horas(e.clases.horas)}</b></div>
         </div></section>
       <section class="tarjeta"><h3>Clientes que más juegan</h3>
