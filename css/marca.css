@@ -3139,3 +3139,12 @@ button.ar-flojo:hover { border-color: var(--verde); }
 .mos-fav { position: absolute; top: 6px; left: 10px; color: #ffc83d; font-size: 1.2rem; text-shadow: 0 1px 4px #000; }
 .ej-fav[aria-pressed="true"] { color: #ffc83d; }
 @media (max-width: 640px) { .ar-lista, .ar-mias { grid-template-columns: 1fr; } .ar-nivel, .ar-nivel .segmentado { width: 100%; } .ar-nivel .segmentado button { flex: 1; padding-inline: 4px; font-size: .8rem; } }
+.ej-personas { margin: 0; font-size: 1rem; }
+.ej-bloque--meta { border-color: rgba(91,227,58,.4); background: rgba(91,227,58,.07); }
+.ej-bloque--meta p { margin: 0; }
+.mos-txt .mos-personas, .ar-item__txt .mos-personas { color: rgba(255,255,255,.85); }
+.ar-item__txt .mos-personas { margin: 0 0 6px; }
+.ar-seg button { padding-inline: 13px; white-space: nowrap; }
+@media (max-width: 400px) { .ar-seg button { padding-inline: 10px; } }
+.al > .mos-filtros, .al > .mos-tipos, .al > .mos-grupo { min-width: 0; }
+@media (max-width: 640px) { .mos-filtros .chips { flex: 0 1 100%; min-width: 0; } }

@@ -45,6 +45,12 @@ test("lo flojo entra en la próxima clase aunque sea reciente, y dice por qué",
   assert.ok(c.includes("remate") && !c.includes("volea"));
   assert.equal(motivo(BIB.find((x) => x.id === "remate"), { repaso }), "Quedó flojo: 3/10");
 });
+test("no propone lo que necesita más alumnos, y si sobran va más abajo", () => {
+  const b = [{ ...e("cuatro", "juegos", "Intermedio"), personas_min: 4, personas_max: 4 }, { ...e("uno", "juegos", "Intermedio"), personas_min: 1, personas_max: 2 }, { ...e("todos", "juegos", "Intermedio"), personas_min: 1, personas_max: null }];
+  assert.deepEqual(ids(candidatos(b, "juegos", { cuantos: 1 })), ["todos", "uno"]);
+  assert.deepEqual(ids(candidatos(b, "juegos", { cuantos: 4 })), ["cuatro", "todos", "uno"]);
+  assert.equal(motivo(b[0], { cuantos: 2 }), "Faltan alumnos: es para 4 alumnos");
+});
 test("nivel, público y título salen solos", () => {
   assert.deepEqual([nivelDe("Inicial"), nivelDe("Competencia"), nivelDe(null)], ["Principiante", "Avanzado", ""]);
   assert.deepEqual([publicoDe(["Niños avanzados"]), publicoDe([undefined, "Martes"])], ["ninos", "adultos"]);

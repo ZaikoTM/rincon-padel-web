@@ -31,7 +31,16 @@ export const tipoDe = (e) => (TIPOS[e?.tipo] ? e.tipo : e?.golpe ? "golpes" : "j
 /** Separados por nivel, de más fácil a más difícil. */
 export const porNivel = (lista) => [...DIFICULTAD, ""].map((n) => ({ nivel: n || "Para todos los niveles", ejercicios: lista.filter((e) => (DIFICULTAD.includes(e.nivel) ? e.nivel : "") === n) })).filter((g) => g.ejercicios.length);
 /** Los que sirven para ese público y ese nivel. Uno sin público o sin nivel sirve para todos. */
-export const filtrarEjercicios = (lista, { publico, nivel } = {}) => lista.filter((e) => (!publico || !e.publico || e.publico === publico) && (!nivel || !e.nivel || e.nivel === nivel));
+export const filtrarEjercicios = (lista, { publico, nivel, cuantos } = {}) => lista.filter((e) => alcanzan(e, Number(cuantos)) && !sobran(e, Number(cuantos)) && (!publico || !e.publico || e.publico === publico) && (!nivel || !e.nivel || e.nivel === nivel));
+/** Para cuántos alumnos es, sin contar al profe. Vacío si no se cargó. */
+export function personas({ personas_min: a, personas_max: b } = {}) {
+  if (!a) return "";
+  if (!b) return a === 1 ? "1 alumno o más" : `${a} alumnos o más`;
+  return a === b ? `${a} alumno${a === 1 ? "" : "s"}` : b === a + 1 ? `${a} o ${b} alumnos` : `De ${a} a ${b} alumnos`;
+}
+/** ¿Se puede hacer con esa cantidad? Uno sin cargar sirve siempre. */
+export const alcanzan = (e, n) => !n || !e.personas_min || e.personas_min <= n;
+export const sobran = (e, n) => Boolean(n && e.personas_max && e.personas_max < n);
 export const paraQuien = (e) => [PUBLICOS[e?.publico], e?.nivel].filter(Boolean).join(" · ");
 
 export const PUNTOS = { profe: "Profe", alumno: "Alumno", cono: "Cono" };

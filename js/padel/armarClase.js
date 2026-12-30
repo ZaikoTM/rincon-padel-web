@@ -2,7 +2,7 @@
  * RINCÓN PÁDEL — padel/armarClase.js
  * Reglas puras para armar una clase: qué quedó flojo, qué ejercicio conviene en cada parte y cuántos minutos.
  */
-import { DIFICULTAD, TIPOS, limpiarElegidos, tipoDe } from "./ejercicios.js";
+import { DIFICULTAD, TIPOS, alcanzan, limpiarElegidos, personas, sobran, tipoDe } from "./ejercicios.js";
 
 export const FLOJO = 5; // de acá para abajo hay que repasarlo
 export const MINUTOS = [45, 60, 90, 120];
@@ -47,27 +47,29 @@ export function yaVistos(semanas, previstas = []) {
   return new Set([...ultimas, ...previstas].flatMap((c) => (Array.isArray(c.ejercicios) ? c.ejercicios : []).filter((e) => e.hecho !== false).map((e) => e.id)));
 }
 
-/** Los ejercicios de un tipo, del que más conviene al que menos. Nunca mezcla niños con adultos. `variar`: que no se repita el golpe en la misma clase. */
-export function candidatos(biblioteca, tipo, { publico = "", nivel = "", golpes = [], repaso = null, vistos = new Set() } = {}, ya = [], variar = true) {
+/** Los ejercicios de un tipo, del que más conviene al que menos. Nunca mezcla niños con adultos. Si no alcanzan los alumnos, no se propone; si sobran, va más abajo. `variar`: que no se repita el golpe en la misma clase. */
+export function candidatos(biblioteca, tipo, { publico = "", nivel = "", cuantos = 0, golpes = [], repaso = null, vistos = new Set() } = {}, ya = [], variar = true) {
   const n = DIFICULTAD.indexOf(nivel), usados = ya.map((e) => e.golpe).filter(Boolean);
   const puntos = (e) => {
     const lejos = n < 0 || !e.nivel ? 0 : Math.abs(DIFICULTAD.indexOf(e.nivel) - n);
     const flojo = repaso?.ejercicios.some((x) => x.ejercicio.id === e.id), golpeFlojo = repaso?.golpes.some((g) => g.golpe === e.golpe);
-    return (golpes.includes(e.golpe) ? 50 : 0) + (flojo ? 40 : vistos.has(e.id) ? -25 : 0) + (golpeFlojo ? 12 : 0) + (e.favorito ? 10 : 0) - lejos * 22 - (variar && usados.includes(e.golpe) ? 30 : 0);
+    return (golpes.includes(e.golpe) ? 50 : 0) + (flojo ? 40 : vistos.has(e.id) ? -25 : 0) + (golpeFlojo ? 12 : 0) + (e.favorito ? 10 : 0) - lejos * 22 - (sobran(e, cuantos) ? 45 : 0) - (variar && usados.includes(e.golpe) ? 30 : 0);
   };
-  return biblioteca.filter((e) => tipoDe(e) === tipo && (!publico || !e.publico || e.publico === publico) && !ya.some((x) => x.id === e.id))
+  return biblioteca.filter((e) => tipoDe(e) === tipo && alcanzan(e, cuantos) && (!publico || !e.publico || e.publico === publico) && !ya.some((x) => x.id === e.id))
     .map((e) => [e, puntos(e)]).sort((a, b) => b[1] - a[1] || a[0].nombre.localeCompare(b[0].nombre, "es")).map(([e]) => e);
 }
 
 /** Por qué se propone, en pocas palabras. */
-export function motivo(e, { golpes = [], nivel = "", repaso = null, nombreGolpe = (k) => k } = {}) {
+export function motivo(e, { golpes = [], nivel = "", cuantos = 0, repaso = null, nombreGolpe = (k) => k } = {}) {
+  if (!alcanzan(e, cuantos)) return `Faltan alumnos: es para ${personas(e).toLowerCase()}`;
   const f = repaso?.ejercicios.find((x) => x.ejercicio.id === e.id);
   if (f) return f.pendiente ? "Quedó sin hacer" : `Quedó flojo: ${f.puntaje}/10`;
   if (e.golpe && golpes.includes(e.golpe)) return `Trabaja ${nombreGolpe(e.golpe).toLowerCase()}`;
   const g = repaso?.golpes.find((x) => x.golpe === e.golpe);
   if (g) return `Refuerza ${nombreGolpe(e.golpe).toLowerCase()}: ${g.puntaje}/10`;
   if (e.favorito) return "Favorito";
-  return nivel && e.nivel && e.nivel !== nivel ? `Es de nivel ${e.nivel.toLowerCase()}` : "";
+  if (nivel && e.nivel && e.nivel !== nivel) return `Es de nivel ${e.nivel.toLowerCase()}`;
+  return sobran(e, cuantos) ? "Se turnan" : "";
 }
 
 /** Una clase completa: entrada en calor, golpes, jugadas y juegos. `evitar`: los de la propuesta anterior, para que salga otra. */

@@ -5,7 +5,7 @@
 import { $, cargando, conBoton, confirmar, escapar, modal, toast } from "../ui.js";
 import { cartelError } from "../errores.js";
 import * as A from "../servicios/alumnos.js";
-import { DIFICULTAD, PUBLICOS, TIPOS, paraQuien, svgCancha, tipoDe } from "../padel/ejercicios.js";
+import { DIFICULTAD, PUBLICOS, TIPOS, paraQuien, personas, svgCancha, tipoDe } from "../padel/ejercicios.js";
 import { MINUTOS, armarClase, candidatos, hayQueRepasar, motivo, nivelDe, publicoDe, repasar, tituloClase, totalMin, yaVistos } from "../padel/armarClase.js";
 import { listarEjercicios } from "../servicios/ejercicios.js";
 import { listarVideos, videosDeEjercicio } from "../servicios/videosProfes.js";
@@ -15,7 +15,7 @@ import { verVideo } from "../componentes/videosProfes.js";
 import { bloqueRepaso } from "../componentes/repaso.js";
 import { hoyAR } from "../padel/tiempo.js";
 
-const vacia = () => ({ vista: "armar", quien: "", minutos: 60, publico: "adultos", nivel: "", golpes: [], lista: null, titulo: "", trabajar: "", guardada: null });
+const vacia = () => ({ vista: "armar", quien: "", minutos: 60, cuantos: 1, publico: "adultos", nivel: "", golpes: [], lista: null, titulo: "", trabajar: "", guardada: null });
 const st = { ...vacia(), ejercicios: [], videos: [], alumnos: [], grupos: [], miembros: [], mias: [] };
 let semanas = [], planes = [], panel;
 const nombreGolpe = (k) => A.GOLPES.find(([g]) => g === k)?.[1] || "Varios golpes";
@@ -25,7 +25,7 @@ const ficha = (d = dueno()) => d && (d.alumno_id ? st.alumnos.find((a) => a.id =
 const nombre = () => { const f = ficha(); return f ? (dueno().alumno_id ? A.nombreAlumno(f) : f.nombre) : ""; };
 const planActivo = () => planes.find((p) => p.estado === "activo");
 const repaso = () => repasar(semanas, st.ejercicios, hoyAR());
-const pedido = () => ({ publico: st.publico, nivel: st.nivel, golpes: st.golpes, repaso: repaso(), vistos: yaVistos(semanas, A.clasesPrevistas(planActivo())), nombreGolpe });
+const pedido = () => ({ publico: st.publico, nivel: st.nivel, cuantos: st.cuantos, golpes: st.golpes, repaso: repaso(), vistos: yaVistos(semanas, A.clasesPrevistas(planActivo())), nombreGolpe });
 
 export async function pestañaArmar(p) {
   panel = p;
@@ -49,6 +49,8 @@ async function elegirQuien(quien, acomodar = true) {
   [semanas, planes] = await Promise.all([A.semanasDe(d), A.planesDe(d)]);
   if (!acomodar) return;
   st.nivel = nivelDe(f.nivel);
+  const son = d.alumno_id ? 1 : st.miembros.filter((m) => m.grupo_id === f.id).length;
+  st.cuantos = Math.min(6, son) || 4;
   st.publico = publicoDe(d.grupo_id ? [f.nombre, f.descripcion] : st.miembros.filter((m) => m.alumno_id === f.id).map((m) => st.grupos.find((g) => g.id === m.grupo_id)?.nombre));
 }
 
@@ -74,6 +76,7 @@ function vistaArmar() {
         ${alumnos.length ? `<optgroup label="Alumnos">${alumnos.map((a) => op("a:" + a.id, A.nombreAlumno(a))).join("")}</optgroup>` : ""}${st.grupos.length ? `<optgroup label="Grupos">${st.grupos.map((g) => op("g:" + g.id, g.nombre)).join("")}</optgroup>` : ""}</select></div>
       ${hayQueRepasar(r) ? bloqueRepaso(r, nombreGolpe) : ""}
       <div class="ar-opciones"><div class="campo"><label>Minutos</label>${seg("minutos", MINUTOS.map((m) => [m, m]))}</div>
+        <div class="campo"><label>Alumnos</label>${seg("cuantos", [[1, "Individual"], [2, 2], [3, 3], [4, 4], [5, 5], [6, "6 o más"]])}</div>
         <div class="campo"><label>Es para</label>${seg("publico", Object.entries(PUBLICOS))}</div>
         <div class="campo ar-nivel"><label>Nivel</label>${seg("nivel", [["", "Todos"], ...DIFICULTAD.map((x) => [x, x])])}</div></div>
       <div class="campo"><label>Qué querés trabajar <small class="texto-suave">(uno o varios; si no elegís, sale variada)</small></label>
@@ -90,7 +93,7 @@ function vistaClase() {
     <div class="ar-lista">${st.lista.map((x, i) => {
       const e = ejercicio(x.id), m = motivo(e, p), t = TIPOS[tipoDe(e)];
       return `<article class="ar-item"><button type="button" class="ar-item__ver" data-ver="${e.id}" aria-label="Ver ${escapar(e.nombre)}"><span class="ar-item__dib">${e.esquema?.length ? svgCancha(e.esquema, e.nombre) : `<i aria-hidden="true">${t.icono}</i>`}</span>
-          <span class="ar-item__txt"><small>${escapar(x.parte || t.nombre)}</small><b>${escapar(e.nombre)}</b>${m ? `<em>${escapar(m)}</em>` : ""}</span></button>
+          <span class="ar-item__txt"><small>${escapar(x.parte || t.nombre)}</small><b>${escapar(e.nombre)}</b>${personas(e) ? `<small class="mos-personas">👥 ${personas(e)}</small>` : ""}${m ? `<em>${escapar(m)}</em>` : ""}</span></button>
         <div class="ar-item__acc"><label class="ar-min"><input type="number" min="1" max="180" inputmode="numeric" data-min="${i}" value="${x.min || ""}" aria-label="Minutos de ${escapar(e.nombre)}"> min</label>
           <button type="button" class="enlace-suave" data-cambiar="${i}">Cambiar</button>
           ${i ? `<button type="button" class="ar-ico" data-subir="${i}" aria-label="Subir ${escapar(e.nombre)}" title="Subir">↑</button>` : ""}<button type="button" class="ar-ico" data-sacar="${i}" aria-label="Quitar ${escapar(e.nombre)}" title="Quitar">✕</button></div></article>`;
@@ -153,7 +156,7 @@ async function tocar(e) {
   const b = e.target.closest("button");
   if (!b || !$("#ar")) return;
   const d = b.dataset;
-  if (d.k) { st[d.k] = d.k === "minutos" ? Number(d.v) : d.v; return pintar(); }
+  if (d.k) { st[d.k] = ["minutos", "cuantos"].includes(d.k) ? Number(d.v) : d.v; return pintar(); }
   if (d.golpe) { st.golpes = st.golpes.includes(d.golpe) ? st.golpes.filter((g) => g !== d.golpe) : [...st.golpes, d.golpe]; return pintar(); }
   if ("proponer" in d) {
     const propio = st.titulo && st.titulo !== st.sugerido; // si lo escribió, se respeta

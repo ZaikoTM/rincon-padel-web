@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { ejerciciosDeClase, espejar, filtrarEjercicios, idYoutube, limpiarCierre, limpiarElegidos, limpiarEsquema, porNivel, renglones, svgCancha, tipoDe } from "../js/padel/ejercicios.js";
+import { ejerciciosDeClase, espejar, filtrarEjercicios, idYoutube, limpiarCierre, limpiarElegidos, limpiarEsquema, personas, porNivel, renglones, svgCancha, tipoDe } from "../js/padel/ejercicios.js";
 import { conClasePrevista } from "../js/servicios/alumnos.js";
 
 const raiz = new URL("../", import.meta.url), leer = (r) => readFileSync(new URL(r, raiz), "utf8");
@@ -46,6 +46,13 @@ test("la biblioteca se filtra por público y nivel", () => {
   const l = [{ id: 1, publico: "ninos", nivel: "Principiante" }, { id: 2, publico: "adultos", nivel: "Avanzado" }, { id: 3 }];
   assert.deepEqual(filtrarEjercicios(l, { publico: "ninos" }).map((x) => x.id), [1, 3]);
   assert.deepEqual(filtrarEjercicios(l, { publico: "", nivel: "Avanzado" }).map((x) => x.id), [2, 3]);
+});
+test("dice para cuántos alumnos es y se filtra por cantidad", () => {
+  const p = (a, b) => ({ personas_min: a, personas_max: b });
+  assert.deepEqual([p(1, 1), p(1, 2), p(2, 4), p(4, 4), p(1, null), p(3, null), {}].map(personas), ["1 alumno", "1 o 2 alumnos", "De 2 a 4 alumnos", "4 alumnos", "1 alumno o más", "3 alumnos o más", ""]);
+  const l = [{ id: 1, ...p(1, 2) }, { id: 2, ...p(3, null) }, { id: 3 }];
+  assert.deepEqual(filtrarEjercicios(l, { cuantos: "2" }).map((x) => x.id), [1, 3]);
+  assert.deepEqual(filtrarEjercicios(l, { cuantos: "6" }).map((x) => x.id), [2, 3]);
 });
 test("cada ejercicio cae en un momento de la clase y en su nivel", () => {
   assert.deepEqual([{ tipo: "juegos", golpe: "volea" }, { golpe: "volea" }, {}, { tipo: "raro" }].map(tipoDe), ["juegos", "golpes", "jugadas", "jugadas"]);

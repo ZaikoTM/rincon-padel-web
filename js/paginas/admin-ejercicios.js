@@ -11,7 +11,7 @@ import { TEMAS, listarVideos, nombreTema, porTema, videosDeEjercicio } from "../
 import { formEjercicio, mosaicoEjercicio, verEjercicio } from "../componentes/ejercicio.js";
 import { formVideo, mosaicoVideo, verVideo } from "../componentes/videosProfes.js";
 
-const st = { ejercicios: [], videos: [], tipo: "calor", golpe: "", publico: "", nivel: "", fav: "", buscar: "", tema: "volea", quien: "", buscarV: "" };
+const st = { ejercicios: [], videos: [], tipo: "calor", golpe: "", publico: "", nivel: "", cuantos: "", fav: "", buscar: "", tema: "volea", quien: "", buscarV: "" };
 const nombreGolpe = (k) => GOLPES.find(([g]) => g === k)?.[1] || "Varios golpes";
 const chips = (k, ops) => `<div class="chips">${ops.map(([v, x]) => `<button type="button" class="chip-btn" data-k="${k}" data-v="${v}" aria-pressed="${st[k] === v}">${escapar(x)}</button>`).join("")}</div>`;
 const vacio = (t, s) => `<div class="tarjeta vacio al-vacio"><strong>${t}</strong><span class="texto-suave">${s}</span></div>`;
@@ -41,12 +41,12 @@ export async function pestañaEjercicios(panel) {
     const deTipo = visibles.filter((e) => tipoDe(e) === st.tipo);
     const golpes = GOLPES.filter(([k]) => deTipo.some((e) => e.golpe === k));
     if (st.golpe && !golpes.some(([k]) => k === st.golpe)) st.golpe = "";
-    const lista = q ? visibles.filter((e) => `${e.nombre} ${nombreGolpe(e.golpe)} ${TIPOS[tipoDe(e)].nombre} ${e.idea}`.toLowerCase().includes(q)) : deTipo.filter((e) => st.tipo !== "golpes" || !st.golpe || e.golpe === st.golpe);
+    const lista = q ? visibles.filter((e) => `${e.nombre} ${nombreGolpe(e.golpe)} ${TIPOS[tipoDe(e)].nombre} ${e.objetivo || ""} ${e.idea}`.toLowerCase().includes(q)) : deTipo.filter((e) => st.tipo !== "golpes" || !st.golpe || e.golpe === st.golpe);
     panel.innerHTML = `<section class="al" id="mos-ejercicios">
       <div class="al-cabecera"><div><h2 style="margin:0">Ejercicios</h2><p class="texto-suave" style="margin:2px 0 0;font-size:.88rem">Privado: solo lo ven los administradores.</p></div>
         <div class="al-cabecera__btns"><button type="button" class="btn btn--primario btn--chico" data-nuevo>+ Ejercicio</button></div></div>
       <div class="mos-tipos" role="group" aria-label="Tipo de ejercicio">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" data-k="tipo" data-v="${k}" aria-pressed="${!q && st.tipo === k}"><i aria-hidden="true">${t.icono}</i><b>${t.nombre}</b><small>${visibles.filter((e) => tipoDe(e) === k).length}</small></button>`).join("")}</div>
-      <div class="mos-filtros">${chips("publico", [["", "Todos"], ...Object.entries(PUBLICOS)])}${chips("nivel", [["", "Todos los niveles"], ...DIFICULTAD.map((x) => [x, x])])}<div class="chips"><button type="button" class="chip-btn" data-k="fav" data-v="${st.fav ? "" : "si"}" aria-pressed="${Boolean(st.fav)}">★ Favoritos</button></div>
+      <div class="mos-filtros">${chips("publico", [["", "Todos"], ...Object.entries(PUBLICOS)])}${chips("nivel", [["", "Todos los niveles"], ...DIFICULTAD.map((x) => [x, x])])}${chips("cuantos", [["", "Cualquier cantidad"], ["1", "Individual"], ["2", "2 alumnos"], ["3", "3"], ["4", "4"], ["6", "6 o más"]])}<div class="chips"><button type="button" class="chip-btn" data-k="fav" data-v="${st.fav ? "" : "si"}" aria-pressed="${Boolean(st.fav)}">★ Favoritos</button></div>
         <div class="campo"><input type="search" id="mos-buscar" placeholder="Buscar un ejercicio…" aria-label="Buscar un ejercicio" value="${escapar(st.buscar)}"></div></div>
       ${!q && st.tipo === "golpes" && golpes.length > 1 ? `<div class="mos-golpes">${chips("golpe", [["", "Todos los golpes"], ...golpes])}</div>` : ""}
       ${porNivel(lista).map((g) => seccion(g.nivel, g.ejercicios.map(mosaico).join(""))).join("") || vacio(st.ejercicios.length ? "No hay ejercicios así" : "Todavía no hay ejercicios", st.ejercicios.length ? st.fav ? "Abrí un ejercicio y tocá Hacer favorito para tenerlo a mano acá." : "Probá con otro tipo, otro nivel o sacando un filtro." : "Cargá qué hacés, cómo lo explicás, qué corregir, un dibujo y un video.")}

@@ -3,7 +3,7 @@
  * "Cómo hacerlo" (solo Panel): ver un ejercicio, editarlo, dibujar la jugada y elegir los de una clase.
  */
 import * as E from "../servicios/ejercicios.js";
-import { DIFICULTAD, FLECHAS, PUBLICOS, PUNTOS, TIPOS, ejerciciosDeClase, enPalabras, espejar, idYoutube, limpiarEsquema, limpiarCierre, limpiarElegidos, paraQuien, referencias, renglones, svgCancha, tipoDe } from "../padel/ejercicios.js";
+import { DIFICULTAD, FLECHAS, PUBLICOS, PUNTOS, TIPOS, ejerciciosDeClase, enPalabras, espejar, idYoutube, limpiarEsquema, limpiarCierre, limpiarElegidos, paraQuien, personas, referencias, renglones, svgCancha, tipoDe } from "../padel/ejercicios.js";
 import { conBoton, confirmar, datosFormulario, escapar, modal, toast } from "../ui.js";
 import { mensajeAmigable } from "../errores.js";
 import { filaVideo, ponerYoutube } from "./videosProfes.js";
@@ -23,13 +23,14 @@ export function filasEjercicios(clase, biblioteca) {
 /** Un ejercicio como mosaico, con su dibujo. */
 export const mosaicoEjercicio = (e, sub) => `<button type="button" class="mos-carta" data-ejercicio="${escapar(e.id)}">
     <span class="mos-dibujo">${e.esquema?.length ? svgCancha(e.esquema, e.nombre) : `<i aria-hidden="true">🎾</i>`}</span>
-    <span class="mos-txt"><b>${escapar(e.nombre)}</b><small>${escapar(sub)}</small></span>${e.favorito ? `<span class="mos-fav" role="img" aria-label="Favorito" title="Favorito">★</span>` : ""}${e.video_url || e.video_archivo ? `<span class="mos-video" role="img" aria-label="Con video" title="Con video">▶</span>` : ""}</button>`;
+    <span class="mos-txt"><b>${escapar(e.nombre)}</b><small>${escapar(sub)}</small>${personas(e) ? `<small class="mos-personas">👥 ${personas(e)}</small>` : ""}</span>${e.favorito ? `<span class="mos-fav" role="img" aria-label="Favorito" title="Favorito">★</span>` : ""}${e.video_url || e.video_archivo ? `<span class="mos-video" role="img" aria-label="Con video" title="Con video">▶</span>` : ""}</button>`;
 
 const bloque = (titulo, texto, tag = "ul") => {
   const r = renglones(texto);
   return r.length ? `<section class="ej-bloque"><h4>${titulo}</h4><${tag}>${r.map((x) => `<li>${escapar(x)}</li>`).join("")}</${tag}></section>` : "";
 };
 
+const meta = (titulo, texto) => (renglones(texto).length ? `<section class="ej-bloque ej-bloque--meta"><h4>${titulo}</h4>${renglones(texto).map((x) => `<p>${escapar(x)}</p>`).join("")}</section>` : "");
 const textoFav = (e) => (e.favorito ? "★ Favorito" : "☆ Hacer favorito");
 
 export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", videos = [], alVerVideo, alCambiar }) {
@@ -43,7 +44,7 @@ export function verEjercicio(ej, { sub = "", golpes = [], mano = "diestro", vide
       <div class="segmentado ej-mano" role="group" aria-label="Mano del alumno">${[["diestro", "Diestro"], ["zurdo", "Zurdo"]].map(([k, x]) => `<button type="button" data-mano="${k}">${x}</button>`).join("")}</div>
       <div class="ej-ver${esquema.length ? "" : " ej-ver--solo"}">
         ${esquema.length ? `<div class="ej-dibujo"><div data-dibujo></div><div class="ej-refs">${referencias(esquema)}</div></div>` : ""}
-        <div class="ej-textos">${renglones(ej.idea).length ? `<section class="ej-bloque ej-bloque--idea"><h4>De qué se trata</h4>${renglones(ej.idea).map((x) => `<p>${escapar(x)}</p>`).join("")}</section>` : ""}<div data-zurdo hidden>${bloque("Qué cambia con un zurdo", ej.zurdo)}</div>${bloque("Qué hago yo", ej.hacer, "ol")}${bloque("Cómo se lo explico", ej.explicar)}${bloque("Qué mirar y cómo corregirlo", ej.corregir)}
+        <div class="ej-textos">${personas(ej) ? `<p class="ej-personas">👥 <b>${personas(ej)}</b></p>` : ""}${meta("🎯 Objetivo", ej.objetivo)}${meta("🏁 Qué queremos lograr", ej.lograr)}${renglones(ej.idea).length ? `<section class="ej-bloque ej-bloque--idea"><h4>De qué se trata</h4>${renglones(ej.idea).map((x) => `<p>${escapar(x)}</p>`).join("")}</section>` : ""}<div data-zurdo hidden>${bloque("Qué cambia con un zurdo", ej.zurdo)}</div>${bloque("Qué hago yo", ej.hacer, "ol")}${bloque("Cómo se lo explico", ej.explicar)}${bloque("Qué mirar y cómo corregirlo", ej.corregir)}
           ${yt || ej.video_archivo ? `<section class="ej-bloque"><h4>Video de muestra</h4><div class="ej-video">
             ${ej.video_archivo ? `<button type="button" class="btn btn--secundario btn--chico" data-video="archivo">▶ Ver mi video</button>` : ""}
             ${yt ? `<button type="button" class="btn btn--secundario btn--chico" data-video="yt">▶ Ver video de YouTube</button>` : ""}</div></section>` : ""}
@@ -99,6 +100,10 @@ export function formEjercicio(ej = {}, { golpes = [], alGuardar }) {
       <div class="fila-2"><div class="campo"><label>Para quién</label><select name="publico"><option value="">Niños y adultos</option>${Object.entries(PUBLICOS).map(([k, x]) => `<option value="${k}" ${k === ej.publico ? "selected" : ""}>${x}</option>`).join("")}</select></div>
         <div class="campo"><label>Nivel</label><select name="nivel"><option value="">Todos</option>${DIFICULTAD.map((x) => `<option ${x === ej.nivel ? "selected" : ""}>${x}</option>`).join("")}</select></div></div>
       <div class="campo"><label>Momento de la clase</label><select name="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}" ${k === tipoDe(ej) ? "selected" : ""}>${t.nombre}</option>`).join("")}</select></div>
+      <div class="fila-2"><div class="campo"><label>Alumnos, como mínimo</label><input name="personas_min" type="number" min="1" max="30" inputmode="numeric" placeholder="1" value="${ej.personas_min || ""}"></div>
+        <div class="campo"><label>Alumnos, como máximo <small class="texto-suave">(vacío: o más)</small></label><input name="personas_max" type="number" min="1" max="30" inputmode="numeric" value="${ej.personas_max || ""}"></div></div>
+      <div class="campo"><label>Objetivo</label><textarea name="objetivo" rows="2" placeholder="Ej. Contestar un globo sin perder la red">${escapar(ej.objetivo || "")}</textarea></div>
+      <div class="campo"><label>Qué queremos lograr</label><textarea name="lograr" rows="2" placeholder="Ej. 7 de 10 bandejas profundas">${escapar(ej.lograr || "")}</textarea></div>
       ${area("idea", "De qué se trata", "Qué es y para qué le sirve al alumno")}${area("hacer", "Qué hago yo", "Me paro del otro lado de la red")}${area("explicar", "Cómo se lo explico", "Ponete de perfil y esperala")}${area("corregir", "Qué mirar y cómo corregirlo", "Le pega muy bajo: que la busque antes")}${area("zurdo", "Qué cambia con un zurdo", "El dibujo se da vuelta solo")}
       <div class="campo"><label>Dibujo de la jugada <small class="texto-suave">(para un diestro; con un zurdo se da vuelta solo)</small></label>
         <div class="chips" id="fe-herr">${Object.entries({ ...PUNTOS, ...FLECHAS }).map(([k, x]) => `<button type="button" class="chip-btn" data-h="${k}">${x}</button>`).join("")}</div>
@@ -179,7 +184,7 @@ export function verCierre(cierre, grupo) {
 }
 
 /** Los campos para elegir un ejercicio, en qué parte va y cuántos minutos. */
-const camposEjercicio = (e, i, biblioteca) => `<select data-k="id" aria-label="Ejercicio"><option value="">Elegí un ejercicio…</option>${biblioteca.map((b) => `<option value="${escapar(b.id)}" ${b.id === e.id ? "selected" : ""}>${escapar(b.nombre)}</option>`).join("")}</select>
+const camposEjercicio = (e, i, biblioteca) => `<select data-k="id" aria-label="Ejercicio"><option value="">Elegí un ejercicio…</option>${biblioteca.map((b) => `<option value="${escapar(b.id)}" ${b.id === e.id ? "selected" : ""}>${escapar(b.nombre)}${personas(b) ? ` (${personas(b)})` : ""}</option>`).join("")}</select>
   <input data-k="parte" placeholder="Ej. Entrada en calor" aria-label="Parte de la clase" value="${escapar(e.parte || "")}">
   <input data-k="min" type="number" min="1" max="180" inputmode="numeric" placeholder="min" aria-label="Minutos" value="${e.min || ""}">
   <button type="button" class="enlace-boton" data-sacar="${i}" aria-label="Quitar">✕</button>`;
