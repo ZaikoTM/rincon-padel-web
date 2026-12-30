@@ -1,5 +1,5 @@
 /** Clases: horarios de cada día, tipo de clase y nombre guardado. Reglas puras, sin base ni pantalla. */
-import { aISO, sumarDias, diaSemana, horaAMinutos, minutosDesde } from "./tiempo.js";
+import { sumarDias, diaSemana, horaAMinutos, minutosDesde } from "./tiempo.js";
 import { calcularHorarios, ocupadosDelDia, seSuperponen } from "./disponibilidad.js";
 import { iniciosSugeridos } from "./flyerHorariosClases.js";
 import { esPack, etiquetaTipo } from "./cobrosClases.js";
@@ -19,8 +19,43 @@ export function partesClase(guardado) {
 export const precioDelTipo = (precios, tipo) => tiposDeClase(precios).find((t) => t.nombre.toLowerCase() === String(tipo).toLowerCase()) || null;
 
 /**
+ * Disponibilidad del profe: en la base son inicios posibles cada media hora; en pantalla, tramos "de 7 a 18".
+ * tramosDe([{hora:"07:00", duracion_min:60}, …]) → [{ desde: 420, hasta: 1080 }]
+ */
+export function tramosDe(horarios) {
+  const tramos = [];
+  for (const [desde, hasta] of horarios.map((h) => { const d = horaAMinutos(h.hora.slice(0, 5)); return [d, d + Number(h.duracion_min)]; }).sort((a, b) => a[0] - b[0])) {
+    const ultimo = tramos.at(-1);
+    if (ultimo && desde <= ultimo.hasta) ultimo.hasta = Math.max(ultimo.hasta, hasta);
+    else tramos.push({ desde, hasta });
+  }
+  return tramos;
+}
+/** Los inicios de clase de 1 h que entran en un tramo. */
+export const iniciosDe = ({ desde, hasta }) => { const r = []; for (let m = desde; m + 60 <= hasta; m += 30) r.push(m); return r; };
+
+/** Las clases que se ofrecen (una detrás de otra, sin pisarse) y los ratos ocupados dentro de los tramos del profe. */
+function clasesDelDia(horarios, ocupados, minimo) {
+  const libres = [];
+  let hasta = -Infinity;
+  for (const h of horarios.map((x) => { const inicio = horaAMinutos(x.hora.slice(0, 5)); return { inicio, fin: inicio + Number(x.duracion_min) }; }).sort((a, b) => a.inicio - b.inicio)) {
+    if (h.inicio <= minimo || h.inicio < hasta || ocupados.some((o) => seSuperponen(h.inicio, h.fin, o.desde, o.hasta))) continue;
+    libres.push({ ...h, libre: true });
+    hasta = h.fin;
+  }
+  const tomados = [];
+  for (const t of tramosDe(horarios)) for (const o of ocupados) {
+    const inicio = Math.max(t.desde, o.desde), fin = Math.min(t.hasta, o.hasta), ultimo = tomados.at(-1);
+    if (inicio >= fin || fin <= minimo) continue;
+    if (ultimo && inicio <= ultimo.fin && inicio >= ultimo.inicio) ultimo.fin = Math.max(ultimo.fin, fin);
+    else tomados.push({ inicio, fin, libre: false });
+  }
+  return [...libres, ...tomados];
+}
+
+/**
  * Los próximos días de un profe, con lo que se puede reservar y lo que ya tiene dado.
- * Sin horarios semanales cargados se ofrecen los huecos de la cancha, para pedirlos por mensaje (aPedido).
+ * Sin horarios cargados se ofrecen los huecos de la cancha, para pedirlos por mensaje (aPedido).
  * @returns {{aPedido:boolean, dias:{fecha, clases:{fecha,inicio,fin,libre,ocupa}[], agendadas:{inicio,fin}[], libres:number}[]}}
  */
 export function proximosDias({ profeId, horarios, datos, desde, cantidad, reglas, ahora = new Date().toISOString() }) {
@@ -30,15 +65,10 @@ export function proximosDias({ profeId, horarios, datos, desde, cantidad, reglas
     const fecha = sumarDias(desde, i);
     const ocupados = ocupadosDelDia(fecha, datos, ahora);
     const minimo = minutosDesde(fecha, ahora);
-    const todos = aPedido
-      ? huecosDeCancha(ocupados, reglas, minimo).map((h) => ({ ...h, libre: true }))
-      : propios.filter((h) => Number(h.dia_semana) === diaSemana(fecha)).map((h) => {
-        const inicio = horaAMinutos(h.hora.slice(0, 5)), fin = inicio + Number(h.duracion_min);
-        return { inicio, fin, libre: !ocupados.some((o) => seSuperponen(inicio, fin, o.desde, o.hasta)) };
-      });
-    const clases = todos.filter((c) => aISO(fecha, c.inicio) > ahora).sort((a, b) => a.inicio - b.inicio).map((c) => ({ ...c, fecha, ocupa: c.fin - c.inicio }));
+    const clases = (aPedido ? huecosDeCancha(ocupados, reglas, minimo).map((h) => ({ ...h, libre: true })) : clasesDelDia(propios.filter((h) => Number(h.dia_semana) === diaSemana(fecha)), ocupados, minimo))
+      .sort((a, b) => a.inicio - b.inicio).map((c) => ({ ...c, fecha, ocupa: c.fin - c.inicio }));
     const agendadas = ocupados
-      .filter((o) => o.ref.tipo === "clase" && o.ref.profesor_id === profeId && o.desde >= 0 && o.desde < 1440 && o.hasta > minimo && !clases.some((c) => c.inicio === o.desde))
+      .filter((o) => o.ref.tipo === "clase" && o.ref.profesor_id === profeId && o.desde >= 0 && o.desde < 1440 && o.hasta > minimo && !clases.some((c) => !c.libre && seSuperponen(c.inicio, c.fin, o.desde, o.hasta)))
       .map((o) => ({ inicio: o.desde, fin: o.hasta }));
     return { fecha, clases, agendadas, libres: clases.filter((c) => c.libre).length };
   });
@@ -51,7 +81,7 @@ export function huecosDeCancha(ocupados, reglas, minimo = null) {
   return iniciosSugeridos(horarios).map((inicio) => ({ inicio, fin: inicio + 60 }));
 }
 
-/** Qué hay que agregar y quitar para pasar de los horarios guardados a los elegidos en la planilla ("1-1080"). */
+/** Qué hay que agregar y quitar para pasar de los horarios guardados a los elegidos ("1-1080"). */
 export function cambiosDeHorarios(guardados, elegidos) {
   const clave = (h) => `${h.dia_semana}-${horaAMinutos(h.hora.slice(0, 5))}`;
   const antes = new Set(guardados.map(clave));

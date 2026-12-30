@@ -9,7 +9,7 @@ import { centrarEnTira } from "../atras.js";
 import { $, escapar, modal, conBoton } from "../ui.js";
 import { porFranja } from "../padel/franjas.js";
 import { franjaHtml } from "../componentes/franja.js";
-import { htmlPeloteo } from "../componentes/pelota.js";
+import { htmlPeloteo, picarEnHorarios } from "../componentes/pelota.js";
 import { cartelError } from "../errores.js";
 import { pronostico, nivelLluvia, lluviaDelTurno } from "../clima.js";
 
@@ -185,6 +185,7 @@ async function pintarHorarios() {
       </div>`;
     pintarLluviaHorarios();
     pintarCruces(estado.fecha);
+    picarEnHorarios(cont.querySelector(".horarios--franjas"));
     cont.onclick = (e) => {
       if (e.target.closest("#btn-alerta")) return abrirAlerta();
       const ce = e.target.closest("[data-compartir-evento]");

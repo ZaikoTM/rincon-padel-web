@@ -57,3 +57,15 @@ test("forma de pago: totales, combinado y texto con la cuenta", () => {
   assert.deepEqual(repartoCobro(cobros[2]), {});
   assert.deepEqual(transferidoEnClases(cobros), [{ destino: "Augusto", monto: 7000 }, { destino: "Horacio", monto: 50000 }]);
 });
+
+test("estado del cobro de una clase: sin cobrar, falta una parte, cobrada, con pack y las de antes", async () => {
+  const { estadoCobro } = await import("../js/padel/cobrosClases.js");
+  const c = (monto, cobrado, x = {}) => ({ monto, cobrado, fecha: "2026-12-28", ...x });
+  const ver = (cobros, fecha = "2026-12-28") => { const e = estadoCobro(cobros, fecha); return [e.id, e.texto]; };
+  assert.deepEqual(ver([]), ["sin", "Sin cobrar"]);
+  assert.deepEqual(ver([c(15000, false)]), ["sin", "Sin cobrar"]);
+  assert.deepEqual(ver([c(12000, true), c(12000, false)]), ["falta", "Falta $12.000"]);
+  assert.deepEqual(ver([c(15000, true)]), ["cobrada", "Cobrada"]);
+  assert.deepEqual(ver([c(0, true, { con_pack: true })]), ["cobrada", "Con pack"]);
+  assert.deepEqual(ver([], "2026-12-19"), ["vieja", "Sin anotar"]);
+});

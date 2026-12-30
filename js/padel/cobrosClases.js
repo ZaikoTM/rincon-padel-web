@@ -3,6 +3,8 @@
  * Reglas puras del cobro de clases: qué precio de la lista corresponde y resúmenes por alumno.
  */
 import { FORMAS_PAGO, SIN_DETALLAR, llevaDestino, repartirMonto, textoForma } from "./pagos.js";
+import { INICIO_COBROS } from "./periodos.js";
+import { formatoPesos } from "./tiempo.js";
 
 const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -46,6 +48,18 @@ export function totales(cobros, hoy = "9999-12-31") {
     else if (c.fecha <= hoy) pendiente += Number(c.monto);
   }
   return { cobrado, pendiente };
+}
+
+/**
+ * Cómo está el cobro de una clase, en dos palabras.
+ * Las de antes de empezar a llevar los cobros no se marcan como deuda si nadie las anotó.
+ * @returns {{id:"cobrada"|"falta"|"sin"|"vieja", texto:string}}
+ */
+export function estadoCobro(cobros, fecha) {
+  if (!cobros.length) return fecha < INICIO_COBROS ? { id: "vieja", texto: "Sin anotar" } : { id: "sin", texto: "Sin cobrar" };
+  const { cobrado, pendiente } = totales(cobros);
+  if (!pendiente) return { id: "cobrada", texto: cobros.every((c) => c.con_pack) ? "Con pack" : "Cobrada" };
+  return cobrado ? { id: "falta", texto: `Falta ${formatoPesos(pendiente)}` } : { id: "sin", texto: "Sin cobrar" };
 }
 
 /** Clave de la clase a la que pertenece un cobro (null si es un pack). */

@@ -16,6 +16,11 @@ import { montarProximosEventos, montarEventosDeCancha } from "../componentes/pro
 import { cartelError } from "../errores.js";
 import { montarMapa } from "../componentes/mapa.js";
 import { htmlSinTorneos } from "../componentes/sinTorneos.js";
+import { htmlPeloteo, picarEnHorarios } from "../componentes/pelota.js";
+
+// Peloteo siempre a la vista, arriba de "Elegí el horario".
+$("#peloteo-inicio").innerHTML = htmlPeloteo("", { espera: false, fijo: true });
+
 
 montarLayout();
 
@@ -178,6 +183,7 @@ async function libresHoy() {
       .slice(0, 12)
       .map((h) => `<a class="horario horario--libre" href="turnos.html?fecha=${hoy}&hora=${h.inicio}">${minutosAHora(h.inicio)}<small>libre</small></a>`)
       .join("")}</div>`;
+    picarEnHorarios(cont); // por fuera de la fila, que recorta lo que sobresale
   } catch (e) {
     cartelError(cont, e, { titulo: "No se pudieron cargar los horarios", reintentar: () => location.reload() });
   }

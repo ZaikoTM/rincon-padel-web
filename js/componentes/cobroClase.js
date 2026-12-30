@@ -6,13 +6,19 @@
 import * as S from "../servicios/cobrosClases.js";
 import { guardarAlumno, listarAlumnos, nombreAlumno } from "../servicios/alumnos.js";
 import { listarPreciosClases } from "../servicios/preciosClases.js";
-import { claveClase, esPack, etiquetaTipo, mesDe, personasDe, precioPack, precioPara, textoPago, totales } from "../padel/cobrosClases.js";
+import { claveClase, estadoCobro, esPack, etiquetaTipo, mesDe, personasDe, precioPack, precioPara, textoPago, totales } from "../padel/cobrosClases.js";
 import { pedirPagoClase } from "./elegirPago.js";
 import { etiquetaDia, formatoPesos, hoyAR, minutosAHora } from "../padel/tiempo.js";
 import { escapar, modal, conBoton, toast, confirmar } from "../ui.js";
 
 const nombreMes = (fecha) => new Date(fecha + "T12:00:00Z").toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: "UTC" });
 const soloNumero = (v) => Math.max(0, Math.round(Number(String(v).replace(/[^\d]/g, "")) || 0));
+
+/** Botón con el estado del cobro ("Sin cobrar", "Falta $…", "Cobrada"). `atributo` es lo que abre la ventana en esa pantalla. */
+export function botonEstadoCobro(cobros, fecha, atributo) {
+  const e = estadoCobro(cobros, fecha);
+  return `<button type="button" class="btn btn--chico btn-cobro btn-cobro--${e.id}" ${atributo} aria-label="Estado del cobro: ${e.texto}">${e.id === "cobrada" ? "✓ " : ""}${e.texto}</button>`;
+}
 
 /** Etiquetas de una clase: tipo, cobrado y lo que falta. */
 export function resumenCobroClase(cobros) {

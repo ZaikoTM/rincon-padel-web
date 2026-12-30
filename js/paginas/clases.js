@@ -4,7 +4,7 @@ import { listarProfes, listarHorariosClase, reservarClase, diasDelProfe } from "
 import { tiposDeClase, nombreConTipo } from "../padel/clases.js";
 import { porFranja } from "../padel/franjas.js";
 import { franjaHtml } from "../componentes/franja.js";
-import { htmlPeloteo } from "../componentes/pelota.js";
+import { htmlPeloteo, picarEnHorarios } from "../componentes/pelota.js";
 import { obtenerPerfil, normalizarCelular, nombreCompletoValido, celularLegible } from "../auth.js";
 import { hoyAR, partesDia, etiquetaDia, minutosAHora, formatoPesos } from "../padel/tiempo.js";
 import { centrarEnTira } from "../atras.js";
@@ -122,14 +122,12 @@ function pintarProfes() {
   const cont = $("#profes");
   cont.innerHTML = estado.profes
     .map((p) => {
-      const msg = encodeURIComponent(`Hola ${p.nombre}! Te escribo desde la web de Rincón Pádel por clases.`);
       return `<article class="tarjeta profe">
         ${avatar(p)}
         <div class="profe__cuerpo">
           <h2 style="margin:0">${escapar(p.nombre)}</h2>
           ${p.descripcion ? `<p class="texto-suave" style="margin:0">${escapar(p.descripcion)}</p>` : ""}
           ${p.precio_clase && !estado.precios.length ? `<div class="chips"><span class="chip">${formatoPesos(p.precio_clase)} por clase</span></div>` : ""}
-          ${p.whatsapp ? `<div><a class="btn btn--wsp btn--chico" href="https://wa.me/${escapar(p.whatsapp)}?text=${msg}" target="_blank" rel="noopener">WhatsApp · ${celularLegible(p.whatsapp)}</a></div>` : ""}
         </div>
       </article>`;
     })
@@ -158,23 +156,36 @@ function elegirDia(fecha) {
   pintarHorarios();
 }
 
+/** En pantallas anchas, cuántos por fila para que la última no quede con uno suelto. */
+function columnas(n) {
+  if (n <= 10) return Math.max(n, 4);
+  const lugar = (c) => (n % c ? c - (n % c) : 0);
+  return [10, 9, 8, 7, 6].reduce((mejor, c) => (lugar(c) < lugar(mejor) ? c : mejor));
+}
+
 function pintarHorarios() {
   const cont = $("#horarios-clase");
   const { clases, agendadas, libres } = elDia();
   $("#titulo-dia-clase").textContent = etiquetaDia(estado.fecha, true);
   const partes = [];
   if (libres) {
-    partes.push(`<div class="horarios horarios--franjas">${porFranja(clases).map((f) => franjaHtml(f, (c) => c.libre
+    partes.push(`<div class="horarios horarios--franjas" style="--columnas:${columnas(clases.length)}">${porFranja(clases).map((f) => franjaHtml(f, (c) => c.libre
       ? `<button type="button" class="horario horario--libre" data-ini="${c.inicio}">${minutosAHora(c.inicio)}<small>a ${minutosAHora(c.fin)}</small></button>`
-      : `<div class="horario" aria-label="${minutosAHora(c.inicio)} ocupado">${minutosAHora(c.inicio)}<small>ocupado</small></div>`)).join("")}</div>`);
+      : `<div class="horario" aria-label="${minutosAHora(c.inicio)} ocupado">${minutosAHora(c.inicio)}<small>a ${minutosAHora(c.fin)} ocupado</small></div>`)).join("")}</div>`);
     if (estado.aPedido) partes.push(`<p class="texto-suave cl-nota">En estos horarios la cancha está libre. Elegí uno y se lo pedís a ${escapar(estado.profe.nombre)} por WhatsApp.</p>`);
   } else {
     const otro = estado.dias.find((d) => d.libres && d.fecha > estado.fecha) || estado.dias.find((d) => d.libres);
     partes.push(`<div class="vacio"><p style="margin:0 0 12px">${clases.length || agendadas.length ? "No quedan clases libres este día." : `${escapar(estado.profe.nombre)} no da clases este día.`}</p>
-      ${otro ? `<button type="button" class="btn btn--primario" data-ir="${otro.fecha}">Ver ${escapar(etiquetaDia(otro.fecha, true).toLowerCase())}</button>` : "Escribile por WhatsApp para coordinar otro horario."}</div>`);
+      ${otro ? `<button type="button" class="btn btn--primario" data-ir="${otro.fecha}">Ver ${escapar(etiquetaDia(otro.fecha, true).toLowerCase())}</button>` : ""}</div>`);
   }
   if (agendadas.length) partes.push(`<p class="cl-dadas"><strong>Clases ya reservadas:</strong> ${agendadas.map((c) => `<span class="chip">${minutosAHora(c.inicio)} a ${minutosAHora(c.fin)}</span>`).join(" ")}</p>`);
+  if (estado.profe.whatsapp) {
+    const msg = encodeURIComponent(`Hola ${estado.profe.nombre}! Quiero consultar por otro horario para una clase en Rincón Pádel.`);
+    partes.push(`<div class="cl-otro"><p><strong>¿Buscás otro horario?</strong><br><span class="texto-suave">Consultalo por WhatsApp.</span></p>
+      <a class="btn btn--wsp cl-wsp" href="https://wa.me/${escapar(estado.profe.whatsapp)}?text=${msg}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/><path d="M8.6 8.2c.3-.6.9-.6 1.2 0l.7 1.4c.1.3 0 .6-.2.8l-.5.6a6 6 0 0 0 3.2 3.2l.6-.5c.2-.2.5-.3.8-.2l1.4.7c.6.3.6.9 0 1.2-3 1.700-8.900-4.200-7.200-7.200z"/></svg>${celularLegible(estado.profe.whatsapp)}</a></div>`);
+  }
   cont.innerHTML = partes.join("");
+  picarEnHorarios(cont.querySelector(".horarios--franjas"));
   cont.onclick = (e) => {
     const ir = e.target.closest("[data-ir]");
     if (ir) return elegirDia(ir.dataset.ir);

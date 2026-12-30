@@ -553,7 +553,7 @@ body.con-portada .header { background: rgba(8, 8, 8, 0.55); }
 .mosaico__pie { display: grid; gap: 2px; padding: 12px 14px; }
 .mosaico__pie strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mosaico__pie small { color: var(--texto-suave); font-size: .85rem; }
-@media (min-width: 760px) { .mosaico:only-child .mosaico__fotos { height: 320px; } }
+@media (min-width: 760px) { .mosaico:only-child .mosaico__fotos { height: auto; aspect-ratio: 3.2; } }
 
 /* Instagram: carrusel de publicaciones */
 .instagram__posts { display: flex !important; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: thin; }
@@ -1687,7 +1687,7 @@ textarea::-webkit-scrollbar, .modal__cuerpo::-webkit-scrollbar { width: 8px; }
 .el-cruce select:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-tenue); }
 
 /* =================== PANEL: menú por secciones con íconos =================== */
-.contenedor--panel { max-width: 1240px; }
+.contenedor--panel { max-width: max(1240px, var(--ancho-max)); }
 .panel-titulo { margin-bottom: 14px; }
 .panel-layout { display: grid; gap: 18px; }
 .panel-cuerpo { min-width: 0; }
@@ -2605,9 +2605,9 @@ html:has(.cajon[open]) { overflow: hidden; } /* la página de atrás no se mueve
    rp-v79 — Ancho automático, inicio corto, franjas, ticket, peloteo y rubros fijos
    ============================================================ */
 
-/* La página acompaña a la pantalla: tablets y notebooks casi completas, monitores grandes con letra más grande. */
-:root { --ancho-max: max(960px, min(88vw, 105rem)); }
-@media (min-width: 1600px) { html { font-size: clamp(16px, .4vw + 9.6px, 23px); } }
+/* La página acompaña a la pantalla: tablets y notebooks casi completas, los monitores grandes, con aire a los costados para que no se estire (pedido 30/12). */
+:root { --ancho-max: max(960px, min(88vw, 1000px + 12vw, 1360px)); }
+@media (min-width: 1600px) { html { font-size: clamp(16px, .2vw + 12.8px, 18px); } }
 @media (min-width: 760px) { .contenedor { padding-inline: 24px; } }
 /* Los textos largos no se estiran a todo el ancho */
 main.contenedor > p, main.contenedor > section > p, .faq__resp p { max-width: 80ch; }
@@ -2751,8 +2751,8 @@ main.contenedor > p, main.contenedor > section > p, .faq__resp p { max-width: 80
 .seccion__titulo h2::before { content: ""; position: absolute; left: 42px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: #b9ffa3; box-shadow: 0 0 8px var(--verde); }
 .revelar:not(.visible) .seccion__titulo h2::before { opacity: 0; }
 .revelar:not(.visible) .seccion__titulo h2::after { transform: scaleX(0); }
-.revelar.visible .seccion__titulo h2::after { animation: raya-crece .5s .62s cubic-bezier(.3, .6, .4, 1) both; }
-.revelar.visible .seccion__titulo h2::before { animation: bola-titulo 1.12s cubic-bezier(.3, .6, .4, 1) both; }
+.seccion__titulo.en-vista h2::after { animation: raya-crece .5s .62s cubic-bezier(.3, .6, .4, 1) both; }
+.seccion__titulo.en-vista h2::before { animation: bola-titulo 1.12s cubic-bezier(.3, .6, .4, 1) both, bola-pasea 6s 3.5s infinite; }
 @keyframes raya-crece { from { transform: scaleX(0); } }
 @keyframes bola-titulo {
   0% { opacity: 0; transform: translate(-42px, -46px); animation-timing-function: cubic-bezier(.55, 0, .9, .5); }
@@ -2767,11 +2767,11 @@ main.contenedor > p, main.contenedor > section > p, .faq__resp p { max-width: 80
 .pasos__bola i { position: absolute; left: calc(var(--borde-paso) - 7px); top: -14px; width: 14px; height: 14px; border-radius: 50%; transform-origin: 50% 100%; background: radial-gradient(circle at 36% 30%, #e9ffdf, #8dff6c 45%, #3fb823); box-shadow: 0 0 12px var(--verde); }
 @media (max-width: 640px) { .pasos:has(> .paso) { --hueco: 8px; --borde-paso: 30px; } .pasos__bola { top: 15px; } }
 @media (min-width: 641px) and (max-width: 759px) { .pasos__bola { display: none; } }
-.revelar.visible .pasos__bola { animation: pasos-x 3.4s .5s linear 2 both; }
-.revelar.visible .pasos__bola i { animation: pasos-y 3.4s .5s 2 both; }
-.revelar.visible .paso b { animation: pasos-numero 3.4s .5s 2 both; }
-.revelar.visible .paso:nth-of-type(2) b { animation-delay: 1.35s; }
-.revelar.visible .paso:nth-of-type(3) b { animation-delay: 2.2s; }
+.pasos.en-vista .pasos__bola { animation: pasos-x 4.4s .5s linear infinite both; }
+.pasos.en-vista .pasos__bola i { animation: pasos-y 4.4s .5s infinite both; }
+.pasos.en-vista .paso b { animation: pasos-numero 4.4s .5s infinite both; }
+.pasos.en-vista .paso:nth-of-type(2) b { animation-delay: 1.6s; }
+.pasos.en-vista .paso:nth-of-type(3) b { animation-delay: 2.7s; }
 @keyframes pasos-x { 0% { transform: none; opacity: 0; } 4%, 12% { transform: none; opacity: 1; } 37% { transform: translateX(100%); } 62%, 70% { transform: translateX(200%); opacity: 1; } 78%, 100% { transform: translateX(200%); opacity: 0; } }
 @keyframes pasos-y {
   0% { transform: translateY(-46px); animation-timing-function: cubic-bezier(.55, 0, .9, .5); }
@@ -2866,20 +2866,70 @@ main.contenedor > p, main.contenedor > section > p, .faq__resp p { max-width: 80
 .cl-clase__acciones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 @media (min-width: 1000px) { .cl-clase { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; } .cl-clase__acciones { grid-column: auto; justify-content: flex-end; max-width: 26rem; } }
 @media (max-width: 640px) { .cl-clase__acciones .btn { flex: 1 1 auto; } }
-.cl-semana { display: grid; gap: 8px; margin: 0; }
-.cl-semana div { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); align-items: center; gap: 8px; }
-.cl-semana dt { font-weight: 700; }
-.cl-semana dd { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
-.cl-planilla table { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
-.cl-planilla th { padding: 0; font: 700 .78rem var(--fuente-texto); color: var(--texto-suave); }
-.cl-planilla thead th:first-child { width: 2.9rem; }
-.cl-planilla thead th { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: var(--superficie); box-shadow: 0 -18px 0 2px var(--superficie); color: var(--texto); }
-.cl-planilla td { padding: 0; }
-.cl-planilla td button { display: block; width: 100%; height: 36px; padding: 0; border: 1px solid var(--borde); border-radius: 8px; background: #121212; color: #0a0a0a; font: 900 .85rem var(--fuente-titulos); cursor: pointer; }
-.cl-planilla td button[aria-pressed="true"] { background: var(--degradado-verde); border-color: transparent; }
-.cl-planilla td button:hover { border-color: var(--verde); }
-.cl-planilla button:focus-visible { outline: 2px solid #fff; }
+/* Disponibilidad del profe: un renglón por día, de tal hora a tal hora */
+.cl-disp { display: grid; }
+.cl-disp__dia { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: start; gap: 6px 12px; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+.cl-disp__dia:first-child { border-top: 0; }
+.cl-disp__tit { margin: 6px 0 2px; font-size: 1.05rem; }
+.cl-disp__si { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.cl-disp__si input { position: absolute; opacity: 0; width: 44px; height: 26px; margin: 0; }
+.cl-disp__si i { position: relative; flex: none; width: 44px; height: 26px; border-radius: 99px; background: #2a2a2a; transition: background .2s; }
+.cl-disp__si i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #d6d6d6; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1); }
+.cl-disp__si input:checked + i { background: var(--verde); }
+.cl-disp__si input:checked + i::after { transform: translateX(18px); background: #0a0a0a; }
+.cl-disp__si input:focus-visible + i { outline: 2px solid #fff; outline-offset: 2px; }
+.cl-disp__dia--no b { color: var(--texto-suave); }
+.cl-disp__ratos { display: grid; gap: 8px; align-content: center; min-height: 44px; }
+.cl-disp__rato { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cl-disp__rato select { width: 6.4rem; min-height: 44px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 10px; background: #121212; color: var(--texto); font: 700 1rem var(--fuente-titulos); }
+.cl-disp__rato button { min-height: 44px; padding: 0 8px; }
+.cl-disp__pie { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.cl-disp__pie [data-guardar] { margin-left: auto; }
+@media (max-width: 560px) {
+  .cl-disp__dia { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .cl-disp__dia--no { grid-template-columns: 1fr auto; align-items: center; }
+  .cl-disp__rato select { flex: 1 1 5.4rem; width: auto; min-width: 0; }
+  .cl-disp__mas { flex: 1 0 100%; text-align: left; min-height: 34px !important; padding: 0 !important; }
+  .cl-disp__pie .btn { width: 100%; }
+}
+
+/* Otros horarios: botón de WhatsApp que late y mueve el teléfono */
+.cl-otro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.cl-otro p { margin: 0; }
+.cl-wsp { position: relative; gap: 10px; font-size: 1.05rem; }
+.cl-wsp svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; animation: wsp-suena 2.8s ease-in-out infinite; }
+.cl-wsp svg path:last-child { fill: currentColor; stroke: none; }
+.cl-wsp::before, .cl-wsp::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #25d366; animation: wsp-onda 2.8s ease-out infinite; }
+.cl-wsp::after { animation-delay: .5s; }
+.cl-calendario { isolation: isolate; }
+@media (max-width: 560px) { .cl-wsp { width: 100%; } }
+@keyframes wsp-suena { 0%, 22%, 100% { transform: none; } 4%, 12% { transform: rotate(-16deg) scale(1.12); } 8%, 16% { transform: rotate(16deg) scale(1.12); } }
+@keyframes wsp-onda { 0% { transform: none; opacity: .5; } 55%, 100% { transform: scale(1.08, 1.45); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cl-wsp svg, .cl-wsp::before, .cl-wsp::after { animation: none; } .cl-wsp::before, .cl-wsp::after { display: none; } }
 .precios-clases .cl-paso { margin-bottom: 12px; }
 .ticket__precios dd { white-space: nowrap; }
 @media (max-width: 359px) { .ticket__sello { right: 8px; padding: 3px 5px; font-size: .58rem; } .ticket__precios div:last-child dd { font-size: 1.2rem; } }
 @media (min-width: 900px) { #carrusel-clases .carrusel__slide--fija img { object-position: 50% 18%; } }
+@media (min-width: 960px) { #horarios-clase .horarios--franjas { grid-template-columns: repeat(var(--columnas), minmax(0, 1fr)); } }
+/* Estado del cobro de una clase */
+.btn-cobro { min-width: 7.6rem; border: 1px solid #4a4a4a; background: transparent; color: var(--texto-suave); text-transform: none; }
+.btn-cobro--sin, .btn-cobro--falta { border-color: #ffb02e; background: rgba(255, 176, 46, .13); color: #ffc65c; }
+.btn-cobro--cobrada { border-color: transparent; background: rgba(91, 227, 58, .17); color: #7dff5c; }
+#cl-filtro { margin-bottom: 4px; }
+#cl-filtro [aria-pressed="true"] { background: var(--degradado-verde); color: #0a0a0a; }
+
+/* ---------- Animaciones que se ven siempre, no solo al cargar (pedido 30/12). .en-vista la pone js/animaciones.js ---------- */
+.peloteo--fijo { min-height: 0; padding: 0; background: none; }
+.peloteo--fijo:not(.en-vista) * { animation-play-state: paused; }
+.inicio__peloteo { max-width: 420px; margin: 0 auto 14px; min-height: 150px; }
+@keyframes bola-pasea {
+  0%, 26%, 100% { transform: none; }
+  5%, 18% { transform: translate(-13px, -15px); } 9%, 14% { transform: translate(-26px, 0) scale(1.3, .75); } 22% { transform: translate(-7px, -11px); }
+}
+.sin-torneos.en-vista .sin-torneos__bola { animation: copa-bola 1s 1.2s both, copa-rebota 5s 4s infinite; }
+@keyframes copa-rebota { 0%, 30%, 100% { transform: none; } 9% { transform: translateY(-46px); } 18% { transform: none; } 24% { transform: translateY(-14px); } }
+.ubicacion__pin.en-vista svg { animation: pin-salta 3.6s 1s infinite; }
+@keyframes pin-salta { 0%, 28%, 100% { transform: none; } 9% { transform: translateY(-7px); } 18% { transform: none; } 23% { transform: translateY(-3px); } }
+.horarios--franjas, #libres-hoy { position: relative; }
+.pelota-suelta { position: absolute; z-index: 3; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.pelota-suelta i { position: absolute; left: -7px; top: -14px; width: 14px; height: 14px; border-radius: 50%; transform-origin: 50% 100%; background: radial-gradient(circle at 36% 30%, #e9ffdf, #8dff6c 45%, #3fb823); box-shadow: 0 0 12px var(--verde); opacity: 0; }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { proximosDias, partesClase, nombreConTipo, tiposDeClase, precioDelTipo, cambiosDeHorarios } from "../js/padel/clases.js";
+import { proximosDias, partesClase, nombreConTipo, tiposDeClase, precioDelTipo, cambiosDeHorarios, tramosDe, iniciosDe } from "../js/padel/clases.js";
 import { datosTicket, textoTicket } from "../js/padel/ticket.js";
 import { porFranja } from "../js/padel/franjas.js";
 import { aISO } from "../js/padel/tiempo.js";
@@ -17,7 +17,7 @@ const dias = (horarios, reservas = [], ahora = aISO(LUNES, 540)) => proximosDias
 test("clases: libres, ocupadas por un turno, pasadas y ya dadas en otro horario", () => {
   const { aPedido, dias: ds } = dias([horario(1, "09:00"), horario(1, "18:00"), horario(1, "19:00")], [{ id: "t", tipo: "turno", estado: "confirmada", inicio: aISO(LUNES, 1110), fin: aISO(LUNES, 1200) }, clase(600, 660)]);
   assert.equal(aPedido, false);
-  assert.deepEqual(ds[0].clases.map((c) => [c.inicio, c.libre]), [[1080, false], [1140, false]]); // el de las 9 ya empezó
+  assert.deepEqual(ds[0].clases.map((c) => [c.inicio, c.libre]), [[1110, false]]); // el de las 9 ya empezó; lo ocupado va junto, de 18:30 a 20
   assert.deepEqual(ds[0].agendadas, [{ inicio: 600, fin: 660 }]);
   assert.equal(ds[1].clases.length, 0);
   assert.deepEqual([ds[7].fecha, ds[7].libres], ["2027-01-11", 3]);
@@ -63,4 +63,19 @@ test("planilla semanal: solo agrega y quita lo que cambió", () => {
 test("ticket sin nombre (visto por otra persona): sale igual, con el horario", () => {
   const t = datosTicket({ ...clase(1080, 1140), duracion_min: 60, nombre: null });
   assert.deepEqual([t.desde, t.profe, t.nombre, t.precios], ["18:00", "", "", [["Se paga", "Al profe"]]]);
+});
+
+const rango = (dia, desde, hasta) => iniciosDe({ desde, hasta }).map((m) => horario(dia, `${String(Math.floor(m / 60)).padStart(2, "0")}:${m % 60 ? "30" : "00"}`));
+test("disponibilidad: de 7 a 18 se guarda y se vuelve a leer igual, también cortada al mediodía", () => {
+  assert.deepEqual(tramosDe(rango(1, 420, 1080)), [{ desde: 420, hasta: 1080 }]);
+  assert.deepEqual(tramosDe([...rango(1, 900, 1080), ...rango(1, 420, 720)]), [{ desde: 420, hasta: 720 }, { desde: 900, hasta: 1080 }]);
+  assert.deepEqual(tramosDe(rango(1, 450, 510)), [{ desde: 450, hasta: 510 }]);
+});
+test("disponibilidad: sin turnos ofrece una clase por hora, sin pasarse del final", () => {
+  assert.deepEqual(dias(rango(1, 420, 1080), [], aISO(LUNES, 0)).dias[0].clases.map((c) => c.inicio), [420, 480, 540, 600, 660, 720, 780, 840, 900, 960, 1020]);
+});
+test("disponibilidad: después de un turno de 1:30 h sigue desde que se libera la cancha", () => {
+  const turno = { id: "t", tipo: "turno", estado: "confirmada", inicio: aISO(LUNES, 600), fin: aISO(LUNES, 690) };
+  assert.deepEqual(dias(rango(1, 480, 840), [turno], aISO(LUNES, 0)).dias[0].clases.map((c) => [c.inicio, c.fin, c.libre]),
+    [[480, 540, true], [540, 600, true], [600, 690, false], [690, 750, true], [750, 810, true]]);
 });

@@ -32,6 +32,22 @@ export function instalarAnimaciones() {
   }, { passive: true });
 
   observarRevelar(document);
+  seguirVista();
+}
+
+/**
+ * Las animaciones de adorno se repiten mientras se ven y se frenan al salir de pantalla (clase .en-vista).
+ * Así se notan aunque la página cargue al instante, y no gastan batería de más.
+ */
+const CON_VISTA = ".seccion__titulo, .pasos, .sin-torneos, .peloteo--fijo, .ubicacion__pin";
+function seguirVista() {
+  if (reducir() || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((ents) => ents.forEach((e) => e.target.classList.toggle("en-vista", e.isIntersecting)), { rootMargin: "0px 0px -6% 0px" });
+  const vistos = new WeakSet();
+  const buscar = () => document.querySelectorAll(CON_VISTA).forEach((x) => { if (!vistos.has(x)) { vistos.add(x); io.observe(x); } });
+  let pedido = 0;
+  new MutationObserver(() => { pedido ||= requestAnimationFrame(() => { pedido = 0; buscar(); }); }).observe(document.body, { childList: true, subtree: true });
+  buscar();
 }
 
 /** Muestra con un deslizamiento suave los elementos .revelar cuando entran en pantalla. */

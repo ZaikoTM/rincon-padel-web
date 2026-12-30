@@ -1,15 +1,15 @@
-/** Panel → Clases: la agenda del profe día por día y la planilla de horarios que se reservan por la web. */
+/** Panel → Clases: la agenda del profe día por día y los horarios del profe que se reservan por la web. */
 import * as C from "../servicios/clases.js";
 import * as Cobros from "../servicios/cobrosClases.js";
 import * as T from "../servicios/turnos.js";
 import { repo } from "../datos/index.js";
 import { ocupadosDelDia } from "../padel/disponibilidad.js";
-import { partesClase, huecosDeCancha, cambiosDeHorarios } from "../padel/clases.js";
+import { partesClase, huecosDeCancha, cambiosDeHorarios, tramosDe, iniciosDe } from "../padel/clases.js";
 import { totales } from "../padel/cobrosClases.js";
-import { abrirCobroClase, resumenCobroClase } from "../componentes/cobroClase.js";
+import { abrirCobroClase, botonEstadoCobro, resumenCobroClase } from "../componentes/cobroClase.js";
 import { escucharCancelacion } from "../componentes/motivoCancelacion.js";
 import { celularLegible } from "../auth.js";
-import { aISO, hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, minutosDesde, formatoPesos, horaAMinutos } from "../padel/tiempo.js";
+import { aISO, hoyAR, sumarDias, partesDia, etiquetaDia, minutosAHora, minutosDesde, formatoPesos } from "../padel/tiempo.js";
 import { centrarEnTira } from "../atras.js";
 import { $, escapar, modal, confirmar, toast, conBoton, cargando } from "../ui.js";
 
@@ -105,9 +105,9 @@ function tarjeta(o, cobros) {
     <div class="cl-clase__hora"><strong>${minutosAHora(o.desde)}</strong><span>a ${minutosAHora(o.hasta)}</span></div>
     <div class="cl-clase__datos">
       <h4>${escapar(c.alumno || "Sin alumno asignado")}${fija ? ` <span class="estado estado--fijo">Fija</span>` : r.canal === "web" ? ` <span class="estado estado--ok">Por la web</span>` : ""}</h4>
-      <p>${datos}</p><div class="cob-chips">${resumenCobroClase(propios)}</div>
+      <p>${datos}</p>${propios.length ? `<div class="cob-chips">${resumenCobroClase(propios)}</div>` : ""}
     </div>
-    <div class="cl-clase__acciones">${boton("cobro", propios.length ? "Ver cobro" : "Anotar cobro", propios.length ? "secundario" : "primario")}${boton("ticket", "Ticket", "secundario")}
+    <div class="cl-clase__acciones">${botonEstadoCobro(propios, fecha, `data-accion="cobro" data-id="${r.id}"`)}${boton("cobro", "Cobro", "secundario")}${boton("ticket", "Ticket", "secundario")}
       ${fija ? `<a class="btn btn--fantasma btn--chico" href="#fijos">Editar fija</a>` : `${boton("editar", "Editar")}<button type="button" class="btn btn--fantasma btn--chico" data-suspender="${r.id}">Cancelar</button>${boton("eliminar", "Eliminar")}`}</div>
   </article>`;
 }
@@ -122,72 +122,72 @@ async function abrirTicket(o) {
 }
 
 /* ---------- Horarios que se reservan por la web ---------- */
-const SEMANA = [[1, "Lun"], [2, "Mar"], [3, "Mié"], [4, "Jue"], [5, "Vie"], [6, "Sáb"], [0, "Dom"]];
+const SEMANA = [[1, "Lunes"], [2, "Martes"], [3, "Miércoles"], [4, "Jueves"], [5, "Viernes"], [6, "Sábado"], [0, "Domingo"]];
 
-/** Planilla de la semana: se tocan los días y horas en que el profe da clases. */
-export function abrirPlanillaHorarios(profe, guardados, alGuardar) {
-  const clave = (h) => `${h.dia_semana}-${horaAMinutos(h.hora.slice(0, 5))}`;
-  const elegidos = new Set(guardados.map(clave));
-  const largo = new Map(guardados.map((h) => [clave(h), Number(h.duracion_min)]));
-  const st = { media: false };
-  const m = modal({
-    titulo: `Horarios de ${profe.nombre}`,
-    contenido: `<form class="form carga-clases" id="f-planilla">
-      <p class="texto-suave" style="margin:0">Tocá las horas en que da clases. Se repiten todas las semanas y los alumnos las reservan solos si la cancha está libre.</p>
-      <div class="segmentado" id="ph-media"><button type="button" data-media="" aria-pressed="true">En punto</button><button type="button" data-media="1" aria-pressed="false">También y media</button></div>
-      <div class="cl-planilla" id="ph-grilla"></div>
-      <div class="carga-clases__pie"><button class="btn btn--primario btn--bloque btn--grande" type="submit" id="ph-guardar"></button></div>
-    </form>`,
-  });
-  const $m = (s) => m.nodo.querySelector(s);
-  const cambios = () => cambiosDeHorarios(guardados, elegidos);
+const HORAS = Array.from({ length: 37 }, (_, i) => 360 + i * 30); // de 6:00 a 00:00
+const horaTexto = (m) => (m === 1440 ? "24:00" : minutosAHora(m));
+
+/** Disponibilidad del profe: cada día, desde qué hora hasta qué hora. Se puede cortar al mediodía con "+ Otro rato". */
+export function montarDisponibilidad(cont, profe, guardados, alGuardar) {
+  const deDia = (d) => tramosDe(guardados.filter((h) => Number(h.dia_semana) === d));
+  const st = new Map(SEMANA.map(([d]) => [d, deDia(d)]));
+  const opciones = (elegida, min, max) => [...new Set([...HORAS, elegida])].filter((h) => h >= min && h <= max).sort((a, b) => a - b).map((h) => `<option value="${h}" ${h === elegida ? "selected" : ""}>${horaTexto(h)}</option>`).join("");
+  const cambios = () => cambiosDeHorarios(guardados, new Set([...st].flatMap(([d, ts]) => ts.flatMap(iniciosDe).map((m) => `${d}-${m}`))));
   const pintar = () => {
-    const horas = new Set([...elegidos].map((k) => Number(k.split("-")[1])));
-    for (let h = 480; h <= 1320; h += st.media ? 30 : 60) horas.add(h);
-    $m("#ph-grilla").innerHTML = `<table><thead><tr><th><span class="sr-only">Hora</span></th>${SEMANA.map(([, n]) => `<th scope="col">${n}</th>`).join("")}</tr></thead>
-      <tbody>${[...horas].sort((a, b) => a - b).map((h) => `<tr><th scope="row">${minutosAHora(h)}</th>${SEMANA.map(([d, n]) => { const k = `${d}-${h}`, si = elegidos.has(k); return `<td><button type="button" data-k="${k}" aria-pressed="${si}" aria-label="${n} ${minutosAHora(h)}">${si ? ((largo.get(k) || 60) === 60 ? "✓" : `${largo.get(k)}'`) : ""}</button></td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
-    const c = cambios(), n = elegidos.size;
-    $m("#ph-guardar").disabled = !c.agregar.length && !c.quitar.length;
-    $m("#ph-guardar").textContent = n ? `Guardar ${n} horario${n > 1 ? "s" : ""}` : c.quitar.length ? "Guardar sin horarios" : "Tocá las horas de clase";
+    const primero = SEMANA.find(([d]) => st.get(d).length);
+    const c = cambios(), hay = c.agregar.length || c.quitar.length;
+    cont.innerHTML = `<div class="cl-disp">${SEMANA.map(([d, nombre]) => {
+      const ts = st.get(d);
+      return `<div class="cl-disp__dia ${ts.length ? "" : "cl-disp__dia--no"}">
+        <label class="cl-disp__si"><input type="checkbox" data-dia="${d}" ${ts.length ? "checked" : ""}><i aria-hidden="true"></i><b>${nombre}</b></label>
+        <div class="cl-disp__ratos">${ts.length ? ts.map((t, i) => `<div class="cl-disp__rato">
+            <span>de</span><select data-d="${d}" data-i="${i}" data-c="desde" aria-label="${nombre}, desde">${opciones(t.desde, i ? ts[i - 1].hasta + 30 : 0, (ts[i + 1] ? ts[i + 1].desde - 30 : 1440) - 60)}</select>
+            <span>a</span><select data-d="${d}" data-i="${i}" data-c="hasta" aria-label="${nombre}, hasta">${opciones(t.hasta, t.desde + 60, ts[i + 1] ? ts[i + 1].desde - 30 : 1440)}</select>
+            ${i ? `<button type="button" class="enlace-boton" data-sacar="${d}-${i}" aria-label="Quitar este rato">✕</button>` : ts.length === 1 && t.hasta <= 1350 ? `<button type="button" class="enlace-boton cl-disp__mas" data-mas="${d}">+ Otro rato</button>` : ""}</div>`).join("") : `<span class="texto-suave">No da clases</span>`}</div>
+      </div>`;
+    }).join("")}</div>
+      <div class="cl-disp__pie">
+        ${primero ? `<button type="button" class="btn btn--fantasma btn--chico" data-copiar="${primero[0]}">Copiar ${primero[1].toLowerCase()} a todos los días</button>` : ""}
+        <button type="button" class="btn btn--primario" data-guardar ${hay ? "" : "disabled"}>${hay ? "Guardar horarios" : guardados.length ? "✓ Horarios guardados" : "Marcá los días que da clases"}</button>
+      </div>`;
   };
-  $m("#ph-media").onclick = (e) => {
-    const b = e.target.closest("[data-media]");
-    if (!b) return;
-    st.media = !!b.dataset.media;
-    $m("#ph-media").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    pintar();
-  };
-  $m("#ph-grilla").onclick = (e) => {
-    const b = e.target.closest("[data-k]");
-    if (!b) return;
-    const k = b.dataset.k;
-    if (!elegidos.delete(k)) {
-      // Dos clases del profe no se pueden pisar: la que se toca reemplaza a la que chocaba.
-      const [d, ini] = k.split("-").map(Number);
-      const fin = ini + (largo.get(k) || 60);
-      for (const otro of [...elegidos]) { const [d2, i2] = otro.split("-").map(Number); if (d2 === d && ini < i2 + (largo.get(otro) || 60) && i2 < fin) elegidos.delete(otro); }
-      elegidos.add(k);
+  cont.onchange = (e) => {
+    const x = e.target;
+    if (x.dataset.dia) {
+      const d = Number(x.dataset.dia), modelo = SEMANA.map(([k]) => st.get(k)).find((t) => t.length);
+      st.set(d, x.checked ? (deDia(d).length ? deDia(d) : modelo ? modelo.map((t) => ({ ...t })) : [{ desde: 480, hasta: 1080 }]) : []);
+    } else if (x.dataset.c) {
+      const t = st.get(Number(x.dataset.d))[Number(x.dataset.i)];
+      t[x.dataset.c] = Number(x.value);
+      if (t.hasta < t.desde + 60) t.hasta = t.desde + 60; // si empieza más tarde de lo que terminaba, se corre el final
     }
     pintar();
-    $m(`[data-k="${k}"]`)?.focus({ preventScroll: true });
+    const foco = x.dataset.dia ? `[data-dia="${x.dataset.dia}"]` : `[data-d="${x.dataset.d}"][data-i="${x.dataset.i}"][data-c="${x.dataset.c}"]`;
+    cont.querySelector(foco)?.focus({ preventScroll: true });
   };
-  $m("#f-planilla").onsubmit = (e) => {
-    e.preventDefault();
-    conBoton(e.submitter, async () => {
-      const c = cambios();
-      for (const h of c.agregar) await C.guardarHorarioClase({ profesor_id: profe.id, dia_semana: h.dia_semana, hora: minutosAHora(h.inicio), duracion_min: 60 });
-      for (const h of c.quitar) await C.borrarHorarioClase(h.id);
-      m.cerrar();
-      toast(elegidos.size ? "Horarios guardados. Ya se ven en la página Clases." : "Guardado. Las clases se piden por WhatsApp.");
-      alGuardar();
-    });
+  cont.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    e.stopPropagation(); // la tarjeta del profe tiene sus propios botones
+    if (b.dataset.mas) {
+      const ts = st.get(Number(b.dataset.mas)), desde = Math.min(ts[0].hasta + 60, 1380);
+      ts.push({ desde, hasta: Math.min(desde + 180, 1440) });
+    } else if (b.dataset.sacar) { const [d, i] = b.dataset.sacar.split("-").map(Number); st.get(d).splice(i, 1); }
+    else if (b.dataset.copiar) { const modelo = st.get(Number(b.dataset.copiar)); for (const [d] of SEMANA) st.set(d, modelo.map((t) => ({ ...t }))); }
+    else if ("guardar" in b.dataset) {
+      return void conBoton(b, async () => {
+        const c = cambios();
+        await deAPocos(c.agregar, (h) => C.guardarHorarioClase({ profesor_id: profe.id, dia_semana: h.dia_semana, hora: minutosAHora(h.inicio), duracion_min: 60 }));
+        await deAPocos(c.quitar, (h) => C.borrarHorarioClase(h.id));
+        toast([...st.values()].some((t) => t.length) ? "Horarios guardados. Ya se ven en la página Clases." : "Guardado. Las clases se piden por WhatsApp.");
+      }).finally(alGuardar); // si se cortó a la mitad, muestra lo que quedó guardado
+    }
+    pintar();
   };
   pintar();
 }
 
-/** Los horarios cargados, por día: "Lun 18:00, 19:00". */
-export function htmlHorariosProfe(hs) {
-  const dias = SEMANA.map(([d, n]) => [n, hs.filter((h) => Number(h.dia_semana) === d).sort((a, b) => a.hora.localeCompare(b.hora))]).filter(([, l]) => l.length);
-  if (!dias.length) return `<div class="aviso">Todavía no hay horarios cargados: por ahora los alumnos solo pueden <strong>pedir</strong> la clase por WhatsApp. Cargalos y la reservan solos.</div>`;
-  return `<dl class="cl-semana">${dias.map(([n, l]) => `<div><dt>${n}</dt><dd>${l.map((h) => `<span class="chip">${h.hora.slice(0, 5)}${Number(h.duracion_min) === 60 ? "" : ` (${h.duracion_min}')`}</span>`).join("")}</dd></div>`).join("")}</dl>`;
+/** De a 10 pedidos juntos: una semana completa son más de cien inicios. */
+async function deAPocos(lista, hacer) {
+  for (let i = 0; i < lista.length; i += 10) await Promise.all(lista.slice(i, i + 10).map(hacer));
 }
