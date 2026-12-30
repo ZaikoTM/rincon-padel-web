@@ -1,4 +1,5 @@
 /** Página "El club": servicios, cómo llegar, reseñas, eventos, reglas y preguntas frecuentes. */
+import { montarMapa } from "../componentes/mapa.js";
 import { montarLayout } from "../nav.js";
 import { CLUB } from "../config.js";
 import { SERVICIOS, REGLAS, FAQ, CONTACTOS, RESENAS } from "../club-info.js";
@@ -33,14 +34,7 @@ $("#ubi-direccion").textContent = CLUB.direccion || CLUB.nombre;
 $("#ubi-ciudad").textContent = CLUB.ciudad || "";
 $("#ubi-como-llegar").href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}`;
 $("#ubi-abrir").href = m.link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destino)}`;
-const contMapa = $("#mapa");
-const cargarMapa = () => {
-  contMapa.innerHTML = `<iframe title="Mapa: ${escapar(lugar)}" src="https://www.google.com/maps?q=${encodeURIComponent(destino)}&z=16&hl=es&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>`;
-};
-if ("IntersectionObserver" in window) {
-  const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); cargarMapa(); } }, { rootMargin: "300px" });
-  io.observe(contMapa);
-} else cargarMapa();
+montarMapa($("#mapa"), { lugar, destino });
 
 // Reseñas: las de la web (aprobadas por el admin) + link a Google.
 $("#btn-resena").href = RESENAS.link;

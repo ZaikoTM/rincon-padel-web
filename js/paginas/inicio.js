@@ -14,6 +14,8 @@ import { hoyAR, minutosAHora, formatoPesos, duracionTexto } from "../padel/tiemp
 import { $, escapar } from "../ui.js";
 import { montarProximosEventos, montarEventosDeCancha } from "../componentes/proximosEventos.js";
 import { cartelError } from "../errores.js";
+import { montarMapa } from "../componentes/mapa.js";
+import { htmlSinTorneos } from "../componentes/sinTorneos.js";
 
 montarLayout();
 
@@ -51,17 +53,7 @@ function mapa() {
   $("#ubi-ig").innerHTML = `${ICONOS.instagram}<a href="${escapar(CLUB.instagram)}" target="_blank" rel="noopener">@rinconpadel.vg</a>`;
   $("#ubi-como-llegar").href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}`;
   $("#ubi-abrir").href = m.link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destino)}`;
-  // El mapa se carga recién cuando la sección está por verse (no frena la carga del inicio).
-  const cont = $("#mapa");
-  const cargar = () => {
-    cont.innerHTML = `<iframe title="Mapa: ${escapar(lugar)}" src="https://www.google.com/maps?q=${encodeURIComponent(destino)}&z=16&hl=es&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-      <span class="ubicacion__pin">${ICONOS.ubicacion}Rincón Pádel</span>`;
-  };
-  if (!("IntersectionObserver" in window)) return cargar();
-  const obs = new IntersectionObserver((ents) => {
-    if (ents.some((e) => e.isIntersecting)) { obs.disconnect(); cargar(); }
-  }, { rootMargin: "300px" });
-  obs.observe(cont);
+  montarMapa($("#mapa"), { lugar, destino });
 }
 
 /** Foto de portada subida desde el panel: reemplaza a la de siempre cuando ya está bajada. */
@@ -197,7 +189,7 @@ async function torneos() {
     const [torneos, eventos] = await Promise.all([listarTorneos(), montarEventosDeCancha($("#eventos-cancha"))]);
     const { proximos, historicos } = separarTorneos(torneos);
     const lista = proximos.slice(0, 3);
-    cont.innerHTML = lista.length ? lista.map(tarjetaTorneo).join("") : eventos ? "" : `<div class="tarjeta vacio">No hay torneos próximos por ahora.${historicos.length ? ` <a href="torneos.html#historicos">Mirá los resultados de los anteriores</a>.` : ""}</div>`;
+    cont.innerHTML = lista.length ? lista.map(tarjetaTorneo).join("") : eventos ? "" : htmlSinTorneos(`No hay torneos próximos por ahora.${historicos.length ? ` <a href="torneos.html#historicos">Mirá los resultados de los anteriores</a>.` : ""}`);
   } catch (e) {
     cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
   }

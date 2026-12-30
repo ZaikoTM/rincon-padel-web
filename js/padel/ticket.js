@@ -14,6 +14,7 @@ export function datosTicket(r) {
     hasta: fmtHora.format(new Date(r.fin)),
     duracion: duracionTexto(r.duracion_min),
     nombre: (r.nombre || "").trim(),
+    quien: sena ? "Señó" : "Reservó",
     precios: [["Total del turno", formatoPesos(total)], ...(sena ? [["Seña pagada", formatoPesos(sena)]] : []), ["A pagar en la cancha", formatoPesos(Math.max(0, total - sena))]],
   };
 }
@@ -24,6 +25,7 @@ export function textoTicket(r, club) {
     "🎾 *¡Tenemos cancha en Rincón Pádel!*",
     `📅 ${t.dia}`,
     `🕒 ${t.desde} a ${t.hasta} (${t.duracion})`,
+    ...(t.nombre ? [`👤 ${t.quien}: ${t.nombre}`] : []),
     ...t.precios.map(([k, v]) => `💵 ${k}: ${v}`),
     `📍 ${club.direccion}, ${club.ciudad}`,
     ...(club.mapa?.link ? [club.mapa.link] : []),

@@ -37,5 +37,7 @@ test("ticket: medianoche es 00:00", () => {
 test("ticket: el mensaje lleva día, horario, precios y lugar, sin direcciones con html", () => {
   const m = textoTicket(turno, CLUB);
   for (const x of ["Viernes 1 de enero", "19:00 a 20:30 (1:30 h)", "Seña pagada: $10.000", "A pagar en la cancha: $10.000", "Buenos Aires y Cinto"]) assert.ok(m.includes(x), x);
+  assert.ok(m.includes("Señó: Pérez Juan"));
+  assert.ok(textoTicket({ ...turno, sena_pagada: false }, CLUB).includes("Reservó: Pérez Juan"));
   assert.ok(!m.includes("html"));
 });

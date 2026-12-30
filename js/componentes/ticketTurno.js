@@ -1,4 +1,4 @@
-/** Ticket del turno confirmado: en pantalla (sale como impreso y cae el sello) y como imagen 1080×1350 para compartir. */
+/** Ticket del turno confirmado: en pantalla (sale como impreso y cae el sello) y como imagen 1080×1440 para compartir. */
 import { CLUB } from "../config.js";
 import { datosTicket, textoTicket } from "../padel/ticket.js";
 import { compartirLienzo, descargarLienzo } from "./ventanaFlyer.js";
@@ -11,8 +11,9 @@ export function htmlTicket(r) {
   return `<div class="ticket-ranura"><article class="ticket" aria-label="Ticket del turno">
       <header class="ticket__cab"><img src="assets/logo-chico.webp" alt="" width="52" height="52"><strong>Rincón <span class="texto-neon">Pádel</span></strong></header>
       <p class="ticket__dia">${escapar(t.dia)}</p>
-      <p class="ticket__hora">${t.desde}<small>a ${t.hasta}</small></p>
-      <p class="ticket__dato">${t.duracion}${t.nombre ? ` · ${escapar(t.nombre)}` : ""}</p>
+      <div class="ticket__horas"><p><small>Empieza</small>${t.desde}</p><i aria-hidden="true"></i><p><small>Termina</small>${t.hasta}</p></div>
+      <p class="ticket__dato"><small>Duración</small>${t.duracion}</p>
+      ${t.nombre ? `<p class="ticket__dato"><small>${t.quien}</small>${escapar(t.nombre)}</p>` : ""}
       <span class="ticket__sello" aria-label="Turno confirmado">Confirmado</span>
       <div class="ticket__corte" aria-hidden="true"></div>
       <dl class="ticket__precios">${t.precios.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
@@ -35,7 +36,7 @@ export function conectarTicket(r) {
   $("#tk-bajar").onclick = (e) => conBoton(e.currentTarget, async () => descargarLienzo(await armar(), archivo));
 }
 
-const ANCHO = 1080, ALTO = 1350, VERDE = "#5be33a";
+const ANCHO = 1080, ALTO = 1440, VERDE = "#5be33a";
 const cargarImagen = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 
 export async function dibujarTicket(r) {
@@ -57,7 +58,7 @@ export async function dibujarTicket(r) {
   g.fillStyle = luz; g.fillRect(0, 0, ANCHO, ALTO);
 
   // Papel, con las dos muescas en la línea de corte.
-  const X = 80, Y = 80, W = 920, H = 1190, R = 44, M = 30, corte = 830;
+  const X = 80, Y = 80, W = 920, H = 1280, R = 44, M = 30, corte = 926;
   const papel = new Path2D();
   papel.moveTo(X + R, Y);
   papel.arcTo(X + W, Y, X + W, Y + R, R);
@@ -74,10 +75,19 @@ export async function dibujarTicket(r) {
   if (logo) g.drawImage(logo, izq, Y + 52, 132, 132);
   texto("RINCÓN", izq + 160, Y + 112, 900, 50, "#fff");
   texto("PÁDEL", izq + 160, Y + 166, 900, 50, VERDE);
-  texto(t.dia, izq, Y + 296, 700, 50, "#fff", "left", der - izq);
-  g.save(); g.shadowColor = "rgba(91,227,58,.45)"; g.shadowBlur = 34; texto(t.desde, izq - 8, Y + 486, 900, 200, VERDE); g.restore();
-  texto(`a ${t.hasta} · ${t.duracion}`, izq, Y + 574, 800, 54, "#fff");
-  if (t.nombre) texto(t.nombre, izq, Y + 648, 600, 38, "#b5b5b5", "left", der - izq);
+  texto(t.dia, izq, Y + 290, 800, 54, "#fff", "left", der - izq);
+  // Las dos horas del mismo tamaño: la de inicio en verde y la de fin en blanco.
+  const tituloChico = (s, x, y, lado) => texto(s, x, y, 700, 30, "#a8b3a4", lado);
+  letra(900, 100);
+  const tamHora = Math.floor((100 * 350) / Math.max(g.measureText(t.desde).width, g.measureText(t.hasta).width));
+  tituloChico("Empieza", izq, Y + 374); tituloChico("Termina", der, Y + 374, "right");
+  g.save(); g.shadowColor = "rgba(91,227,58,.45)"; g.shadowBlur = 30; texto(t.desde, izq - 4, Y + 494, 900, tamHora, VERDE); g.restore();
+  texto(t.hasta, der + 4, Y + 494, 900, tamHora, "#fff", "right");
+  const medio = (izq + g.measureText(t.desde).width + der - g.measureText(t.hasta).width) / 2;
+  g.save(); g.translate(medio, Y + 446); g.strokeStyle = VERDE; g.lineWidth = 7; g.lineCap = g.lineJoin = "round"; g.beginPath();
+  g.moveTo(-20, 0); g.lineTo(20, 0); g.moveTo(4, -17); g.lineTo(21, 0); g.lineTo(4, 17); g.stroke(); g.restore();
+  tituloChico("Duración", izq, Y + 578); texto(t.duracion, izq, Y + 634, 800, 52, "#fff");
+  if (t.nombre) { tituloChico(t.quien, izq, Y + 706); texto(t.nombre, izq, Y + 762, 800, 48, "#fff", "left", der - izq); }
 
   // Sello
   g.save(); g.translate(der - 118, Y + 122); g.rotate(0.14);

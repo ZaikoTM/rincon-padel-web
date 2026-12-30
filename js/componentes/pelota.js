@@ -6,7 +6,7 @@ const bola = (i) => `<g class="pl-x" style="--i:${i}"><g class="pl-y"><circle cl
 
 const chispa = (lado, x) => `<g transform="translate(${x} 92)"><path class="pl-chispa pl-chispa--${lado}" d="M0 -17V-26M12 -12L18 -18M17 0H26M12 12L18 18M0 17V26M-12 12L-18 18M-17 0H-26M-12 -12L-18 -18"/></g>`;
 
-export const htmlPeloteo = (texto) => `<div class="peloteo" role="status" aria-live="polite">
+export const htmlPeloteo = (texto, { espera = true } = {}) => `<div class="peloteo"${espera ? ' role="status" aria-live="polite"' : " aria-hidden=\"true\""}>
   <svg viewBox="0 0 400 190" aria-hidden="true">
     <defs><linearGradient id="pl-piso" gradientUnits="userSpaceOnUse" x1="10" x2="390"><stop offset="0" stop-color="#5be33a" stop-opacity="0"/><stop offset=".5" stop-color="#5be33a"/><stop offset="1" stop-color="#5be33a" stop-opacity="0"/></linearGradient>
     <radialGradient id="pl-luz" cx=".36" cy=".3"><stop offset="0" stop-color="#e9ffdf"/><stop offset=".45" stop-color="#8dff6c"/><stop offset="1" stop-color="#3fb823"/></radialGradient></defs>
@@ -19,4 +19,4 @@ export const htmlPeloteo = (texto) => `<div class="peloteo" role="status" aria-l
     ${[7, 6, 5, 4, 3, 2, 1].map(bola).join("")}
     <g class="pl-x" style="--i:0"><g class="pl-y"><g class="pl-golpe"><circle r="12" fill="url(#pl-luz)"/><path d="M-8.5 -8Q-2.5 0 -8.5 8M8.5 -8Q2.5 0 8.5 8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g></g></g>
   </svg>
-  <p>${escapar(texto)}</p></div>`;
+  ${texto ? `<p>${escapar(texto)}</p>` : ""}</div>`;
