@@ -1,56 +1,84 @@
 /**
  * Piezas visuales de las estadísticas de un jugador, compartidas por el perfil público
- * (Ranking → Jugadores) y Mi cuenta: resumen, forma, desglose, logros, ascensos e historial.
+ * (Ranking → Jugadores) y Mi cuenta: tablero (efectividad, datos, rendimiento), logros, ascensos e historial.
  */
 import { escapar } from "../ui.js";
 import { nombreLargo } from "../padel/categorias.js";
+import { NOMBRE_INSTANCIA } from "../padel/ranking.js";
 import { fechaHoraTexto } from "../padel/mensajes.js";
 
-const caja = (tit, val, sub = "") => `<div class="stat-jugador"><dt>${tit}</dt><dd>${val}</dd>${sub ? `<small>${sub}</small>` : ""}</div>`;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const pct = (a, b) => (a + b ? Math.round((a / (a + b)) * 100) : 0);
 
 export function textoRacha(r) {
   if (!r) return "—";
   return `${r.cantidad} ${r.tipo === "ganados" ? (r.cantidad === 1 ? "ganado" : "ganados") : (r.cantidad === 1 ? "perdido" : "perdidos")}`;
 }
 
-/** Cajas principales: partidos, victorias, derrotas, efectividad, rachas, títulos. */
-export function htmlResumen(t, { puntos = true } = {}) {
-  return `<dl class="stats-jugador">
-    ${caja("Partidos", t.pj, plural(t.torneos, "torneo", "torneos"))}
-    ${caja("Victorias", t.pg)}
-    ${caja("Derrotas", t.pp)}
-    ${caja("Efectividad", `${t.efectividad}%`)}
-    ${caja("Racha actual", textoRacha(t.racha))}
-    ${caja("Mejor racha", t.mejorRacha, t.mejorRacha === 1 ? "ganado" : "ganados seguidos")}
-    ${caja("Títulos", t.titulos, t.podios ? plural(t.podios, "podio", "podios") : "")}
-    ${puntos ? caja("Puntos ranking", t.puntos) : caja("Sets", `${t.setsG}-${t.setsP}`)}
-  </dl>
-  ${t.pj ? `<div class="barra-gp" role="img" aria-label="${t.pg} ganados y ${t.pp} perdidos">
-    <span class="barra-gp__g" style="width:${t.efectividad}%"></span></div>
-  <div class="barra-gp__leyenda"><span>${plural(t.pg, "ganado", "ganados")}</span><span>${plural(t.pp, "perdido", "perdidos")}</span></div>` : ""}`;
+/** Iniciales en el mismo orden en que se lee el nombre ("Duarte Valentin" → DV). */
+export const inicialesDe = (nombre) => String(nombre || "").trim().split(/\s+/).slice(0, 2).map((x) => x[0] || "").join("").toUpperCase();
+
+/** Efectividad: anillo con el porcentaje, ganados y perdidos, y los últimos 10 partidos. */
+function htmlEfectividad(t) {
+  const largo = 2 * Math.PI * 42;
+  return `<section class="rj-tarjeta rj-efect">
+    <div class="rj-anillo" role="img" aria-label="Efectividad ${t.efectividad}%: ${plural(t.pg, "ganado", "ganados")} y ${plural(t.pp, "perdido", "perdidos")}">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rj-anillo__fondo" cx="50" cy="50" r="42"/>${t.pg ? `<circle class="rj-anillo__valor" cx="50" cy="50" r="42" stroke-dasharray="${((largo * t.efectividad) / 100).toFixed(1)} ${largo.toFixed(1)}"/>` : ""}</svg>
+      <span aria-hidden="true"><strong>${t.efectividad}%</strong><small>efectividad</small></span>
+    </div>
+    <div class="rj-efect__txt">
+      <p class="rj-gp"><span class="rj-gp__g"><b>${t.pg}</b> ${t.pg === 1 ? "ganado" : "ganados"}</span><span class="rj-gp__p"><b>${t.pp}</b> ${t.pp === 1 ? "perdido" : "perdidos"}</span></p>
+      ${t.forma?.length ? `<div class="rj-forma"><small>${t.forma.length === 1 ? "Último partido" : `Últimos ${t.forma.length} partidos`}</small>
+        <div class="stats-ultimos" role="group" aria-label="Últimos partidos, del más viejo al más nuevo">${t.forma.map((x) => `<span class="stats-ultimos__${x === "G" ? "g" : "p"}" title="${x === "G" ? "Ganado" : "Perdido"}">${x}</span>`).join("")}</div></div>` : ""}
+      <p class="rj-racha">${t.racha?.tipo === "ganados" && t.racha.cantidad > 1 ? "🔥 " : ""}Racha actual: <b>${textoRacha(t.racha)}</b></p>
+    </div>
+  </section>`;
 }
 
-/** Últimos 10 partidos, del más viejo al más nuevo. */
-export function htmlForma(t) {
-  if (!t.forma?.length) return "";
-  return `<div class="stats-ultimos" aria-label="Últimos partidos, del más viejo al más nuevo">Forma: ${t.forma
-    .map((x) => `<span class="stats-ultimos__${x === "G" ? "g" : "p"}" title="${x === "G" ? "Ganado" : "Perdido"}">${x}</span>`).join("")}</div>`;
+/** Cuatro datos: partidos, mejor racha, títulos y mejor resultado. */
+function htmlDatos(t) {
+  const dato = (icono, val, txt) => `<div class="rj-dato"><span class="rj-dato__ico" aria-hidden="true">${icono}</span><div><dd>${val}</dd><dt>${txt}</dt></div></div>`;
+  const mejor = t.mejorResultado;
+  return `<dl class="rj-datos">
+    ${dato("🎾", t.pj, `${t.pj === 1 ? "partido" : "partidos"} en ${plural(t.torneos, "torneo", "torneos")}`)}
+    ${dato("🔥", t.mejorRacha, "mejor racha ganando")}
+    ${dato("🏆", t.titulos, `${t.titulos === 1 ? "título" : "títulos"} · ${plural(t.podios, "podio", "podios")}`)}
+    ${mejor ? dato("🏅", escapar(NOMBRE_INSTANCIA[mejor.instancia] || mejor.instancia), "mejor resultado") : dato("🏅", t.puntos, "puntos de ranking")}
+  </dl>`;
 }
 
-/** Desglose en chips: zonas, llave, finales, sets, tie-breaks, remontadas. */
-export function htmlDesglose(t) {
-  if (!t.pj) return "";
-  const chip = (txt, tit = "") => `<span class="chip"${tit ? ` title="${tit}"` : ""}>${txt}</span>`;
-  return `<div class="chips stats-desglose">
-    ${t.zona.pj ? chip(`Zonas <b>${t.zona.pg}-${t.zona.pp}</b>`, "Ganados-perdidos en zonas") : ""}
-    ${t.llave.pj ? chip(`Llave <b>${t.llave.pg}-${t.llave.pp}</b>`, "Ganados-perdidos en la llave") : ""}
-    ${t.finales ? chip(`Finales <b>${t.finalesG}/${t.finales}</b>`, "Finales ganadas / jugadas") : ""}
-    ${chip(`Sets <b>${t.setsG}-${t.setsP}</b> · ${t.efectividadSets}%`)}
-    ${t.gamesG + t.gamesP ? chip(`Games <b>${t.gamesG}-${t.gamesP}</b>`, "Sin contar súper tie-breaks") : ""}
-    ${t.tbG + t.tbP ? chip(`Súper tie-break <b>${t.tbG}-${t.tbP}</b>`) : ""}
-    ${t.remontadas ? chip(`🔄 ${plural(t.remontadas, "remontada", "remontadas")}`, "Ganó después de perder el primer set") : ""}
-    ${t.dosACero ? chip(`${plural(t.dosACero, "ganado", "ganados")} 2-0`) : ""}
+/** Rendimiento: una barra por cada parte del juego, y los detalles sueltos abajo. */
+function htmlRendimiento(t) {
+  const fila = (txt, g, p, ayuda = "") => (g + p ? `<li${ayuda ? ` title="${ayuda}"` : ""}><span class="rj-barra__txt">${txt}</span>
+    <span class="rj-barra" aria-hidden="true"><span style="width:${pct(g, p)}%"></span></span>
+    <span class="rj-barra__num"><b>${g}-${p}</b><small>${pct(g, p)}%</small></span></li>` : "");
+  const chips = [
+    t.remontadas ? `<span class="chip" title="Ganó después de perder el primer set">🔄 ${plural(t.remontadas, "remontada", "remontadas")}</span>` : "",
+    t.dosACero ? `<span class="chip">${plural(t.dosACero, "ganado", "ganados")} 2-0</span>` : "",
+  ].join("");
+  return `<section class="rj-tarjeta"><h4>Rendimiento <small>ganados-perdidos</small></h4>
+    <ul class="rj-barras">
+      ${fila("Sets", t.setsG, t.setsP)}
+      ${fila("Games", t.gamesG, t.gamesP, "Sin contar súper tie-breaks")}
+      ${fila("Zonas", t.zona.pg, t.zona.pp, "Partidos en zonas")}
+      ${fila("Llave", t.llave.pg, t.llave.pp, "Partidos en la llave")}
+      ${fila("Finales", t.finalesG, t.finales - t.finalesG)}
+      ${fila("Súper tie-break", t.tbG, t.tbP)}
+    </ul>${chips ? `<div class="chips rj-chips">${chips}</div>` : ""}</section>`;
+}
+
+/** Compañeros y rivales: quién, cuántos partidos y cuántos ganó. */
+function htmlGente(titulo, lista, verbo) {
+  if (!lista.length) return "";
+  return `<section class="rj-tarjeta"><h4>${titulo}</h4><ul class="rj-gente">${lista.map((x) => `<li>
+    <span>${escapar(x.nombre)}</span><small>${verbo} <b>${x.ganados} de ${x.veces}</b></small></li>`).join("")}</ul></section>`;
+}
+
+/** Todo el resumen de torneos (perfil público y Mi cuenta): dos columnas si hay lugar, una en el celular. */
+export function htmlTablero(t, arriba = "") {
+  return `<div class="rj-cols">
+    <div class="rj-col">${arriba}${t.pj ? htmlEfectividad(t) : ""}${htmlDatos(t)}${htmlGente("Compañeros", t.companeros, "ganados")}</div>
+    ${t.pj ? `<div class="rj-col">${htmlRendimiento(t)}${htmlGente("Rivales", t.rivales, "ganados")}</div>` : ""}
   </div>`;
 }
 
@@ -79,26 +107,25 @@ export function htmlAscensos(ascensos) {
     </li>`).join("")}</ol>`;
 }
 
-/** Un partido del historial. */
+/** Un partido del historial: resultado, rival y los sets de cada uno. */
 export function htmlPartido(p) {
   const cuando = p.inicio ? fechaHoraTexto(p.inicio) : "Horario a definir";
-  const res = p.jugado
-    ? `<span class="resultado-chip ${p.gano ? "resultado-chip--g" : "resultado-chip--p"}" aria-label="${p.gano ? "Ganado" : "Perdido"}">${p.gano ? "G" : "P"}</span><span class="sets">${p.sets.map(([a, b]) => `${a}-${b}`).join(" ")}</span>`
-    : `<span class="estado">${escapar(cuando)}</span>`;
   return `
-    <div class="item">
-      <div class="item__principal">
-        <span class="item__titulo">vs ${escapar(p.rival)}</span>
-        <span class="item__sub">${p.esFinal ? "🏆 " : ""}${escapar(p.torneo)} · ${escapar(p.instancia)} · con ${escapar(p.companero)}${p.jugado && p.inicio ? ` · ${escapar(cuando)}` : ""}</span>
+    <div class="pj ${p.jugado ? (p.gano ? "pj--g" : "pj--p") : ""}">
+      <div class="pj__txt">
+        <span class="pj__res">${p.jugado ? (p.gano ? "Ganado" : "Perdido") : "Por jugar"} · ${p.esFinal ? "🏆 " : ""}${escapar(p.instancia)}</span>
+        <strong>vs ${escapar(p.rival)}</strong>
+        <small>con ${escapar(p.companero)}${p.inicio || !p.jugado ? ` · ${escapar(cuando)}` : ""}</small>
+        <small>${escapar(p.torneo)}</small>
       </div>
-      <div class="item__acciones">${res}</div>
+      ${p.jugado ? `<div class="pj__sets" role="img" aria-label="Sets: ${p.sets.map(([a, b]) => `${a} a ${b}`).join(", ")}">${p.sets.map(([a, b]) => `<span class="${Number(a) > Number(b) ? "pj__set--g" : ""}"><b>${a}</b><i>${b}</i></span>`).join("")}</div>` : ""}
     </div>`;
 }
 
 /** Lista de partidos con "Ver todos" (devuelve html; enlazar con enlazarVerTodos). */
 export function htmlListaPartidos(partidos, id, max = 6) {
   if (!partidos.length) return "";
-  return `<div class="lista" id="${id}">${partidos.slice(0, max).map(htmlPartido).join("")}</div>
+  return `<div class="pjs" id="${id}">${partidos.slice(0, max).map(htmlPartido).join("")}</div>
     ${partidos.length > max ? `<button class="btn btn--fantasma btn--chico" data-ver-todos="${id}" type="button" style="margin-top:10px">Ver los ${partidos.length} partidos</button>` : ""}`;
 }
 export function enlazarVerTodos(raiz, id, partidos) {

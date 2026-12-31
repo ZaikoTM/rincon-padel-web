@@ -6,9 +6,10 @@
 import { historialDe } from "../servicios/torneos.js";
 import { nombreJugador, ascensosDe } from "../servicios/jugadores.js";
 import { estadisticasTorneos, logrosJugador } from "../padel/estadisticasJugador.js";
-import { htmlResumen, htmlForma, htmlDesglose, htmlLogros, htmlAscensos, htmlListaPartidos, enlazarVerTodos } from "./statsJugador.js";
+import { htmlTablero, htmlLogros, htmlAscensos, htmlListaPartidos, enlazarVerTodos, inicialesDe } from "./statsJugador.js";
 import { NOMBRE_INSTANCIA, claveJugador } from "../padel/ranking.js";
 import { nombreLargo, ramaDe } from "../padel/categorias.js";
+import { fechaHoraTexto } from "../padel/mensajes.js";
 import { modal, escapar, cargando, urlImagenSegura, toast } from "../ui.js";
 
 const POSICION = { drive: "Drive", reves: "Revés", ambos: "Drive y revés" };
@@ -19,7 +20,15 @@ export const buscarFicha = (jugadores, nombre) => {
   return k ? jugadores.find((j) => claveJugador(nombreJugador(j)) === k) || null : null;
 };
 
-const iniciales = (j) => (((j.nombre || "")[0] || "") + ((j.apellido || "")[0] || "")).toUpperCase();
+/** Puesto en el ranking de su mejor categoría y cuánto le falta para alcanzar al que sigue. */
+function htmlPuesto(puestos, ranking) {
+  const p = puestos.filter((x) => x.r?.posicion && x.r.puntos).sort((a, b) => a.r.posicion - b.r.posicion || b.r.puntos - a.r.puntos)[0];
+  if (!p) return "";
+  const arriba = (ranking[p.c] || []).filter((x) => x.puntos > p.r.puntos).sort((a, b) => a.puntos - b.puntos)[0];
+  const falta = p.r.posicion === 1 ? "Líder de la categoría" : arriba ? `A ${arriba.puntos - p.r.puntos} pts del ${arriba.posicion}º` : "";
+  return `<div class="perfil-pub__puesto"><strong>#${p.r.posicion}</strong>
+    <span><b>${p.r.puntos} pts</b><small>${escapar(nombreLargo(p.c))}</small>${falta ? `<small>${falta}</small>` : ""}</span></div>`;
+}
 
 export function enlacePerfil(j) {
   return `${location.origin}/ranking.html?vista=jugadores&j=${encodeURIComponent(j.id)}`;
@@ -31,29 +40,32 @@ export function abrirPerfilJugador(j, { ranking = {} } = {}) {
   const ig = j.instagram ? String(j.instagram).replace(/^@/, "") : "";
   const fb = j.facebook ? String(j.facebook) : "";
   const puntos = (c) => (ranking[c] || []).find((x) => x.id === j.id || claveJugador(x.nombre) === claveJugador(nombre));
+  const puestos = (j.categorias || []).map((c) => ({ c, r: puntos(c) }));
   const m = modal({
     titulo: "Perfil del jugador",
     contenido: `<div class="perfil-pub">
       <div class="perfil-pub__cab">
-        ${foto ? `<img class="perfil-pub__foto" src="${escapar(foto)}" alt="" width="96" height="96">` : `<span class="perfil-pub__foto perfil-pub__foto--ini" aria-hidden="true">${escapar(iniciales(j))}</span>`}
-        <div>
+        ${foto ? `<img class="perfil-pub__foto" src="${escapar(foto)}" alt="" width="96" height="96">` : `<span class="perfil-pub__foto perfil-pub__foto--ini" aria-hidden="true">${escapar(inicialesDe(nombre))}</span>`}
+        <div class="perfil-pub__quien">
           <h3 class="perfil-pub__nombre">${escapar(nombre)}${j.tiene_cuenta ? ' <span class="rk-jug__ok" title="Tiene cuenta en la web">✓</span>' : ""}</h3>
           ${j.apodo ? `<div class="texto-suave">${escapar(j.apodo)}</div>` : ""}
-          <div class="chips" style="margin-top:6px">
-            ${(j.categorias || []).map((c) => { const r = puntos(c); return `<span class="chip rk-jug__cat rk-jug__cat--${ramaDe(c)}">${escapar(nombreLargo(c))}${r?.puntos ? ` · ${r.puntos} pts${r.posicion ? ` · #${r.posicion}` : ""}` : ""}</span>`; }).join("")}
+          <div class="chips">
+            ${puestos.map(({ c, r }) => `<span class="chip rk-jug__cat rk-jug__cat--${ramaDe(c)}">${escapar(nombreLargo(c))}${puestos.length > 1 && r?.puntos ? ` · ${r.puntos} pts` : ""}</span>`).join("")}
             ${j.posicion && POSICION[j.posicion] ? `<span class="chip">🎾 ${POSICION[j.posicion]}</span>` : ""}
           </div>
         </div>
+        ${htmlPuesto(puestos, ranking)}
       </div>
       ${j.sobre_mi ? `<p class="perfil-pub__sobre">${escapar(j.sobre_mi)}</p>` : ""}
       ${ig || fb ? `<div class="chips">${ig ? `<a class="chip" href="https://instagram.com/${encodeURIComponent(ig)}" target="_blank" rel="noopener">📸 @${escapar(ig)}</a>` : ""}${fb ? `<a class="chip" href="${/^https:\/\//.test(fb) ? escapar(fb) : `https://facebook.com/${encodeURIComponent(fb)}`}" target="_blank" rel="noopener">👍 Facebook</a>` : ""}</div>` : ""}
       <div id="pp-stats"></div>
-      <div class="acciones-fila" style="flex-wrap:wrap">
+      <div class="perfil-pub__acciones">
         <a class="btn btn--primario btn--chico" href="disponibles.html">🙋 Buscar con quién jugar</a>
-        <button type="button" class="btn btn--fantasma btn--chico" id="pp-copiar">🔗 Copiar link del perfil</button>
+        <button type="button" class="btn btn--fantasma btn--chico" id="pp-copiar">🔗 Compartir perfil</button>
       </div>
     </div>`,
   });
+  m.nodo.closest("dialog").classList.add("modal--perfil");
   m.nodo.querySelector("#pp-copiar").onclick = async () => {
     const url = enlacePerfil(j);
     try {
@@ -77,20 +89,12 @@ async function pintarStats(cont, nombre, j) {
     }
     const proximos = h.partidos.filter((p) => !p.jugado);
     const jugados = h.partidos.filter((p) => p.jugado);
-    const nombres = (lista) => lista.map((x) => `${escapar(x.nombre)} <span class="texto-suave">(${x.veces})</span>`).join("<br>");
     const PEST = [["resumen", "📊 Resumen"], ["partidos", `🎾 Partidos <small>${jugados.length}</small>`], ["logros", `🏅 Logros <small>${logros.filter((l) => l.logrado).length}</small>`]];
     cont.innerHTML = `
       <div class="segmentado pp-pestanas" role="tablist" aria-label="Perfil">${PEST.map(([id, txt], i) => `<button type="button" role="tab" data-pest="${id}" aria-pressed="${i === 0}" aria-selected="${i === 0}">${txt}</button>`).join("")}</div>
       <div data-panel="resumen">
-        ${htmlResumen(t)}
-        ${htmlForma(t)}
-        ${htmlDesglose(t)}
-        ${proximos.length ? `<h4 class="historial__sub">Próximo partido</h4><p style="margin:0">${escapar(proximos.at(-1).torneo)} · vs ${escapar(proximos.at(-1).rival || "a definir")}</p>` : ""}
+        ${htmlTablero(t, proximos.length ? `<section class="rj-tarjeta rj-proximo"><h4>Próximo partido</h4><strong>vs ${escapar(proximos.at(-1).rival || "a definir")}</strong><small>${escapar(proximos.at(-1).torneo)}${proximos.at(-1).inicio ? ` · ${escapar(fechaHoraTexto(proximos.at(-1).inicio))}` : ""}</small></section>` : "")}
         ${ascensos.length ? `<h4 class="historial__sub">Ascensos</h4>${htmlAscensos(ascensos)}` : ""}
-        <div class="stats-listas">
-          ${t.companeros.length ? `<div class="tarjeta"><h4>Compañeros más frecuentes</h4><p>${nombres(t.companeros)}</p></div>` : ""}
-          ${t.rivales.length ? `<div class="tarjeta"><h4>Rivales más enfrentados</h4><p>${nombres(t.rivales)}</p></div>` : ""}
-        </div>
       </div>
       <div data-panel="partidos" hidden>
         ${jugados.length ? htmlListaPartidos(jugados, "pp-partidos", 8) : `<p class="texto-suave">Todavía no tiene partidos con resultado.</p>`}

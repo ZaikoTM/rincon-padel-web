@@ -14,7 +14,7 @@ import { $, escapar, conBoton, toast, confirmar, cargando, datosFormulario, html
 import { cartelError } from "../errores.js";
 import { animarContadores } from "../animaciones.js";
 import { estadisticasTorneos, estadisticasReservas, logrosJugador } from "../padel/estadisticasJugador.js";
-import { htmlResumen, htmlForma, htmlDesglose, htmlLogros, htmlAscensos } from "../componentes/statsJugador.js";
+import { htmlTablero, htmlLogros, htmlAscensos } from "../componentes/statsJugador.js";
 import { repo } from "../datos/index.js";
 
 montarLayout();
@@ -396,7 +396,6 @@ async function pintarEstadisticas(perfil, historial) {
   const t = estadisticasTorneos(historial || { torneos: [], partidos: [] });
   const logros = logrosJugador(t, ascensos);
   const caja = (titulo, valor, sub = "") => `<div class="stat-jugador"><dt>${titulo}</dt><dd>${valor}</dd>${sub ? `<small>${sub}</small>` : ""}</div>`;
-  const nombres = (lista) => lista.map((x) => `${escapar(x.nombre)} <span class="texto-suave">(${x.veces})</span>`).join("<br>");
   cont.innerHTML = `
     <h3 class="historial__sub">En la cancha</h3>
     <dl class="stats-jugador">
@@ -408,15 +407,7 @@ async function pintarEstadisticas(perfil, historial) {
     ${r.turnos ? `<p class="texto-suave stats-jugador__nota">Jugás más los <strong>${DIAS[r.diaFavorito]}</strong>${r.horaFavorita ? `, sobre todo a las <strong>${r.horaFavorita}</strong>` : ""}.</p>` : `<p class="texto-suave stats-jugador__nota">Cuando juegues tus turnos reservados con tu cuenta, acá vas a ver tus horas en la cancha. <a href="turnos.html">Reservar</a></p>`}
     <h3 class="historial__sub">En torneos</h3>
     ${t.pj || t.torneos ? `
-    ${htmlResumen(t)}
-    ${htmlForma(t)}
-    ${htmlDesglose(t)}
-    <div class="stats-listas">
-      ${t.companeros.length ? `<div class="tarjeta"><h4>Compañeros más frecuentes</h4><p>${nombres(t.companeros)}</p></div>` : ""}
-      ${t.rivales.length ? `<div class="tarjeta"><h4>Rivales más enfrentados</h4><p>${nombres(t.rivales)}</p></div>` : ""}
-      ${t.mejorResultado ? `<div class="tarjeta"><h4>Mejor resultado</h4><p>${escapar(NOMBRE_INSTANCIA[t.mejorResultado.instancia] || t.mejorResultado.instancia)} · ${escapar(t.mejorResultado.torneo?.nombre ?? t.mejorResultado.torneo)}${t.mejorResultado.puntos ? ` <span class="texto-suave">(${t.mejorResultado.puntos} pts)</span>` : ""}</p></div>` : ""}
-      ${t.duplaDeOro && t.duplaDeOro.veces > 1 ? `<div class="tarjeta"><h4>Dupla de oro</h4><p>${escapar(t.duplaDeOro.nombre)} <span class="texto-suave">(${t.duplaDeOro.veces} ganados juntos)</span></p></div>` : ""}
-    </div>` : `<p class="texto-suave stats-jugador__nota">Cuando juegues un torneo del club con tu nombre y apellido, acá vas a ver tus partidos, victorias, derrotas, rachas y logros. <a href="torneos.html">Ver torneos</a></p>`}
+    ${htmlTablero(t)}` : `<p class="texto-suave stats-jugador__nota">Cuando juegues un torneo del club con tu nombre y apellido, acá vas a ver tus partidos, victorias, derrotas, rachas y logros. <a href="torneos.html">Ver torneos</a></p>`}
     ${ascensos.length ? `<h3 class="historial__sub">Mis ascensos</h3>${htmlAscensos(ascensos)}` : ""}
     ${perfil.rol === "admin" ? "" : `<h3 class="historial__sub">Mis logros</h3>${htmlLogros(logros)}`}`;
 }

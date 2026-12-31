@@ -59,6 +59,11 @@ export function estadisticasTorneos(historial) {
   const invicto = [...porTorneo.values()].filter((x) => x.pj >= 2 && x.pg === x.pj).length;
   // Mejor dupla: compañero con más partidos ganados.
   const ganadosCon = contar(jugados.filter((p) => p.gano).map((p) => p.companero));
+  // Los 3 con los que más se cruzó, con cuántos de esos partidos ganó.
+  const conGanados = (campo) => {
+    const g = new Map(contar(jugados.filter((p) => p.gano).map((p) => p[campo])).map((x) => [x.nombre, x.veces]));
+    return contar(jugados.map((p) => p[campo])).slice(0, 3).map((x) => ({ ...x, ganados: g.get(x.nombre) || 0 }));
+  };
   const torneos = historial?.torneos || [];
   const mejor = torneos.filter((t) => t.instancia).reduce((m, t) => (!m || (t.puntos || 0) > (m.puntos || 0) ? t : m), null);
   return {
@@ -75,8 +80,8 @@ export function estadisticasTorneos(historial) {
     duplaDeOro: ganadosCon[0] || null,
     titulos: torneos.filter((t) => t.instancia === "campeon").length,
     podios: torneos.filter((t) => ["campeon", "finalista", "semifinal"].includes(t.instancia)).length,
-    companeros: contar(jugados.map((p) => p.companero)).slice(0, 3),
-    rivales: contar(jugados.map((p) => p.rival)).slice(0, 3),
+    companeros: conGanados("companero"),
+    rivales: conGanados("rival"),
     torneos: torneos.length,
     puntos: torneos.reduce((s, t) => s + (Number(t.puntos) || 0), 0),
     mejorResultado: mejor,

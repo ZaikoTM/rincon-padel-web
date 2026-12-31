@@ -2058,7 +2058,6 @@ main > .turnos-cab { margin-bottom: 12px; }
 .stat-jugador dd { margin: 4px 0 0; font: 900 1.45rem var(--fuente-titulos); color: var(--verde); }
 .stat-jugador small { display: block; color: var(--texto-suave); font-size: .75rem; margin-top: 2px; }
 .stats-jugador__nota { font-size: .88rem; margin: 10px 0 0; }
-.stats-ultimos { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 0; font-size: .85rem; color: var(--texto-suave); }
 .stats-ultimos span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-weight: 900; font-size: .8rem; }
 .stats-ultimos__g { background: var(--verde); color: #0a0a0a; }
 .stats-ultimos__p { background: #3a1414; color: #ff8a8a; border: 1px solid #5a2020; }
@@ -2076,10 +2075,6 @@ main > .turnos-cab { margin-bottom: 12px; }
 
 /* ---------- Perfil público del jugador ---------- */
 .perfil-pub { display: grid; gap: 14px; }
-.perfil-pub__cab { display: flex; gap: 14px; align-items: center; }
-.perfil-pub__foto { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--verde); box-shadow: 0 0 14px rgba(91,227,58,.35); }
-.perfil-pub__foto--ini { display: grid; place-items: center; background: #151515; font: 900 1.8rem var(--fuente-titulos); color: var(--verde); }
-.perfil-pub__nombre { margin: 0; font-size: 1.3rem; }
 .perfil-pub__sobre { margin: 0; color: #ddd; line-height: 1.5; }
 .perfil-pub__torneos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .perfil-pub__torneos li { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: #121212; }
@@ -2182,15 +2177,7 @@ main > .turnos-cab { margin-bottom: 12px; }
 .campo-sena { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 6px; }
 .campo-sena legend { padding: 0 6px; font-weight: 600; font-size: .9rem; }
 
-/* ---------- Perfil del jugador: barra G/P, desglose, logros y ascensos (rp-v39) ---------- */
-.barra-gp { height: 10px; border-radius: 999px; background: #3a1414; border: 1px solid #5a2020; overflow: hidden; margin-top: 12px; }
-.barra-gp__g { display: block; height: 100%; background: var(--degradado-verde, var(--verde)); border-radius: 999px 0 0 999px; }
-.barra-gp__leyenda { display: flex; justify-content: space-between; font-size: .75rem; color: var(--texto-suave); margin-top: 4px; }
-.stats-desglose { margin-top: 12px; }
-.stats-desglose .chip b { color: var(--verde); }
-.pp-pestanas { margin-bottom: 12px; width: 100%; }
-.pp-pestanas button { flex: 1; }
-.pp-pestanas small { opacity: .75; font-size: .75em; }
+/* ---------- Perfil del jugador: logros y ascensos (rp-v39) ---------- */
 .logros__cuenta { margin: 0 0 8px; font-size: .85rem; }
 .logros { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 .logro { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: #121212; border: 1px solid rgba(255,255,255,.06); opacity: .55; filter: grayscale(.9); }
@@ -3266,3 +3253,93 @@ button.ar-flojo:hover { border-color: var(--verde); }
 .sc-dia h3 { margin: 0; font-size: .95rem; }
 .sc-monto { flex: none; color: #ffd28a; font: 800 1.05rem var(--fuente-titulos); }
 @media (pointer: coarse) { #sc-volver, .sc-dia .btn, #sc-lista .ag-acciones .btn { min-height: 44px; } #sc-lista .ag-wsp { min-height: 40px; } }
+
+/* ---------- Perfil del jugador (rp-v99): cabecera con puesto y tablero de estadísticas (js/componentes/statsJugador.js) ---------- */
+.modal--perfil { width: min(94vw, 880px); }
+.perfil-pub__cab {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px 18px; align-items: center; padding: 16px 18px; border-radius: 18px;
+  border: 1px solid rgba(91,227,58,.28); background: radial-gradient(420px 200px at 0 0, rgba(91,227,58,.2), transparent 70%), #101010;
+}
+.perfil-pub__foto { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 2px solid var(--verde); box-shadow: 0 0 14px rgba(91,227,58,.35); }
+.perfil-pub__foto--ini { display: grid; place-items: center; background: #151515; font: 900 1.9rem var(--fuente-titulos); color: var(--verde); }
+.perfil-pub__quien { display: grid; gap: 6px; }
+.perfil-pub__nombre { margin: 0; font-size: clamp(1.25rem, 3.4vw, 1.7rem); line-height: 1.15; overflow-wrap: anywhere; }
+.perfil-pub__puesto { display: flex; align-items: center; gap: 12px; padding-left: 18px; border-left: 1px solid rgba(255,255,255,.12); }
+.perfil-pub__puesto > strong { font: 900 2.6rem/1 var(--fuente-titulos); color: var(--verde); }
+.perfil-pub__puesto > span { display: grid; line-height: 1.35; }
+.perfil-pub__puesto small { color: var(--texto-suave); font-size: .8rem; }
+.perfil-pub__acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pp-pestanas { margin-bottom: 12px; width: 100%; }
+.pp-pestanas button { flex: 1; white-space: nowrap; }
+.pp-pestanas small { opacity: .75; font-size: .8em; }
+
+.rj-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+.rj-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.rj-tarjeta { padding: 14px 16px; border-radius: 16px; background: #101010; border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+.rj-tarjeta h4 { margin: 0 0 10px; font-size: .95rem; }
+.rj-tarjeta h4 small { color: var(--texto-suave); font: 500 .78rem var(--fuente-texto); margin-left: 4px; }
+.rj-proximo { border-color: rgba(91,227,58,.45); }
+.rj-proximo h4 { margin-bottom: 4px; color: var(--verde); }
+.rj-proximo small { display: block; color: var(--texto-suave); }
+.rj-efect { display: flex; align-items: center; gap: 18px; }
+.rj-anillo { position: relative; flex: none; width: 128px; height: 128px; display: grid; place-items: center; }
+.rj-anillo svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.rj-anillo circle { fill: none; stroke-width: 9; }
+.rj-anillo__fondo { stroke: #4a1c1c; }
+.rj-anillo__valor { stroke: var(--verde); stroke-linecap: butt; }
+.rj-anillo span { display: grid; text-align: center; }
+.rj-anillo strong { font: 900 1.75rem/1.1 var(--fuente-titulos); }
+.rj-anillo small, .rj-forma small, .rj-racha { color: var(--texto-suave); font-size: .8rem; }
+.rj-efect__txt { display: grid; gap: 10px; min-width: 0; }
+.rj-gp { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: .92rem; }
+.rj-gp span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; background: var(--verde); }
+.rj-gp .rj-gp__p::before { background: #b34747; }
+.rj-gp b { font: 900 1.15rem var(--fuente-titulos); }
+.rj-racha { margin: 0; }
+.rj-racha b { color: var(--texto); }
+.stats-ultimos { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.rj-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.rj-dato { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: #101010; border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+.rj-dato > div { display: flex; flex-direction: column; min-width: 0; }
+.rj-dato dd { margin: 0; font: 900 1.2rem/1.2 var(--fuente-titulos); overflow-wrap: anywhere; }
+.rj-dato dt { color: var(--texto-suave); font-size: .78rem; line-height: 1.3; }
+.rj-dato__ico { flex: none; font-size: 1.35rem; color: var(--verde); }
+.rj-barras, .rj-gente { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.rj-barras li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 92px; align-items: center; gap: 10px; }
+.rj-barra__txt { font-size: .86rem; line-height: 1.15; }
+.rj-barra { height: 8px; border-radius: 4px; background: #2a2a2a; overflow: hidden; }
+.rj-barra span { display: block; height: 100%; background: var(--verde); border-radius: 0 4px 4px 0; }
+.rj-barra__num { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.rj-barra__num small, .rj-gente small { color: var(--texto-suave); font-size: .8rem; }
+.rj-chips { margin-top: 12px; }
+.rj-gente li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
+.rj-gente b { color: var(--texto); font-weight: 600; }
+
+.pjs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+.pj { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #101010; border: 1px solid rgba(255,255,255,.08); border-left: 4px solid #555; }
+.pj--g { border-left-color: var(--verde); }
+.pj--p { border-left-color: #b34747; }
+.pj__txt { display: grid; gap: 1px; min-width: 0; line-height: 1.35; }
+.pj__txt small { color: var(--texto-suave); font-size: .8rem; }
+.pj__res { font-size: .78rem; font-weight: 700; color: var(--texto-suave); }
+.pj--g .pj__res { color: var(--verde); }
+.pj--p .pj__res { color: #ff8a8a; }
+.pj__sets { display: flex; gap: 5px; flex: none; }
+.pj__sets span { display: grid; justify-items: center; min-width: 30px; padding: 4px 6px; border-radius: 8px; background: #1c1c1c; font: 800 1rem/1.35 var(--fuente-titulos); }
+.pj__sets b { color: var(--texto-suave); }
+.pj__sets i { font-style: normal; color: var(--texto-tenue); }
+.pj__set--g b { color: var(--verde); }
+@media (min-width: 700px) { .modal--perfil .logros { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) {
+  .perfil-pub__cab { grid-template-columns: auto minmax(0, 1fr); padding: 14px; gap: 12px 14px; }
+  .perfil-pub__foto { width: 72px; height: 72px; font-size: 1.5rem; }
+  .perfil-pub__puesto { grid-column: 1 / -1; padding: 12px 0 0; border-left: 0; border-top: 1px solid rgba(255,255,255,.12); }
+  .perfil-pub__puesto > strong { font-size: 2.1rem; min-width: 72px; text-align: center; }
+  .perfil-pub__puesto > span { flex: 1; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; }
+  .perfil-pub__puesto > span small:last-child:not(:nth-child(2)) { grid-column: 1 / -1; }
+  .pp-pestanas button { padding-inline: 6px; font-size: .88rem; }
+  .rj-efect { gap: 14px; padding: 14px; }
+  .rj-anillo { width: 108px; height: 108px; }
+  .rj-anillo strong { font-size: 1.45rem; }
+  .perfil-pub__acciones .btn { flex: 1 1 auto; }
+}

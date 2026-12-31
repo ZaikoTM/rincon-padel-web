@@ -8,6 +8,7 @@ import { ramaDe, esSuma, nombreCorto, nombreLargo } from "../padel/categorias.js
 import { PUNTOS_POR_DEFECTO, NOMBRE_INSTANCIA } from "../padel/ranking.js";
 import { $, escapar, cargando, urlImagenSegura } from "../ui.js";
 import { abrirPerfilJugador, buscarFicha } from "../componentes/perfilJugador.js";
+import { inicialesDe } from "../componentes/statsJugador.js";
 import { cartelError } from "../errores.js";
 
 montarLayout();
@@ -181,7 +182,7 @@ function pintarJugadores() {
     </div>
     ${activos.length ? `<p class="texto-suave rk-jug-total">${lista.length} jugador${lista.length === 1 ? "" : "es"}</p>
     <div class="rk-jugadores">${lista.map((j) => `<div class="rk-jug" data-jug="${escapar(j.id)}" role="button" tabindex="0" aria-label="Ver perfil de ${escapar(nombreJugador(j))}">
-        <span class="rk-jug__av" aria-hidden="true">${urlImagenSegura(j.foto_url) ? `<img src="${escapar(urlImagenSegura(j.foto_url))}" alt="" loading="lazy">` : escapar(((j.nombre || "")[0] || "") + ((j.apellido || "")[0] || "")).toUpperCase()}</span>
+        <span class="rk-jug__av" aria-hidden="true">${urlImagenSegura(j.foto_url) ? `<img src="${escapar(urlImagenSegura(j.foto_url))}" alt="" loading="lazy">` : escapar(inicialesDe(nombreJugador(j)))}</span>
         <span class="rk-jug__info"><strong>${escapar(nombreJugador(j))}${j.tiene_cuenta ? ` <span class="rk-jug__ok" title="Tiene cuenta en la web">✓</span>` : ""}</strong>
           <span class="rk-jug__cats">${(j.categorias || []).map((c) => `<a class="chip rk-jug__cat rk-jug__cat--${grupoDe(c)}" href="ranking.html?cat=${encodeURIComponent(c)}">${escapar(nombreLargo(c))}${puntosDe(j, c) ? ` · ${puntosDe(j, c)} pts` : ""}</a>`).join("") || `<span class="texto-suave">Sin categoría</span>`}</span></span>
       </div>`).join("") || `<div class="vacio">No hay jugadores con ese nombre.</div>`}</div>` : `<div class="tarjeta vacio">Todavía no hay jugadores cargados.</div>`}`;

@@ -20,8 +20,8 @@ test("estadísticas de torneos: sets, games, racha y compañeros", () => {
   assert.deepEqual(e.racha, { tipo: "ganados", cantidad: 2 });
   assert.equal(e.mejorRacha, 2);
   assert.deepEqual(e.ultimos, ["G", "P", "G", "G"]);
-  assert.deepEqual(e.companeros[0], { nombre: "Luis", veces: 3 });
-  assert.deepEqual(e.rivales[0], { nombre: "A / B", veces: 2 });
+  assert.deepEqual(e.companeros[0], { nombre: "Luis", veces: 3, ganados: 2 });
+  assert.deepEqual(e.rivales[0], { nombre: "A / B", veces: 2, ganados: 2 });
   assert.equal(e.puntos, 170); assert.equal(e.mejorResultado.torneo, "Copa");
 });
 
@@ -91,4 +91,19 @@ test("historial: marca fase y final de la llave", () => {
   assert.equal(por[2].esFinal, false); assert.equal(por[3].esFinal, true); assert.equal(por[3].gano, false);
   const t = estadisticasTorneos(h);
   assert.equal(t.finales, 1); assert.equal(t.finalesG, 0); assert.equal(t.llave.pj, 2);
+});
+
+test("perfil del jugador: tablero con efectividad, rendimiento y con quién jugó", async () => {
+  const { htmlTablero, inicialesDe } = await import("../js/componentes/statsJugador.js");
+  const p = (gano, sets, rival) => ({ jugado: true, gano, sets, rival, companero: "Kinen Gonzalo", torneo: "T", categoria: "8C", fase: "zona" });
+  const t = estadisticasTorneos({ torneos: [{ instancia: "semifinal", puntos: 50 }], partidos: [p(true, [[6, 4], [6, 2]], "A <b>"), p(false, [[1, 6], [2, 6]], "C")] });
+  assert.deepEqual(t.rivales, [{ nombre: "A <b>", veces: 1, ganados: 1 }, { nombre: "C", veces: 1, ganados: 0 }]);
+  const html = htmlTablero(t);
+  assert.match(html, /Efectividad 50%: 1 ganado y 1 perdido/);
+  assert.match(html, /ganados <b>1 de 2<\/b>/);
+  assert.match(html, /Semifinal/);
+  assert.ok(!html.includes("A <b>") && !/undefined|NaN/.test(html));
+  const vacio = htmlTablero(estadisticasTorneos({ torneos: [{ instancia: null }], partidos: [] }));
+  assert.ok(!/undefined|NaN|Rendimiento/.test(vacio));
+  assert.equal(inicialesDe("Duarte Valentin"), "DV");
 });
