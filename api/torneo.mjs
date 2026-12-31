@@ -25,6 +25,7 @@ export function paginaTorneo(slug, t) {
 <title>${escapar(titulo)}</title>
 <meta name="description" content="${escapar(desc)}">
 <link rel="canonical" href="${SITIO}${destino}">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/assets/icons/favicon-192.png" type="image/png" sizes="192x192">
 <meta property="og:url" content="${SITIO}/torneo/${id}">
 <meta property="og:type" content="website"><meta property="og:locale" content="es_AR"><meta property="og:site_name" content="Rincón Pádel">
 <meta property="og:title" content="${escapar(titulo)}">

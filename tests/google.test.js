@@ -41,3 +41,16 @@ test("el link para compartir un torneo muestra su nombre y su flyer, sin dejar p
   assert.ok(!h.includes("<b>") && !h.includes('a"</script>'));
   assert.ok(paginaTorneo("x", null).includes("torneos-de-padel-villaguay.jpg"));
 });
+test("el ícono que muestra Google está en todas las páginas y nada lo bloquea", () => {
+  const ico = readFileSync(join(raiz, "favicon.ico"));
+  const medidas = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico[6 + i * 16]);
+  assert.ok(medidas.includes(48), `favicon.ico tiene ${medidas}`);
+  const png = readFileSync(join(raiz, "assets/icons/favicon-192.png"));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192, 192]);
+  const paginas = readdirSync(raiz).filter((f) => f.endsWith(".html"));
+  for (const [f, h] of [...paginas.map((f) => [f, leer(f)]), ["api/torneo.mjs", paginaTorneo("x", null)]]) {
+    assert.ok(h.includes('<link rel="icon" href="/favicon.ico" sizes="48x48">'), f);
+    assert.ok(h.includes('<link rel="icon" href="/assets/icons/favicon-192.png" type="image/png" sizes="192x192">'), f);
+  }
+  assert.ok(!/Disallow: \/(\s|assets|favicon)/.test(leer("robots.txt")));
+});
