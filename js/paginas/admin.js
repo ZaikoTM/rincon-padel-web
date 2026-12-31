@@ -56,7 +56,7 @@ let fechaAgenda = hoyAR();
   }
   if (!perfil) return;
   if (await encender()) montarEstadoSinc($(".panel-titulo"), refrescarPantalla);
-  const menu = montarMenuAdmin($("#tabs-admin"), (t) => { menu.marcar(t); abrir(t); scrollTo({ top: 0, behavior: "smooth" }); }, (accion) => {
+  const menu = montarMenuAdmin($("#tabs-admin"), (t) => { if (t === "estadisticas") history.replaceState(null, "", "#" + t); menu.marcar(t); abrir(t); scrollTo({ top: 0, behavior: "smooth" }); }, (accion) => {
     if (accion === "agendar") { menu.marcar("agenda"); if (tabActual !== "agenda") abrir("agenda"); return formReservaManual(); }
     history.replaceState(null, "", `#consumos?ver=${accion}`);
     menu.marcar("consumos"); abrir("consumos"); scrollTo({ top: 0, behavior: "smooth" });
@@ -67,7 +67,8 @@ let fechaAgenda = hoyAR();
   abrir(tabInicial);
   addEventListener("hashchange", () => {
     const t = location.hash.slice(1).split("?")[0];
-    if (TABS.includes(t) && t !== tabActual) { menu.marcar(t); abrir(t); }
+    // Dentro de Estadísticas también se va y se vuelve de la lista de turnos sin cobrar.
+    if (TABS.includes(t) && (t !== tabActual || t === "estadisticas")) { menu.marcar(t); abrir(t); }
   });
 })();
 
@@ -735,7 +736,12 @@ async function bloqueos() {
 const pct = (x) => (x === null || x === undefined ? "–" : Math.round(x * 100) + "%");
 const horas = (h) => (h >= 10 ? Math.round(h) : Math.round(h * 10) / 10).toLocaleString("es-AR") + " h";
 
+/** Lo que se está viendo va en la dirección (#estadisticas?desde=…&hasta=…&ver=sin-cobrar), así "Atrás" y recargar respetan las fechas. */
 async function estadisticas() {
+  const q = new URLSearchParams(location.hash.split("?")[1] || "");
+  const fechaDe = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(q.get(k) || "") ? q.get(k) : null);
+  const elegidas = fechaDe("desde") && fechaDe("hasta") ? [fechaDe("desde"), fechaDe("hasta")] : null;
+  if (q.get("ver") === "sin-cobrar" && elegidas) return estadisticasSinCobrar(...elegidas);
   const hoy = hoyAR();
   const inicioMes = hoy.slice(0, 8) + "01";
   const mesPasadoFin = sumarDias(inicioMes, -1);
@@ -746,9 +752,11 @@ async function estadisticas() {
     d90: [sumarDias(hoy, -89), hoy, "Últimos 90 días"],
     prox: [hoy, sumarDias(hoy, 13), "Próximas 2 semanas"],
   };
+  const [desde0, hasta0] = elegidas || rangos.mes;
+  const marcado = Object.keys(rangos).find((k) => rangos[k][0] === desde0 && rangos[k][1] === hasta0 && (elegidas || k === "mes"));
   panel.innerHTML = `<div class="filtros-est">
-      <div class="chips" id="es-rangos">${Object.entries(rangos).map(([k, r]) => `<button class="chip-btn" data-r="${k}" aria-pressed="${k === "mes"}">${r[2]}</button>`).join("")}</div>
-      <div class="filtros-est__fechas"><input type="date" id="es-desde" value="${rangos.mes[0]}" aria-label="Desde"><span>a</span><input type="date" id="es-hasta" value="${rangos.mes[1]}" aria-label="Hasta"></div>
+      <div class="chips" id="es-rangos">${Object.entries(rangos).map(([k, r]) => `<button class="chip-btn" data-r="${k}" aria-pressed="${k === marcado}">${r[2]}</button>`).join("")}</div>
+      <div class="filtros-est__fechas"><input type="date" id="es-desde" value="${desde0}" aria-label="Desde"><span>a</span><input type="date" id="es-hasta" value="${hasta0}" aria-label="Hasta"></div>
     </div>
     <div id="es-res"></div>`;
   const ver = async () => {
@@ -759,6 +767,14 @@ async function estadisticas() {
       if (!d || !h || d > h) return (cont.innerHTML = `<div class="aviso">Revisá las fechas.</div>`);
       cont.innerHTML = pintarEstadisticas(await calcularEstadisticas(d, h));
       animarContadores(cont);
+      const ir = $("#es-sin-cobrar");
+      if (ir) ir.onclick = () => {
+        const fechas = `#estadisticas?desde=${d}&hasta=${h}`;
+        history.replaceState(null, "", fechas); // al volver, las mismas fechas
+        history.pushState({ rpDesdeEstadisticas: true }, "", `${fechas}&ver=sin-cobrar`);
+        estadisticas();
+        scrollTo({ top: 0 });
+      };
     } catch (e) {
       cartelError(cont, e, { titulo: "No pudimos cargar esta parte", reintentar: () => location.reload() });
     }
@@ -772,6 +788,19 @@ async function estadisticas() {
   };
   $("#es-desde").onchange = $("#es-hasta").onchange = () => { $$("#es-rangos [data-r]").forEach((x) => x.setAttribute("aria-pressed", false)); ver(); };
   ver();
+}
+
+function estadisticasSinCobrar(desde, hasta) {
+  cargando(panel);
+  return import("./admin-sin-cobrar.js").then((m) => m.mostrarSinCobrar(panel, {
+    desde, hasta, editar: formEditarReserva,
+    volver() {
+      if (history.state?.rpDesdeEstadisticas) return history.back();
+      history.replaceState(null, "", `#estadisticas?desde=${desde}&hasta=${hasta}`);
+      estadisticas();
+    },
+    verDia(fecha) { fechaAgenda = fecha; location.hash = "agenda"; scrollTo({ top: 0 }); },
+  }));
 }
 
 function pintarEstadisticas(e) {
@@ -797,7 +826,9 @@ function pintarEstadisticas(e) {
       <div class="stat"><div class="stat__valor">${pct(e.ocupacion)}</div><div class="stat__etiqueta">Ocupación de la cancha</div></div>
       <div class="stat"><div class="stat__valor">${horas(e.horasOcupadas)}</div><div class="stat__etiqueta">Horas ocupadas en ${e.dias} días</div></div>
       <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.cobrado)}</div><div class="stat__etiqueta">Cobrado de turnos${e.ingresos.recortado ? ", desde el 21/12" : ""}</div></div>
-      <div class="stat"><div class="stat__valor" style="color:var(--naranja)">${formatoPesos(e.ingresos.pendiente)}</div><div class="stat__etiqueta">Sin marcar como cobrado</div></div>
+      ${e.sinCobrar.length
+      ? `<button type="button" class="stat stat--ir" id="es-sin-cobrar"><span class="stat__valor" style="color:var(--naranja)">${formatoPesos(e.ingresos.pendiente)}</span><span class="stat__etiqueta" style="display:block">Sin marcar como cobrado</span><span class="stat__ir">${e.sinCobrar.length === 1 ? "Ver el turno" : `Ver los ${e.sinCobrar.length} turnos`} →</span></button>`
+      : `<div class="stat"><div class="stat__valor">${formatoPesos(0)}</div><div class="stat__etiqueta">Sin marcar como cobrado</div></div>`}
       <div class="stat"><div class="stat__valor">${formatoPesos(e.ingresos.fijosEstimado)}</div><div class="stat__etiqueta">Valor de los turnos fijos (${e.ingresos.fijosCantidad})</div></div>
     </div>
     ${sinDatos ? `<div class="aviso" style="margin-top:12px">Todavía no hay movimiento en estas fechas.</div>` : ""}

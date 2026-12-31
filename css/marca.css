@@ -3253,3 +3253,16 @@ button.ar-flojo:hover { border-color: var(--verde); }
 @keyframes en-aparece { from { opacity: 0; } }
 @keyframes en-sale { to { opacity: 0; transform: scale(1.25); } }
 @media print { .entrada { display: none; } }
+
+/* Estadísticas → turnos sin cobrar: el número es un botón y abre la lista */
+.stat--ir { display: block; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; border-color: rgba(255, 170, 60, .45); transition: border-color .2s, background .2s; }
+.stat--ir:hover, .stat--ir:focus-visible { border-color: var(--naranja); background: rgba(255, 170, 60, .08); }
+.stat__ir { display: block; margin-top: 8px; color: var(--naranja); font-size: .84rem; font-weight: 700; }
+.sc-titulo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; margin: 14px 0 4px; }
+.sc-titulo h2, .sc-titulo p { margin: 0; }
+.sc-total { display: flex; align-items: baseline; gap: 8px; color: var(--texto-suave); font-size: .88rem; }
+.sc-total strong { font: 800 1.5rem var(--fuente-titulos); color: var(--naranja); }
+.sc-dia { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 8px; }
+.sc-dia h3 { margin: 0; font-size: .95rem; }
+.sc-monto { flex: none; color: #ffd28a; font: 800 1.05rem var(--fuente-titulos); }
+@media (pointer: coarse) { #sc-volver, .sc-dia .btn, #sc-lista .ag-acciones .btn { min-height: 44px; } #sc-lista .ag-wsp { min-height: 40px; } }

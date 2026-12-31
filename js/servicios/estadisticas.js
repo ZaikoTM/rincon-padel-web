@@ -6,7 +6,8 @@ import { repo } from "../datos/index.js";
 import { aISO, hoyAR, sumarDias, diaSemana, minutosDesde } from "../padel/tiempo.js";
 import { ocurrenciaFijo } from "../padel/disponibilidad.js";
 import { totalesPorForma } from "../padel/pagos.js";
-import { comoTurno, debeFijo, idCobroFijo, precioFijo } from "../padel/cobrosFijos.js";
+import { comoTurno, idCobroFijo, precioFijo } from "../padel/cobrosFijos.js";
+import { turnosSinCobrar } from "../padel/sinCobrar.js";
 import { cobrosFijosEntre } from "./cobrosFijos.js";
 import { INICIO_COBROS } from "../padel/periodos.js";
 import { obtenerReglas } from "./turnos.js";
@@ -95,13 +96,11 @@ export async function calcularEstadisticas(desde, hasta) {
   // Ingresos de turnos (las clases se pagan al profe y no entran).
   // La plata se cuenta desde INICIO_COBROS, igual que en Caja; la ocupación y los clientes, siempre.
   const pagos = turnos.filter((r) => diaDe(r.inicio) >= (desde > INICIO_COBROS ? desde : INICIO_COBROS));
-  let senas = 0, saldos = 0, pendiente = 0;
+  let senas = 0, saldos = 0;
   for (const r of pagos) {
     const s = r.sena_pagada ? Number(r.sena) : 0;
     senas += s;
-    const resto = Number(r.precio_total) - s;
-    if (r.saldo_cobrado) saldos += resto;
-    else if (r.estado !== "ausente") pendiente += resto;
+    if (r.saldo_cobrado) saldos += Number(r.precio_total) - s;
   }
   // Turnos fijos: lo que pagaron cada semana o, sin cobro anotado, lo que vale según la tarifa.
   const cobroFijo = new Map(cobrosFijos.map((c) => [c.id, c]));
@@ -112,8 +111,9 @@ export async function calcularEstadisticas(desde, hasta) {
     if (fx.tipo === "clase" || f < INICIO_COBROS) continue;
     if (!ocurrenciaFijo(fx, f)) continue;
     fijosCantidad++; fijosEstimado += valeFijo(fx, f);
-    if (f <= hoyAR() && debeFijo(f, cobroFijo.get(idCobroFijo(fx.id, f)))) pendiente += valeFijo(fx, f);
   }
+  const sinCobrar = turnosSinCobrar({ turnos: pagos.map((r) => ({ ...r, dia: diaDe(r.inicio) })), fijos, cobrados: cobroFijo, dias, duraciones: reglas.duraciones, hoy: hoyAR() });
+  const pendiente = sinCobrar.reduce((s, t) => s + t.monto, 0);
 
   // Clientes frecuentes (turnos casuales; los fijos suman por semana que juegan).
   const clientes = new Map();
@@ -148,6 +148,7 @@ export async function calcularEstadisticas(desde, hasta) {
     turnos: { cantidad: turnos.length, web: turnos.filter((r) => r.canal !== "admin").length, manual: turnos.filter((r) => r.canal === "admin").length, ausentes: turnos.filter((r) => r.estado === "ausente").length, canceladas: reservas.filter((r) => r.estado === "cancelada" && r.tipo !== "clase").length },
     ingresos: { senas, saldos, pendiente, fijos: cobradoFijos, cobrado: senas + saldos + cobradoFijos, formas: totalesPorForma([...pagos, ...cobrosFijos.map(comoTurno)]), fijosCantidad, fijosEstimado, recortado: desde < INICIO_COBROS },
     clases: { cantidad: clases.length, horas: clases.reduce((s, r) => s + Number(r.duracion_min), 0) / 60 },
+    sinCobrar,
     frecuentes,
     torneos: torneosRes,
     cancelaciones: resumirCancelaciones(cancelaciones, fijos, { desde, hasta }),
