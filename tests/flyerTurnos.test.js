@@ -102,3 +102,24 @@ test("se liberó un turno: los finales nunca pisan un horario ocupado ni pasan e
   assert.deepEqual(finalesLibres(1080, ocupados), []);
   assert.deepEqual(finalesLibres(1470, ocupados), [1560, 1590]);
 });
+
+test("hasta una hora: salen solo los que empiezan dentro de la franja, con la última incluida", () => {
+  const horarios = dia([{ desde: 960, hasta: 1080 }]); // ocupado de 16 a 18
+  const p = { dia: "hoy", horarios, desde: 840, hasta: 1140 };
+  assert.deepEqual(textosFlyer(p).lista.map((h) => h.texto), ["14:00", "14:30", "18:00", "18:30", "19:00"]);
+  assert.deepEqual([textosFlyer({ ...p, modo: "hora" }).bajada, textosFlyer({ ...p, modo: "hora" }).grande], ["Disponibles de", "14 a 19 hs"]);
+  assert.equal(textosFlyer({ ...p, desde: null, hasta: 540 }).lista.length, 3);
+  assert.equal(textosFlyer({ ...p, hasta: 840 }).grande, "14 hs");
+  assert.match(textoWhatsApp({ ...p, link: "x" }), /14:00 · 14:30 · 18:00 · 18:30 · 19:00\n/);
+});
+
+test("hasta una hora: completo y ocupados no dicen que todo el día está igual", () => {
+  const ocupados = [{ desde: 960, hasta: 1080 }, { desde: 1200, hasta: 1290 }], horarios = dia(ocupados);
+  const completo = textosFlyer({ dia: "hoy", modo: "completo", horarios, desde: 960, hasta: 1050 });
+  assert.deepEqual([completo.bajada, completo.lista.length], ["Sin lugar en estos horarios", 4]);
+  const ratos = ratosOcupados(ocupados, { desde: 840, hasta: 1140 });
+  assert.deepEqual(ratos, [ocupados[0]]);
+  assert.equal(textosFlyer({ dia: "hoy", modo: "ocupados", ratos, desde: 840, hasta: 1140 }).bajada, "De 14 a 19 hs");
+  const libre = textosFlyer({ dia: "hoy", modo: "ocupados", ratos: [], hasta: 600 });
+  assert.deepEqual([libre.titulo[2], libre.bajada], ["LUGAR", "Sin horarios ocupados hasta las 10 hs"]);
+});

@@ -1,6 +1,6 @@
 /**
  * "Compartir reservas": link directo a Turnos para pegar en historias de Instagram o WhatsApp,
- * y el flyer 9:16 con los horarios del día (libres, ocupados o todos), completo o desde una hora en adelante.
+ * y el flyer 9:16 con los horarios del día (libres, ocupados o todos), completo o solo entre las horas elegidas.
  * También arma el mismo aviso escrito, para WhatsApp.
  * Qué dice el flyer: padel/flyerTurnos.js. Cómo se dibuja: flyerReservas.js.
  */
@@ -26,7 +26,7 @@ export async function copiarLinkReservas() {
 const CLAVE_FONDO = "rp-flyer-fondo";
 
 export function abrirCompartirReservas() {
-  const st = { dia: "hoy", desde: null, modo: "libres", liberado: null, stickerConTexto: true, titulo: "", frase: "", ...fondoGuardado(CLAVE_FONDO) };
+  const st = { dia: "hoy", desde: null, hasta: null, modo: "libres", liberado: null, stickerConTexto: true, titulo: "", frase: "", ...fondoGuardado(CLAVE_FONDO) };
   const m = modal({
     titulo: "Compartir reservas",
     contenido: `${ESTILOS}<div class="form cr">
@@ -38,7 +38,10 @@ export function abrirCompartirReservas() {
       <div class="cr-opciones" id="cr-de-horarios">
         <div class="campo" style="margin:0"><label>Qué mostrar</label>
           ${segmentado("modo", [["libres", "Disponibles"], ["ocupados", "Ocupados"], ["completo", "Completo"], ["hora", "Solo la hora"], ["liberado", "Se liberó un turno"]])}</div>
-        <div class="campo" style="margin:0" id="cr-campo-desde"><label for="cr-desde">Publicar desde</label><select id="cr-desde"></select></div>
+        <div class="cr-rango" id="cr-franja">
+          <div class="campo" style="margin:0"><label for="cr-desde">Publicar desde</label><select id="cr-desde"></select></div>
+          <div class="campo" style="margin:0"><label for="cr-hasta">Hasta</label><select id="cr-hasta"></select></div>
+        </div>
         <div id="cr-liberado" hidden>
           <div class="cr-rango">
             <div class="campo" style="margin:0"><label for="cr-lib-desde">Se liberó desde</label><select id="cr-lib-desde"></select></div>
@@ -99,10 +102,10 @@ export function abrirCompartirReservas() {
     armarDesde();
     dibujar();
   }
-  /** Horas para "Publicar desde": las libres, o todas si el flyer también muestra lo ocupado. */
+  /** Horas para "Publicar desde" y "Hasta": las libres, o todas si el flyer también muestra lo ocupado. */
   function armarDesde() {
     const unSolo = st.modo === "liberado";
-    $m("#cr-campo-desde").hidden = unSolo;
+    $m("#cr-franja").hidden = unSolo;
     $m("#cr-liberado").hidden = !unSolo;
     if (unSolo) {
       armarLiberado();
@@ -112,9 +115,14 @@ export function abrirCompartirReservas() {
     const horas = conOcupados ? st.horarios : libresDesde(st.horarios);
     // La hora elegida se mantiene al cambiar de día o de modo; si no está, pasa a la siguiente.
     if (st.desde !== null) st.desde = horas.find((h) => h.inicio >= st.desde)?.inicio ?? null;
-    $m("#cr-desde").innerHTML = `<option value="">${conOcupados ? "Todo el día" : "Todos los libres"}</option>` +
-      horas.map((h) => `<option value="${h.inicio}">Desde las ${minutosAHora(h.inicio)}</option>`).join("");
+    // "Hasta" es el último horario que sale: nunca antes que "desde". Si no está, baja al anterior.
+    const finales = horas.filter((h) => st.desde === null || h.inicio >= st.desde);
+    if (st.hasta !== null) st.hasta = finales.filter((h) => h.inicio <= st.hasta).at(-1)?.inicio ?? null;
+    const opciones = (vacia, lista) => `<option value="">${vacia}</option>` + lista.map((h) => `<option value="${h.inicio}">${minutosAHora(h.inicio)}</option>`).join("");
+    $m("#cr-desde").innerHTML = opciones("El primero", horas);
+    $m("#cr-hasta").innerHTML = opciones("El último", finales);
     $m("#cr-desde").value = st.desde ?? "";
+    $m("#cr-hasta").value = st.hasta ?? "";
   }
   /** "Se liberó": solo inicios libres y, para cada uno, solo finales que no pisan otro turno. */
   function armarLiberado(desde = st.liberado?.desde, largo = st.liberado ? st.liberado.hasta - st.liberado.desde : 90) {
@@ -132,7 +140,7 @@ export function abrirCompartirReservas() {
   const dibujar = () => {
     if (!st.recursos || !st.horarios) return;
     const ahora = st.dia === "hoy" ? minutosDesde(hoyAR(), new Date().toISOString()) : null;
-    const ratos = ratosOcupados(st.ocupados, { desde: st.desde ?? ahora });
+    const ratos = ratosOcupados(st.ocupados, { desde: st.desde ?? ahora, hasta: st.hasta });
     let { precios } = st;
     if (st.modo === "liberado" && st.dia !== "no") {
       botones(!!st.liberado);
@@ -149,7 +157,8 @@ export function abrirCompartirReservas() {
   const botones = (si) => ["#cr-compartir", "#cr-descargar", "#cr-copiar-texto"].forEach((b) => { $m(b).disabled = !si; });
 
   $m("#cr-copiar").onclick = copiarLinkReservas;
-  $m("#cr-desde").onchange = (e) => { st.desde = e.target.value === "" ? null : Number(e.target.value); dibujar(); };
+  $m("#cr-desde").onchange = (e) => { st.desde = e.target.value === "" ? null : Number(e.target.value); armarDesde(); dibujar(); };
+  $m("#cr-hasta").onchange = (e) => { st.hasta = e.target.value === "" ? null : Number(e.target.value); dibujar(); };
   $m("#cr-copiar-texto").onclick = async () => { await copiar($m("#cr-texto").value, m.nodo); toast("Texto copiado. Pegalo en WhatsApp."); };
   $m("#cr-lib-desde").onchange = (e) => { armarLiberado(Number(e.target.value)); dibujar(); };
   $m("#cr-lib-hasta").onchange = (e) => { st.liberado.hasta = Number(e.target.value); dibujar(); };

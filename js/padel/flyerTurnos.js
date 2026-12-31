@@ -57,17 +57,27 @@ export function turnosQueEntran(libres) {
   return n;
 }
 
-/** Los libres desde una hora en adelante (desde = null → todos). */
-export function libresDesde(horarios, desde = null) {
-  return (horarios || []).filter((h) => h.libre && (desde === null || h.inicio >= desde));
+/** Si un horario empieza dentro de lo que se publica. "hasta" es el último inicio que sale, incluido. */
+const enFranja = (inicio, desde, hasta) => (desde === null || inicio >= desde) && (hasta === null || inicio <= hasta);
+
+/** Los libres que empiezan entre esas horas, las dos incluidas (null = sin límite). */
+export function libresDesde(horarios, desde = null, hasta = null) {
+  return (horarios || []).filter((h) => h.libre && enFranja(h.inicio, desde, hasta));
+}
+
+/** " de 14 a 20 hs", " desde las 14 hs", " hasta las 20 hs" o "" */
+function textoFranja(desde, hasta) {
+  if (desde !== null && hasta !== null) return desde === hasta ? ` a las ${horaCorta(desde)}` : ` de ${rangoCorto({ desde, hasta })}`;
+  return desde !== null ? ` desde las ${horaCorta(desde)}` : hasta !== null ? ` hasta las ${horaCorta(hasta)}` : "";
 }
 
 /**
  * Ratos ocupados del día, de corrido y sin nombres. Une los que se pisan; los pegados quedan como dos turnos.
  * @param {{desde:number, hasta:number}[]} ocupados
- * @param {{apertura?:number, cierre?:number, desde?:number|null}} [limites]  desde = no mostrar lo que ya terminó a esa hora
+ * @param {{apertura?:number, cierre?:number, desde?:number|null, hasta?:number|null}} [limites]
+ *   desde = no mostrar lo que ya terminó a esa hora; hasta = no mostrar lo que empieza después
  */
-export function ratosOcupados(ocupados, { apertura = 480, cierre = 1590, desde = null } = {}) {
+export function ratosOcupados(ocupados, { apertura = 480, cierre = 1590, desde = null, hasta = null } = {}) {
   const salida = [];
   for (const o of [...(ocupados || [])].sort((a, b) => a.desde - b.desde)) {
     const r = { desde: Math.max(o.desde, apertura), hasta: Math.min(o.hasta, cierre) };
@@ -76,7 +86,7 @@ export function ratosOcupados(ocupados, { apertura = 480, cierre = 1590, desde =
     if (previo && r.desde < previo.hasta) previo.hasta = Math.max(previo.hasta, r.hasta);
     else salida.push(r);
   }
-  return salida;
+  return hasta === null ? salida : salida.filter((r) => r.desde <= hasta);
 }
 
 /**
@@ -89,18 +99,19 @@ export function ratosOcupados(ocupados, { apertura = 480, cierre = 1590, desde =
  * @param {object[]} [p.horarios]       horarios del día
  * @param {object[]} [p.ratos]          salida de ratosOcupados()
  * @param {number|null} [p.desde]       publicar solo desde este minuto
+ * @param {number|null} [p.hasta]       último inicio que se publica, incluido
  * @param {string} [p.jornada]          "8 a 2:30 hs", para la invitación general
  * @returns {{titulo:string[], fecha:string, bajada:string, grande:string, lista:{texto:string, libre:boolean}[], cierre:string}}
  */
-export function textosFlyer({ dia, modo = "libres", horarios = [], ratos = [], desde = null, liberado = null, fecha = "", jornada = "" }) {
+export function textosFlyer({ dia, modo = "libres", horarios = [], ratos = [], desde = null, hasta = null, liberado = null, fecha = "", jornada = "" }) {
   const base = { fecha: fecha && dia !== "no" ? fechaLarga(fecha) : "", grande: "", lista: [], cierre: "¡Entrá y elegí tu horario!" };
   if (dia === "no") return { ...base, titulo: ["RESERVÁ", "TU CANCHA", "ONLINE"], bajada: "Todos los días de", grande: jornada };
   const cuando = dia === "manana" ? "MAÑANA" : "HOY";
-  const desdeLas = desde === null ? "" : ` desde las ${horaCorta(desde)}`;
+  const franja = textoFranja(desde, hasta);
 
   if (modo === "ocupados") {
-    if (!ratos.length) return { ...base, titulo: [cuando, "ESTÁ TODO", "LIBRE"], bajada: `Sin horarios ocupados${desdeLas}` };
-    return { ...base, titulo: ["HORARIOS", "OCUPADOS", `DE ${cuando}`], bajada: desdeLas.trim().replace(/^d/, "D"),
+    if (!ratos.length) return { ...base, titulo: hasta === null ? [cuando, "ESTÁ TODO", "LIBRE"] : [cuando, "TENEMOS", "LUGAR"], bajada: `Sin horarios ocupados${franja}` };
+    return { ...base, titulo: ["HORARIOS", "OCUPADOS", `DE ${cuando}`], bajada: franja.trim().replace(/^./, (l) => l.toUpperCase()),
       lista: ratos.map((r) => ({ texto: `${minutosAHora(r.desde)} a ${minutosAHora(r.hasta)}`, libre: true })) };
   }
 
@@ -108,10 +119,10 @@ export function textosFlyer({ dia, modo = "libres", horarios = [], ratos = [], d
     return { ...base, titulo: ["SE LIBERÓ", "UN TURNO", `PARA ${cuando}`], bajada: "Disponible de", grande: rangoCorto(liberado), cierre: "¡El primero que reserva se lo queda!" };
   }
 
-  const libres = libresDesde(horarios, desde);
+  const libres = libresDesde(horarios, desde, hasta);
   if (modo === "completo" && horarios.length) {
-    return { ...base, titulo: ["ASÍ ESTÁ", "LA CANCHA", cuando], bajada: libres.length ? "En verde, los horarios libres" : "Todo ocupado",
-      lista: horarios.filter((h) => desde === null || h.inicio >= desde).map((h) => ({ texto: minutosAHora(h.inicio), libre: h.libre })) };
+    return { ...base, titulo: ["ASÍ ESTÁ", "LA CANCHA", cuando], bajada: libres.length ? "En verde, los horarios libres" : libresDesde(horarios).length ? "Sin lugar en estos horarios" : "Todo ocupado",
+      lista: horarios.filter((h) => enFranja(h.inicio, desde, hasta)).map((h) => ({ texto: minutosAHora(h.inicio), libre: h.libre })) };
   }
 
   if (!libres.length) return { ...base, titulo: [cuando, "ESTAMOS", "COMPLETOS"], bajada: "Todavía podés reservar", grande: "otro día" };
@@ -121,7 +132,9 @@ export function textosFlyer({ dia, modo = "libres", horarios = [], ratos = [], d
     ...base,
     titulo: [...titulo, `PARA ${cuando}`],
     // La hora en grande o los cuadritos, nunca las dos: sería decir lo mismo dos veces.
-    ...(modo === "hora" || libres.length === 1
+    ...(modo === "hora" && hasta !== null && libres.length > 1
+      ? { bajada: "Disponibles de", grande: rangoCorto({ desde: libres[0].inicio, hasta: libres.at(-1).inicio }) }
+      : modo === "hora" || libres.length === 1
       ? { bajada: libres.length === 1 ? "Disponible a las" : "Disponibles a partir de las", grande: horaCorta(libres[0].inicio) }
       : { bajada: "", lista: libres.map((h) => ({ texto: minutosAHora(h.inicio), libre: true })) }),
     cierre: "¡Apurate y reservá el tuyo!",
@@ -154,10 +167,10 @@ export function columnasParejas(n, rangos = false) {
  * @param {object} p  lo de textosFlyer(), más { precios: string[], link: string, frase?: string }
  */
 export function textoWhatsApp(p) {
-  const { dia, modo = "libres", horarios = [], ratos = [], desde = null, precios = [], link = "", frase = "" } = p;
+  const { dia, modo = "libres", horarios = [], ratos = [], desde = null, hasta = null, precios = [], link = "", frase = "" } = p;
   const t = textosFlyer({ ...p, modo: modo === "hora" ? "libres" : modo });
   const titulo = t.titulo.join(" ").toLowerCase().replace(/^./, (l) => l.toUpperCase()).replace("rincón", "Rincón");
-  const horas = libresDesde(horarios, desde).map((h) => minutosAHora(h.inicio)).join(" · ");
+  const horas = libresDesde(horarios, desde, hasta).map((h) => minutosAHora(h.inicio)).join(" · ");
   const ocupado = ratos.map((x) => `${minutosAHora(x.desde)} a ${minutosAHora(x.hasta)}`).join("\n");
   const cuerpo = dia === "no" ? `${t.bajada} ${t.grande}`
     : modo === "ocupados" ? ocupado || t.bajada
