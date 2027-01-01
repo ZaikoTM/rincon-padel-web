@@ -1941,7 +1941,6 @@ main > .turnos-cab { margin-bottom: 12px; }
 .btn-link { background: none; border: 0; padding: 0; color: var(--verde); text-decoration: underline; cursor: pointer; font: inherit; }
 .disp-acepto { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; padding: 10px 12px; border-radius: 12px; background: rgba(255, 177, 92, .08); border: 1px solid rgba(255, 177, 92, .3); margin: 4px 0 12px; cursor: pointer; }
 .disp-acepto input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--verde, #5be33a); }
-.disp-codigo { font-family: var(--fuente-titulos); font-size: 2rem; letter-spacing: .3em; text-align: center; padding: 12px; margin: 8px 0 12px; border-radius: 12px; border: 1px dashed rgba(91, 227, 58, .6); color: var(--verde); }
 .form-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .disp-busca { display: grid; gap: 8px; }
 .disp-busca button { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: #151515; color: inherit; font: inherit; cursor: pointer; }
@@ -3343,3 +3342,18 @@ button.ar-flojo:hover { border-color: var(--verde); }
   .rj-anillo strong { font-size: 1.45rem; }
   .perfil-pub__acciones .btn { flex: 1 1 auto; }
 }
+
+/* ---------- Mis avisos de "Quiero jugar" en Inicio y Mi cuenta (js/componentes/misAvisos.js) ---------- */
+.disp-promo--portada[hidden] { display: none; }
+.mis-avisos { padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(91, 227, 58, .45); background: linear-gradient(90deg, rgba(10, 30, 10, .88), rgba(10, 20, 10, .74)); }
+#mis-avisos-inicio { margin: 16px 0 4px; max-width: 560px; }
+.mis-avisos__tit { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
+.mis-avisos__tit a { font-size: .88rem; padding: 8px 0; }
+.mis-avisos ul { list-style: none; margin: 0; padding: 0; }
+.mi-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .1); }
+.mi-aviso:last-child { padding-bottom: 0; }
+.mi-aviso__txt { flex: 1 1 150px; min-width: 0; }
+.mi-aviso__txt strong, .mi-aviso__txt small { display: block; }
+.mi-aviso__txt small { color: var(--texto-suave); }
+.mi-aviso__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi-aviso__acciones .btn { min-height: 42px; }

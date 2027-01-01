@@ -15,6 +15,7 @@ import { cartelError } from "../errores.js";
 import { animarContadores } from "../animaciones.js";
 import { estadisticasTorneos, estadisticasReservas, logrosJugador } from "../padel/estadisticasJugador.js";
 import { htmlTablero, htmlLogros, htmlAscensos } from "../componentes/statsJugador.js";
+import { montarMisAvisos } from "../componentes/misAvisos.js";
 import { repo } from "../datos/index.js";
 
 montarLayout();
@@ -105,6 +106,7 @@ let ultimoNivel = null;
 
   cargarCategorias(perfil);
   pintarReservas(perfil);
+  montarMisAvisos($("#mis-avisos")).catch(() => {});
   pintarHistorial(perfil);
   pintarFicha(perfil);
 })();

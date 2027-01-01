@@ -210,6 +210,10 @@ export const servidor = {
       p_faltan: d.busca === "falta" ? Number(d.faltan) || 1 : null, p_con_turno: d.busca === "falta" && !!d.con_turno,
     }));
   },
+  /** Mis avisos (los de la cuenta). */
+  async misDisponibles() { return chequear(await sb().rpc("mis_disponibles")); },
+  async borrarMiDisponible(id) { return chequear(await sb().rpc("borrar_mi_disponible", { p_id: id })); },
+  async actualizarMiFaltaUno(id, faltan) { return chequear(await sb().rpc("actualizar_mi_falta_uno", { p_id: id, p_faltan: faltan })); },
   async borrarDisponible(id, codigo) { return chequear(await sb().rpc("borrar_disponible", { p_id: id, p_codigo: codigo })); },
   async confirmarPagoDemo() { throw new Error("Solo disponible en modo demo."); },
   async obtenerReservaPublica(id) {

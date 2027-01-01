@@ -16,6 +16,7 @@ import { montarProximosEventos, montarEventosDeCancha } from "../componentes/pro
 import { cartelError } from "../errores.js";
 import { montarMapa } from "../componentes/mapa.js";
 import { htmlSinTorneos } from "../componentes/sinTorneos.js";
+import { montarMisAvisos } from "../componentes/misAvisos.js";
 import { htmlPeloteo, picarEnHorarios } from "../componentes/pelota.js";
 
 // Peloteo siempre a la vista, debajo de Próximos torneos.
@@ -23,6 +24,9 @@ $("#peloteo-inicio").innerHTML = htmlPeloteo("", { espera: false, fijo: true });
 
 
 montarLayout();
+
+// Si tenés un aviso de "Quiero jugar" publicado, lo cerrás o borrás desde acá (reemplaza al cartel de la sección).
+montarMisAvisos($("#mis-avisos-inicio"), { alPintar: (n) => { $(".disp-promo--portada").hidden = n > 0; } }).catch(() => {});
 
 function portada() {
   $("#ciudad").textContent = (CLUB.ciudad || "").split(",")[0] || "tu ciudad";

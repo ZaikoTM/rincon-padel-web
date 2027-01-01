@@ -369,9 +369,31 @@ export const servidor = {
   /** Jugadores disponibles (demo): mismas reglas básicas que la función de Supabase. */
   async listarDisponibles(desdeFecha) {
     return (leer().disponibles || []).filter((a) => !a.oculto && a.fecha >= desdeFecha)
-      .map(({ codigo, huella, oculto, ...pub }) => pub);
+      .map(({ codigo, huella, oculto, perfil_id, ...pub }) => pub);
+  },
+  async misDisponibles() {
+    const s = sesionDemo();
+    return s ? (leer().disponibles || []).filter((a) => a.perfil_id === s.id).map(({ codigo, huella, celular, perfil_id, ...a }) => a) : [];
+  },
+  async borrarMiDisponible(id) {
+    const d = leer(), s = sesionDemo();
+    if (!s || !(d.disponibles || []).some((a) => a.id === id && a.perfil_id === s.id)) throw new Error("Ese aviso ya no está o no es de tu cuenta.");
+    d.disponibles = d.disponibles.filter((a) => a.id !== id);
+    escribir(d);
+    return true;
+  },
+  async actualizarMiFaltaUno(id, faltan) {
+    if (Number(faltan) <= 0) return this.borrarMiDisponible(id);
+    const d = leer(), s = sesionDemo();
+    const a = (d.disponibles || []).find((x) => x.id === id && x.busca === "falta" && s && x.perfil_id === s.id);
+    if (!a) throw new Error("Ese aviso ya no está o no es de tu cuenta.");
+    a.faltan = Number(faltan);
+    escribir(d);
+    return true;
   },
   async publicarDisponible(x) {
+    const s = sesionDemo();
+    if (!s) throw new Error("Ingresá con tu cuenta para publicar el aviso.");
     const d = leer();
     const lista = (d.disponibles ||= []);
     const nombre = String(x.nombre || "").trim().replace(/\s+/g, " ");
@@ -380,13 +402,12 @@ export const servidor = {
     if (!/^549\d{10}$/.test(x.celular || "")) throw new Error("Revisá el WhatsApp (código de área + número).");
     if (!(x.hasta - x.desde >= 60)) throw new Error("El rango horario tiene que ser de al menos 1 hora, entre las 08:00 y el cierre.");
     const hace1h = new Date(Date.now() - 3600e3).toISOString();
-    if (lista.filter((a) => a.huella === x.dispositivo && a.creado_en > hace1h).length >= 3) throw new Error("Publicaste muchos avisos seguidos. Probá más tarde.");
+    if (lista.filter((a) => a.perfil_id === s.id && a.creado_en > hace1h).length >= 3) throw new Error("Publicaste muchos avisos seguidos. Probá más tarde.");
     if (lista.some((a) => a.celular === x.celular && a.fecha === x.fecha && a.desde < x.hasta && x.desde < a.hasta && !a.oculto)) throw new Error("Ya tenés un aviso ese día en ese horario.");
-    const codigo = Math.random().toString(36).slice(2, 8).toUpperCase();
-    const fila = { id: uid(), nombre, fecha: x.fecha, desde: x.desde, hasta: x.hasta, categoria: x.categoria, posicion: x.posicion, celular: x.celular, busca: x.busca || "pareja", nota: x.nota || null, faltan: x.busca === "falta" ? Number(x.faltan) || 1 : null, con_turno: x.busca === "falta" && !!x.con_turno, codigo, huella: x.dispositivo, oculto: false, creado_en: ahora() };
+    const fila = { id: uid(), perfil_id: s.id, nombre, fecha: x.fecha, desde: x.desde, hasta: x.hasta, categoria: x.categoria, posicion: x.posicion, celular: x.celular, busca: x.busca || "pareja", nota: x.nota || null, faltan: x.busca === "falta" ? Number(x.faltan) || 1 : null, con_turno: x.busca === "falta" && !!x.con_turno, oculto: false, creado_en: ahora() };
     lista.push(fila);
     escribir(d);
-    return { id: fila.id, codigo };
+    return { id: fila.id };
   },
   async borrarDisponible(id, codigo) {
     const d = leer();
